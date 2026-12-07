@@ -122,3 +122,18 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
   publish. It removes the question at the cost of a few seconds on the first start, and the start already needs
   Valve's servers for `app_update`. Reversible: going back to (a) needs a reading of Valve's terms.
 
+### Q-011: Which machine is the game host, and when is a real reboot tested?
+
+- **Status:** open
+- **Raised:** 2026-12-07, agent, spike S4.
+- REQ-LC-009 (MVP) needs games saved at host shutdown and back after boot. S4 proved Docker's part in a simulation;
+  systemd's part needs one real reboot of the game host ([S4 note](research/2026-12-07-s4-host-shutdown.md),
+  recommendation 6). The game host also needs `live-restore` off, or a host shutdown does not stop games through
+  Docker (S4 note, facts 8 to 10). The owner's dev machine has `"live-restore": true` today, and other stacks run on it.
+- Options: (a) the MVP's game host is a separate Ubuntu machine or VM, set up from the operator settings in the S4
+  note and rebooted on purpose before the MVP release; (b) the dev machine is also the game host, which means turning
+  `live-restore` off there (it then stops every stack on a Docker upgrade) and rebooting it once; (c) accept REQ-LC-009
+  as checked by the simulation only.
+- The agent proposes (a). Not blocking now: it is needed before the MVP release, not for P2 or P3. Needs the owner,
+  since it touches the owner's machines.
+

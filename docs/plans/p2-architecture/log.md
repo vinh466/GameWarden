@@ -39,3 +39,9 @@ Append-only. Newest last.
   a game update alone does not change an image version; label `io.github.vinh466.gamewarden.game.tested-build`; release
   notes in the GitHub Release body. The docs workflow now follows the hardening rules: runner `ubuntu-24.04`, actions
   pinned by SHA (`checkout` v7.0.1, `setup-node` v7.2.0, latest releases on 2026-12-07), no persisted credentials.
+- **2026-12-07.** Agent: S4 closed ([note](../../research/2026-12-07-s4-host-shutdown.md)), simulated with
+  Docker-in-Docker so the owner's Docker daemon was never restarted. One `builder` at effort `medium`, one round; the
+  master re-ran check 1 (default round) with the same result: a container's own `StopTimeout` decides when it is
+  killed at shutdown, 10 s by default. Recommendation taken into the architecture: game containers use restart policy
+  `no`, Core's container `unless-stopped`, Core reconciles desired state at start and sets `StopTimeout` from the
+  adapter. Q-011 raised: a real reboot test and `live-restore` on the game host.
