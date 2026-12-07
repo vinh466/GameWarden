@@ -26,7 +26,7 @@ One row per section of [the PRD](../../../archive/v1/PRD.md). Verdicts: `keep`, 
 | 3 | Goals and non-goals | upgrade: keep G1–G8; rewrite two non-goals | upgrade | ADR-0003; see below |
 | 4 | Users | keep, with personas renamed | keep | ADR-0003; see below |
 | 5 | Constraints and assumptions | | undecided | Q-001, Q-002 |
-| 6 | Concepts | | undecided | Feeds the glossary |
+| 6 | Concepts | upgrade: terms into the glossary; instance states to P2 | undecided | [glossary](../../product/glossary.md) draft |
 | 7.1 | Setup and access | | undecided | Q-004, ADR-0003 |
 | 7.2 | Server lifecycle | | undecided | |
 | 7.3 | Visibility | | undecided | |
