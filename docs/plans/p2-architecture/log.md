@@ -30,3 +30,12 @@ Append-only. Newest last.
   converted in repository code; large writes as multi-row inserts. When the code starts, pin pnpm to 11.13.1 or later
   in `packageManager`: npm marks 11.12.0, the dev machine's version, "This release is broken. Please upgrade to
   v11.13.1 or newer." (`npm view pnpm@11.12.0 deprecated`, 2026-12-07).
+- **2026-12-07.** Agent: Guides packet done, [testing](../../guides/testing.md) and
+  [versioning and release](../../guides/versioning-and-release.md), by one `builder` at effort `medium`, one round.
+  Agent proposals in them, reversible: tier time budgets; resource prefixes `gw-test-`, `gw-<spike>-`, `gw-dev-` and
+  the label `io.github.vinh466.gamewarden.owner`; ephemeral host ports; panel screenshots at 1280 and 390 px, light and
+  dark; git tags `vX.Y.Z` and `images/<game>/vX.Y.Z`; GHCR names `ghcr.io/vinh466/gamewarden/{core,<game>}` with
+  immutable `X.Y.Z` plus `latest`; pre-1.0 starts at `0.1.0`, a release that is not "update in place" bumps the minor;
+  a game update alone does not change an image version; label `io.github.vinh466.gamewarden.game.tested-build`; release
+  notes in the GitHub Release body. The docs workflow now follows the hardening rules: runner `ubuntu-24.04`, actions
+  pinned by SHA (`checkout` v7.0.1, `setup-node` v7.2.0, latest releases on 2026-12-07), no persisted credentials.

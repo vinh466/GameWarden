@@ -45,7 +45,7 @@ From PRD §9, adjusted for ADR-0002 and ADR-0005. Accepted by the owner on 2026-
 | S4 | Host shutdown and boot: containers stopped gracefully and brought back | `docs/research/` | T2 | not started |
 | ADRs | Stack ADR from the table above, after the owner decides | [ADR-0006](../../decisions/0006-stack.md) | T3 | done (2026-12-07) |
 | Arch | Architecture overview, data model sketch, adapter contract v2 | `docs/architecture/` | T3 | not started |
-| Guides | Testing, versioning and release guides from v1 docs/10 | `docs/guides/` | T1 | not started |
+| Guides | Testing, versioning and release guides from v1 docs/10 | [testing](../../guides/testing.md), [versioning and release](../../guides/versioning-and-release.md) | T1 | done (2026-12-07) |
 
 Spikes run on the development machine with their own containers, volumes, ports and Compose project names; never the
 owner's running stacks (P1 log, Q-002).
