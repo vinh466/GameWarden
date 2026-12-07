@@ -7,3 +7,12 @@ Append-only. Newest last.
   worker at effort `low`. The stack proposals wait for the owner (T3).
 - **2026-12-07.** Agent: S5 closed ([note](../../research/2026-12-07-s5-existing-images.md)). Image base, user,
   volumes and stop handling recommended for S1; reversible, decided by the agent under the P1 delegation.
+- **2026-12-07.** Owner, on merging PR #6, the stack proposals and spike S1: "ok hết, merge đi, chạy S1 luôn" ("all ok,
+  merge it, run S1 now"). Stack recorded as [ADR-0006](../../decisions/0006-stack.md); Node 26 LTS status checked
+  against `nodejs/Release` `schedule.json`. S1 started with one `builder` worker at effort `medium` in its own
+  worktree, on the dev machine with `gw-s1-` names only.
+- **2026-12-07.** Owner, delegation: "bạn cứ tự quyết các giả định tốt và hiệu quả và làm đi, tự merge khi an toàn luôn,
+  khi có gì cần tôi quyết định khó thì hú tôi" ("decide the good, efficient assumptions yourself and get on with it;
+  merge by yourself when it is safe; call me when there is a hard decision for me"). The agent merges its own PRs when
+  safe: CI green, the diff reviewed by the master, no T3 decision the owner has not made, and nothing written to
+  anything live. T3 items (contracts, identity, security, data schema, new services, the vision) still go to the owner.

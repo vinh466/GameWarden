@@ -19,8 +19,8 @@ REQ-VIS-002, REQ-OPS-001.
 
 ## Stack proposals
 
-From PRD §9, adjusted for ADR-0002 and ADR-0005. Each row is a T3 decision (new dependency or service): the owner
-decides before the ADR is written. Versions are proposals, re-checked when the ADR is written.
+From PRD §9, adjusted for ADR-0002 and ADR-0005. Accepted by the owner on 2026-12-07 and recorded as
+[ADR-0006](../../decisions/0006-stack.md), which is the source from now on; this table is kept as the proposal.
 
 | Area | Proposal | Alternatives | Checked by |
 | --- | --- | --- | --- |
@@ -39,11 +39,11 @@ decides before the ADR is written. Versions are proposals, re-checked when the A
 | Packet | Goal | Paths | Tier | State |
 | --- | --- | --- | --- | --- |
 | S5 | Survey existing Valheim, Palworld and SteamCMD images (licence, SteamCMD, stop, config, volumes, cadence) | [note](../../research/2026-12-07-s5-existing-images.md) | T1 | done (2026-12-07) |
-| S1 | Fake-game and Valheim images; check every `GF-VALHEIM-` fact on Linux, graceful stop, save layout (Q-007) | `images/`, `docs/research/`, `docs/product/games/` | T2 | next |
+| S1 | Fake-game and Valheim images; check every `GF-VALHEIM-` fact on Linux, graceful stop, save layout (Q-007) | `images/`, `docs/research/`, `docs/product/games/` | T2 | active |
 | S3 | Attach, console output, stdin and events with the Docker Engine API from Node | `spikes/s3/`, `docs/research/` | T1 | not started |
 | S2 | SQLite driver under Kysely on the chosen Node | `spikes/s2/`, `docs/research/` | T1 | not started |
 | S4 | Host shutdown and boot: containers stopped gracefully and brought back | `docs/research/` | T2 | not started |
-| ADRs | Stack ADRs from the table above, after the owner decides | `docs/decisions/` | T3 | blocked (owner) |
+| ADRs | Stack ADR from the table above, after the owner decides | [ADR-0006](../../decisions/0006-stack.md) | T3 | done (2026-12-07) |
 | Arch | Architecture overview, data model sketch, adapter contract v2 | `docs/architecture/` | T3 | not started |
 | Guides | Testing, versioning and release guides from v1 docs/10 | `docs/guides/` | T1 | not started |
 
