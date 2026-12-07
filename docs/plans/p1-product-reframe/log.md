@@ -1,0 +1,19 @@
+# P1 log
+
+Append-only. Newest last.
+
+- **2026-12-07.** Owner: Core's database is SQLite with Kysely ("dùng sqlite + kysely nhé"). Recorded as
+  [ADR-0002](../../decisions/0002-sqlite-kysely.md).
+- **2026-12-07.** Owner, on [Q-001](../../questions.md#q-001-how-do-friends-reach-a-linux-host): "k quan tâm cái
+  này nữa, cơ bản là bind vào IP vào người vận hành tự lo network đến player" ("not a concern any more; basically
+  bind to an IP, and the operator handles the network to the players"). GameWarden does not manage VPNs or player
+  reachability; Core and game servers bind to an IP address the operator configures. PRD §5's VPN row no longer
+  constrains the host.
+- **2026-12-07.** Owner, on [Q-002](../../questions.md#q-002-which-host): "chạy trên linux ubuntu, có thể chạy thử ở
+  dây luôn" ("run on Linux Ubuntu; can try it out right here"). The target host is Ubuntu Linux. Development and
+  trial runs may use the owner's development machine: Ubuntu 26.04 LTS, Docker 29.6.1 (checked with `lsb_release`
+  and `docker version` on 2026-12-07). Trials there use their own containers, volumes and ports and never touch the
+  owner's other running stacks `[A]`.
+- **2026-12-07.** Owner, on [Q-006](../../questions.md#q-006-panel-from-v1-code-or-a-clean-scaffold): "scaffold mới
+  với thiết kế tham khảo cũng được" ("a new scaffold, with the design as a reference, is fine"). The panel is a clean
+  React scaffold; v1's panel design (v1 docs/07, v1 docs/11) is a reference, not code to port.
