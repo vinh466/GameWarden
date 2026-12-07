@@ -40,7 +40,7 @@ From PRD §9, adjusted for ADR-0002 and ADR-0005. Accepted by the owner on 2026-
 | --- | --- | --- | --- | --- |
 | S5 | Survey existing Valheim, Palworld and SteamCMD images (licence, SteamCMD, stop, config, volumes, cadence) | [note](../../research/2026-12-07-s5-existing-images.md) | T1 | done (2026-12-07) |
 | S1 | Fake-game and Valheim images; check every `GF-VALHEIM-` fact on Linux, graceful stop, save layout (Q-007) | [note](../../research/2026-12-07-s1-game-images.md), `images/` | T2 | done (2026-12-07) |
-| S3 | Attach, console output, stdin and events with the Docker Engine API from Node | `spikes/s3/`, `docs/research/` | T1 | not started |
+| S3 | Attach, console output, stdin and events with the Docker Engine API from Node | [note](../../research/2026-12-07-s3-docker-engine-api.md), `spikes/s3/` | T1 | done (2026-12-07) |
 | S2 | SQLite driver under Kysely on the chosen Node | [note](../../research/2026-12-07-s2-sqlite-driver.md), `spikes/s2/` | T1 | done (2026-12-07) |
 | S4 | Host shutdown and boot: containers stopped gracefully and brought back | [note](../../research/2026-12-07-s4-host-shutdown.md), `spikes/s4/` | T2 | done (2026-12-07) |
 | ADRs | Stack ADR from the table above, after the owner decides | [ADR-0006](../../decisions/0006-stack.md) | T3 | done (2026-12-07) |

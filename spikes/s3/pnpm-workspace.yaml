@@ -1,0 +1,8 @@
+# dockerode pulls in three packages with install scripts. None is needed over the unix socket:
+#   ssh2 (node-gyp build of an optional crypto binding), cpu-features (node-gyp, optional dependency of ssh2),
+#   protobufjs (postinstall that only prints a version-scheme warning).
+# Without these entries pnpm 11 exits 1 with ERR_PNPM_IGNORED_BUILDS.
+allowBuilds:
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
