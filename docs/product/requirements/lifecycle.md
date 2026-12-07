@@ -34,18 +34,18 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 - **Why:** Vision G1; SteamCMD can stall on a broken manifest (PRD §10.2, v1-ADR-0025).
 - **Acceptance:** An install shows progress and ends with the installed build id; a failed download is retried and then
   reported with its log.
-- **Sources:** PRD §7.2 F-LC-2; PRD §10.2; Q-005
+- **Sources:** PRD §7.2 F-LC-2; PRD §10.2; ADR-0005
 
 ### REQ-LC-003: Images
 
 - **Tier:** MVP
-- **Requirement:** Each adapter names the container image its instances run, pinned by tag or digest. The panel shows
-  which image and version each instance runs, and updating an image is an update job like any other.
-- **Why:** The new direction: GameWarden builds images or manages popular ones (P1 log, 2026-12-07). Which kind per game
-  is Q-005.
+- **Requirement:** Each adapter names the GameWarden image its instances run, pinned by tag or digest (see the images
+  area). The panel shows which image and version each instance runs, and updating an image is an update job like any
+  other.
+- **Why:** GameWarden builds and maintains its own image per game ([ADR-0005](../../decisions/0005-own-game-images.md)).
 - **Acceptance:** The instance page shows its image reference; an image update replaces the container and keeps the
   instance's volume.
-- **Sources:** Owner, 2026-12-07 (P1 log); Q-005
+- **Sources:** ADR-0005
 
 ### REQ-LC-004: Start, stop, restart
 

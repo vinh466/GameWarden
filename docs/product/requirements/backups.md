@@ -10,8 +10,9 @@ sources:
 
 # Backups and schedules
 
-Never losing a world (vision G5). Depends on each game's save layout
-([Q-007](../../questions.md#q-007-valheim-10-save-layout) for Valheim).
+Never losing a world (vision G5). Not built in the MVP, but the MVP leaves room for it: save data lives on its own
+volume (REQ-IMG-003) and adapters declare their save paths (REQ-AD-001) (owner, 2026-12-07, P1 log). Depends on each
+game's save layout ([Q-007](../../questions.md#q-007-valheim-10-save-layout) for Valheim).
 
 Tiers are priorities, not status; status lives in [the roadmap](../../plans/roadmap.md). Tiers set by the
 agent on 2026-12-07 under the owner's delegation (P1 log).

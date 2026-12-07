@@ -43,4 +43,11 @@ Append-only. Newest last.
 - **2026-12-07.** Agent: MVP blocker raised to the owner: Q-005 (image per game) blocks REQ-LC-002 and REQ-LC-003.
   Proposed: settle it by research note S5 and spike S1 in P2, then an ADR. Not a blocker for the MVP: Q-003 (name
   and licence) and Q-007 (Valheim save layout, backups are `NEXT`).
-
+- **2026-12-07.** Owner, on Q-005: "có thể theo hướng các image docker sẽ là các sản phẩm có thể ta đầu tư nghiên cứu
+  lẫn học hỏi từ các image có sẳn, ở đây ta tự duy trì nó phù hợp cho platform của ta lẫn cho cộng đồng muốn dùng image
+  cũng đc". Recorded as [ADR-0005](../../decisions/0005-own-game-images.md); vision amended; new requirements area
+  [images](../../product/requirements/images.md).
+- **2026-12-07.** Owner, on the licence (Q-003): "xài MIT đi" ("use MIT"). `LICENSE` added. The product name stays open.
+- **2026-12-07.** Owner, on backups: "backup tạm chưa cần làm, nếu tính đc thì chừa ra" ("no need to build backups for
+  now; if it can be planned for, leave room"). Backups stay `NEXT`; the MVP leaves room: saves on their own volume
+  (REQ-IMG-003) and save paths in the adapter (REQ-AD-001).

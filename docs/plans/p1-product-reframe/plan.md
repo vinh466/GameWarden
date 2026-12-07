@@ -112,11 +112,12 @@ asked early because they constrain the host.
 
 Set by the agent on 2026-12-07 from PRD §9 and §11; P2 plans them.
 
-- Spike S1: Valheim and Palworld Linux servers in containers; check every `GF-` fact, the graceful stop by signal or
+- Spike S1: build the first GameWarden images (fake game, Valheim, then Palworld) and run them; check every `GF-` fact, the graceful stop by signal or
   REST, and the Valheim 1.0 save layout (Q-007).
 - Spike S2: the SQLite driver under Kysely (ADR-0002).
 - Spike S3: attach, console output and stdin with the Docker Engine API.
 - Spike S4: host shutdown and boot: containers stopped gracefully and brought back.
-- Research note S5: images per game, own or community (Q-005); it blocks REQ-LC-002 and REQ-LC-003.
+- Research note S5: survey of existing Valheim and Palworld images to learn from: licence, SteamCMD handling, graceful
+  stop, config, update cadence (ADR-0005).
 - Stack ADRs: runtime and Node version, monorepo, API framework, realtime, Docker integration, panel.
 
