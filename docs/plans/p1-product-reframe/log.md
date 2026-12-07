@@ -51,3 +51,8 @@ Append-only. Newest last.
 - **2026-12-07.** Owner, on backups: "backup tạm chưa cần làm, nếu tính đc thì chừa ra" ("no need to build backups for
   now; if it can be planned for, leave room"). Backups stay `NEXT`; the MVP leaves room: saves on their own volume
   (REQ-IMG-003) and save paths in the adapter (REQ-AD-001).
+- **2026-12-07.** Agent, under the delegation: verdicts for v1 docs 10–13 (10 and 11 upgrade, 12 and 13 later), read
+  in full from `vinh466/GameWarden_V1@f670ec4` by one `scout` worker at effort `low`. Their rules already have homes in
+  the requirement areas; the test, release and versioning rules go to guides in P2.
+- **2026-12-07.** Agent: P1 closed. Every PRD section and v1 doc has a verdict. Left open on purpose, neither blocks
+  the MVP: Q-003 (product name; "GameWarden" until then) and Q-007 (Valheim save layout, settled by spike S1 in P2).

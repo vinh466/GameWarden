@@ -74,6 +74,8 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 - **Raised:** 2026-12-07, extraction, PRD §10.3 (v1 OQ-37, open in v1).
 - Valheim 1.0 may save a world as a folder rather than `.db` + `.fwl`. Backups and restore (PRD §7.9) depend on it.
   Settled by a spike on a real server, then recorded as a `GF-VALHEIM-` fact.
+- Lead (2026-12-07): a third-party image README describes 1.0 worlds as a folder inside `worlds_local/`
+  ([S5 note](research/2026-12-07-s5-existing-images.md), fact 10). Still open until spike S1.
 
 ### Q-008: Persona names
 
