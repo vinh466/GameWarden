@@ -16,3 +16,9 @@ Append-only. Newest last.
   merge by yourself when it is safe; call me when there is a hard decision for me"). The agent merges its own PRs when
   safe: CI green, the diff reviewed by the master, no T3 decision the owner has not made, and nothing written to
   anything live. T3 items (contracts, identity, security, data schema, new services, the vision) still go to the owner.
+- **2026-12-07.** Agent: S1 closed ([note](../../research/2026-12-07-s1-game-images.md)). One `builder` at effort
+  `medium`, one round; the master fixed a race in the SteamCMD output check and the exit code after a stop, then
+  re-ran the image once (update check, ready, `docker stop` in 4.6 s, exit 0). Valheim facts checked on build
+  27032955; Q-007 resolved (a world is a folder); Q-010 raised and resolved by the agent (no SteamCMD in a published
+  image). Left on the dev machine for later spikes: volumes `gw-s1-valheim-server`, `gw-s1-valheim-data`,
+  `gw-s1-fake-data` and images `gw-s1/valheim:dev`, `gw-s1/fake-game:dev`.
