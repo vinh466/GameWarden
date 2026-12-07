@@ -29,3 +29,10 @@ Append-only. Newest last.
   write images or use popular images and manage them"). Each game server runs as a container; whether GameWarden
   builds its own images or manages popular community images is added to
   [Q-005](../../questions.md#q-005-one-generic-game-image-or-one-per-game), still open.
+- **2026-12-07.** Owner, on the vision, ADR-0004 and PRD §6: "ok hết, §6 upgrade, merge luôn". ADR-0004 and
+  `vision.md` accepted; §6 verdict upgrade.
+- **2026-12-07.** Owner, delegation: "bạn quyết các quyết định mà giả định tốt đc đi, còn gì chặn MVP thì báo tôi"
+  ("you make the decisions that can be well assumed; tell me whatever blocks the MVP"). From now on in P1 the agent
+  sets verdicts and resolves questions where a good, reversible assumption exists, marking each as decided by the
+  agent with its reason. It still asks the owner on: anything that blocks the MVP, T3 changes (contracts, identity,
+  security, data schema, new services; working-with-agents guide), and changes to the vision.

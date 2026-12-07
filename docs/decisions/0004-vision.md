@@ -1,7 +1,7 @@
 ---
 id: ADR-0004
 title: Product vision for the rebuild
-status: proposed
+status: accepted
 date: 2026-12-07
 deciders: owner
 supersedes: none
@@ -32,7 +32,7 @@ sources:
 ## Decision
 
 Option 1. `docs/product/vision.md` holds the problem, the vision statement, goals G1–G8, non-goals and personas.
-Proposed by the agent on 2026-12-07; accepted when the owner approves this ADR.
+Proposed by the agent and accepted by the owner on 2026-12-07: "ok hết" ("all ok").
 
 ## Consequences
 

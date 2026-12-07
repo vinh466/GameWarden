@@ -1,7 +1,7 @@
 ---
 id: vision
 title: GameWarden vision, goals, non-goals and personas
-status: proposed
+status: accepted
 date: 2026-12-07
 sources:
   - archive/v1/PRD.md

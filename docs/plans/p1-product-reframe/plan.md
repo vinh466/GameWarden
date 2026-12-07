@@ -17,7 +17,8 @@ what we know about each game's server. The owner decides every keep, cut and upg
 ## Triage of the PRD
 
 One row per section of [the PRD](../../../archive/v1/PRD.md). Verdicts: `keep`, `cut`, `upgrade`, `later`,
-`undecided`. A verdict needs the owner's word; agents may fill the "Proposal" column.
+`undecided`. A verdict needs the owner's word; agents may fill the "Proposal" column. Since 2026-12-07 the agent
+may set a verdict itself where a good assumption exists, marked "agent" in Notes; see the delegation in the P1 log.
 
 | PRD § | Section | Proposal | Verdict | Notes |
 | --- | --- | --- | --- | --- |
@@ -26,7 +27,7 @@ One row per section of [the PRD](../../../archive/v1/PRD.md). Verdicts: `keep`, 
 | 3 | Goals and non-goals | upgrade: keep G1–G8; rewrite two non-goals | upgrade | ADR-0003; see below |
 | 4 | Users | keep, with personas renamed | keep | ADR-0003; see below |
 | 5 | Constraints and assumptions | | undecided | Q-001, Q-002 |
-| 6 | Concepts | upgrade: terms into the glossary; instance states to P2 | undecided | [glossary](../../product/glossary.md) draft |
+| 6 | Concepts | upgrade: terms into the glossary; instance states to P2 | upgrade | [glossary](../../product/glossary.md) draft |
 | 7.1 | Setup and access | | undecided | Q-004, ADR-0003 |
 | 7.2 | Server lifecycle | | undecided | |
 | 7.3 | Visibility | | undecided | |
