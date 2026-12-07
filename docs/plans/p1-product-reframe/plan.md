@@ -23,11 +23,11 @@ One row per section of [the PRD](../../../archive/v1/PRD.md). Verdicts: `keep`, 
 | --- | --- | --- | --- | --- |
 | 1 | Problem | upgrade: keep the pains; drop the VPN framing | undecided | See proposals below |
 | 2 | Vision | upgrade: keep the core sentence; reword for Q-001 | undecided | Through an ADR; see below |
-| 3 | Goals and non-goals | upgrade: keep G1–G8; rewrite two non-goals | undecided | Q-009; see below |
-| 4 | Users | keep, with personas renamed | undecided | Q-008; see below |
+| 3 | Goals and non-goals | upgrade: keep G1–G8; rewrite two non-goals | undecided | ADR-0003; see below |
+| 4 | Users | keep, with personas renamed | undecided | ADR-0003; see below |
 | 5 | Constraints and assumptions | | undecided | Q-001, Q-002 |
 | 6 | Concepts | | undecided | Feeds the glossary |
-| 7.1 | Setup and access | | undecided | Q-004 |
+| 7.1 | Setup and access | | undecided | Q-004, ADR-0003 |
 | 7.2 | Server lifecycle | | undecided | |
 | 7.3 | Visibility | | undecided | |
 | 7.4 | Adapters and settings | | undecided | Q-005 |
@@ -66,11 +66,10 @@ Agent proposals (2026-12-07). Each needs the owner's verdict before it is writte
     Guard logins.
   - Replace "public internet exposure of the panel; reachable over the VPN only" with "GameWarden does not manage
     network reachability (VPN, port forwarding, DNS, TLS termination); it binds to the addresses the operator
-    configures". Whether the panel must be safe on a public address is
-    [Q-009](../../questions.md#q-009-must-the-panel-be-safe-on-a-public-address).
-- **§4 Users: keep, renamed.** Keep the four personas and their phases. The owner's word for the person who runs the
-  host is "người vận hành" (operator), which clashes with the persona "Friend-Operator"; see
-  [Q-008](../../questions.md#q-008-persona-names).
+    configures"; the panel is for a LAN or VPN and a public address is unsupported in the MVP
+    ([ADR-0003](../../decisions/0003-mvp-access-model.md)).
+- **§4 Users: keep, renamed** per [ADR-0003](../../decisions/0003-mvp-access-model.md): Operator (runs the host,
+  MVP), then the friend roles Admin, Moderator (was Friend-Operator) and Player (`LATER`).
 
 ## Harvest of v1 docs
 

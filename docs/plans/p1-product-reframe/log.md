@@ -17,3 +17,7 @@ Append-only. Newest last.
 - **2026-12-07.** Owner, on [Q-006](../../questions.md#q-006-panel-from-v1-code-or-a-clean-scaffold): "scaffold mới
   với thiết kế tham khảo cũng được" ("a new scaffold, with the design as a reference, is fine"). The panel is a clean
   React scaffold; v1's panel design (v1 docs/07, v1 docs/11) is a reference, not code to port.
+- **2026-12-07.** Owner, on [Q-008](../../questions.md#q-008-persona-names): "Người chạy host là Operator, role của
+  friends đổi thành Admin / Moderator / Player (MVP chi làm Operator th)". On
+  [Q-009](../../questions.md#q-009-must-the-panel-be-safe-on-a-public-address): "a nhé". Both recorded as
+  [ADR-0003](../../decisions/0003-mvp-access-model.md).

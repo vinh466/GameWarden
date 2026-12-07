@@ -67,18 +67,19 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 
 ### Q-008: Persona names
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, agent, P1 triage of PRD §4.
 - PRD §4 calls the person who runs the host "Owner" and a friend who may restart servers "Friend-Operator". The owner
   now calls the person who runs the host "người vận hành" (operator) (P1 log, Q-001). One word must not mean both.
 - Options: (a) host person = **Operator**, the friend roles become Admin / Moderator / Player; (b) keep **Owner** for
   the host person and Owner / Admin / Operator / Player as roles, as in PRD §7.1 F-ACC-5. The agent proposes (b):
   fewer renames, and "Operator" stays a friend role.
-- **Resolution:**
+- **Resolution:** 2026-12-07, owner: option (a). The host person is Operator; friend roles are Admin / Moderator /
+  Player; the MVP has only Operator. See [ADR-0003](decisions/0003-mvp-access-model.md).
 
 ### Q-009: Must the panel be safe on a public address?
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, agent, P1 triage of PRD §3 and §7.1.
 - Since Q-001, Core binds to an address the operator chooses, which may be public. PRD §3 assumed the panel is
   reachable over the VPN only, and PRD §7.1 F-ACC-3 allows only loopback, the Docker network and VPN ranges. Core also
@@ -87,5 +88,6 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
   and document that a public address is unsupported; (b) the panel is safe on a public address in the MVP: TLS,
   stronger login protection, and the Docker socket behind a proxy, all MVP work. The agent proposes (a) for the MVP,
   with (b) as a `LATER` requirement.
-- **Resolution:**
+- **Resolution:** 2026-12-07, owner: option (a). LAN or VPN only; a public address is unsupported in the MVP. See
+  [ADR-0003](decisions/0003-mvp-access-model.md).
 
