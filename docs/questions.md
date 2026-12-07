@@ -48,6 +48,10 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 - **Raised:** 2026-12-07, extraction, PRD §13 OQ-5.
 - The PRD proposes one shared SteamCMD base image first, with game files on the instance's volume, and lets an
   adapter name its own image.
+- Owner input (2026-12-07, P1 log): GameWarden may write its own images or use popular community images and manage
+  them. Options now: (a) one shared SteamCMD base image of our own; (b) one image of our own per game; (c) popular
+  community images per game, managed by GameWarden; (d) a mix, with the adapter naming its image. Needs a research
+  note in P2 (licence, update cadence, graceful stop, config by env or file, for each candidate image).
 
 ### Q-006: Panel from v1 code or a clean scaffold?
 

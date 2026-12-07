@@ -21,10 +21,10 @@ One row per section of [the PRD](../../../archive/v1/PRD.md). Verdicts: `keep`, 
 
 | PRD § | Section | Proposal | Verdict | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Problem | upgrade: keep the pains; drop the VPN framing | undecided | See proposals below |
-| 2 | Vision | upgrade: keep the core sentence; reword for Q-001 | undecided | Through an ADR; see below |
-| 3 | Goals and non-goals | upgrade: keep G1–G8; rewrite two non-goals | undecided | ADR-0003; see below |
-| 4 | Users | keep, with personas renamed | undecided | ADR-0003; see below |
+| 1 | Problem | upgrade: keep the pains; drop the VPN framing | upgrade | See proposals below |
+| 2 | Vision | upgrade: keep the core sentence; reword for Q-001 | upgrade | Through an ADR; see below |
+| 3 | Goals and non-goals | upgrade: keep G1–G8; rewrite two non-goals | upgrade | ADR-0003; see below |
+| 4 | Users | keep, with personas renamed | keep | ADR-0003; see below |
 | 5 | Constraints and assumptions | | undecided | Q-001, Q-002 |
 | 6 | Concepts | | undecided | Feeds the glossary |
 | 7.1 | Setup and access | | undecided | Q-004, ADR-0003 |
@@ -46,7 +46,8 @@ One row per section of [the PRD](../../../archive/v1/PRD.md). Verdicts: `keep`, 
 
 ### Proposals for PRD §1–4
 
-Agent proposals (2026-12-07). Each needs the owner's verdict before it is written into `docs/product/`.
+Agent proposals (2026-12-07), all accepted by the owner on 2026-12-07 (P1 log). They are written into
+`docs/product/` next.
 
 - **§1 Problem: upgrade.** Keep the pains: SteamCMD by hand, per-game config files, a console window left open,
   copying save folders by hand, nothing recorded, a crash at night waits until someone notices. Drop "friends who
