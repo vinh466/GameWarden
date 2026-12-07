@@ -36,3 +36,11 @@ Append-only. Newest last.
   sets verdicts and resolves questions where a good, reversible assumption exists, marking each as decided by the
   agent with its reason. It still asks the owner on: anything that blocks the MVP, T3 changes (contracts, identity,
   security, data schema, new services; working-with-agents guide), and changes to the vision.
+- **2026-12-07.** Agent, under the delegation: verdicts set for PRD §5, §7.1–§7.10, §8–§12 and all 20 v1 docs;
+  requirements written for eleven areas with tiers; Valheim and Palworld game files written from v1 facts, all `[A]`
+  on Linux; v1 harvest closed as a research note; Q-004 resolved as deferred to REQ-ACC-006. Read by two `scout`
+  workers at effort `low`.
+- **2026-12-07.** Agent: MVP blocker raised to the owner: Q-005 (image per game) blocks REQ-LC-002 and REQ-LC-003.
+  Proposed: settle it by research note S5 and spike S1 in P2, then an ADR. Not a blocker for the MVP: Q-003 (name
+  and licence) and Q-007 (Valheim save layout, backups are `NEXT`).
+

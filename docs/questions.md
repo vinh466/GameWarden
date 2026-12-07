@@ -37,10 +37,12 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 
 ### Q-004: HTTPS inside the VPN?
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, extraction, PRD §13 OQ-4.
 - v1 served the panel over HTTP inside the VPN (v1-ADR-0005). Use Tailscale certificates for HTTPS? The PRD proposes
   deciding after the MVP.
+- **Resolution:** 2026-12-07, agent, under the owner's delegation (P1 log): no TLS of its own in the MVP, since the
+  panel is LAN or VPN only (ADR-0003). HTTPS comes with the hardening for a public address, REQ-ACC-006 (`LATER`).
 
 ### Q-005: One generic game image or one per game?
 
