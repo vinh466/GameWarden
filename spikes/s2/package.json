@@ -1,0 +1,22 @@
+{
+  "name": "gw-spike-s2-sqlite-driver",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node src/run.ts node-sqlite && node src/run.ts better-sqlite3",
+    "bench": "node src/bench.ts node-sqlite && node src/bench.ts better-sqlite3"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "kysely": "0.29.9"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

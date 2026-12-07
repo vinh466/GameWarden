@@ -1,0 +1,3 @@
+# better-sqlite3 13 ships prebuilt N-API binaries in the package itself; no build script is needed.
+allowBuilds:
+  better-sqlite3: false

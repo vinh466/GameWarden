@@ -22,3 +22,11 @@ Append-only. Newest last.
   27032955; Q-007 resolved (a world is a folder); Q-010 raised and resolved by the agent (no SteamCMD in a published
   image). Left on the dev machine for later spikes: volumes `gw-s1-valheim-server`, `gw-s1-valheim-data`,
   `gw-s1-fake-data` and images `gw-s1/valheim:dev`, `gw-s1/fake-game:dev`.
+- **2026-12-07.** Agent: S2 closed ([note](../../research/2026-12-07-s2-sqlite-driver.md)). One `builder` at effort
+  `medium`, one round; the master re-ran install, both drivers' checks and `tsc` in `node:26-slim`. Decided by the
+  agent under the delegation, as ADR-0002 left the driver to S2 and no dependency is added: Core uses `node:sqlite`
+  through our own adapter to Kysely's `SqliteDialect`; `better-sqlite3` is the fallback, a swap of that one file.
+  Rules for Core from S2: one connection per process; 64-bit ids such as SteamID64 as `TEXT`; booleans and dates
+  converted in repository code; large writes as multi-row inserts. When the code starts, pin pnpm to 11.13.1 or later
+  in `packageManager`: npm marks 11.12.0, the dev machine's version, "This release is broken. Please upgrade to
+  v11.13.1 or newer." (`npm view pnpm@11.12.0 deprecated`, 2026-12-07).
