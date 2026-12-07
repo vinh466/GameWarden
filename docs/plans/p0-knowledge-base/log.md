@@ -12,3 +12,6 @@ Append-only. Newest last.
   runbooks), and accepted. PRD and v1 inventory copied to `archive/v1/` (sha256 `9d00959a…e493` and
   `e4af1645…5256`, same as the source files). Skeleton, templates, `questions.md` (Q-001–Q-007), `check-docs.ts`
   (toheplay's, plus `GF-` IDs and `verified_against`) and CI added.
+- **2026-12-07.** Owner: create the repository as public, open the P0 PR and merge it ("bạn tạo repo public, PR và
+  merge giup tôi đi"). Public repository `vinh466/GameWarden` created after a scan of the whole history found no
+  emails, tokens or keys. The name was a GitHub redirect to `vinh466/GameWarden_V1`; the new repository takes it over.

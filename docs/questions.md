@@ -27,8 +27,9 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 
 - **Status:** open
 - **Raised:** 2026-12-07, extraction, PRD §13 OQ-3.
-- The repository is settled (`vinh466/GameWarden`, owner, 2026-12-07; see ADR-0001). Still open: the product name
-  (the PRD's working name is "Warden"), public or private, and the licence (v1 was public, MIT).
+- Settled: the repository is `vinh466/GameWarden` and public (owner, 2026-12-07; see ADR-0001 and the
+  [P0 log](plans/p0-knowledge-base/log.md)). Still open: the product name (the PRD's working name is "Warden") and
+  the licence (v1 was public, MIT).
 
 ### Q-004: HTTPS inside the VPN?
 
