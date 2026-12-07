@@ -11,3 +11,8 @@ Append-only. Newest last.
   merge it, run S1 now"). Stack recorded as [ADR-0006](../../decisions/0006-stack.md); Node 26 LTS status checked
   against `nodejs/Release` `schedule.json`. S1 started with one `builder` worker at effort `medium` in its own
   worktree, on the dev machine with `gw-s1-` names only.
+- **2026-12-07.** Owner, delegation: "bạn cứ tự quyết các giả định tốt và hiệu quả và làm đi, tự merge khi an toàn luôn,
+  khi có gì cần tôi quyết định khó thì hú tôi" ("decide the good, efficient assumptions yourself and get on with it;
+  merge by yourself when it is safe; call me when there is a hard decision for me"). The agent merges its own PRs when
+  safe: CI green, the diff reviewed by the master, no T3 decision the owner has not made, and nothing written to
+  anything live. T3 items (contracts, identity, security, data schema, new services, the vision) still go to the owner.
