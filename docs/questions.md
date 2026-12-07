@@ -1,0 +1,60 @@
+# Open questions
+
+One entry per question. An agent may add a question and propose options; only the owner resolves one. A resolved
+question keeps its entry and links to where the answer now lives (an ADR, a requirement or a plan log).
+
+Format: `### Q-NNN: title`, then **Status** (`open` | `resolved`), **Raised** (date, by whom, source), the question,
+options if any, and **Resolution**.
+
+Q-001 to Q-006 come from PRD §13 (OQ-1 to OQ-6) and Q-007 from PRD §10.3 ([archive](../archive/v1/PRD.md)), raised by
+the extraction on 2026-12-07. The PRD's proposals are kept as options; none is decided.
+
+### Q-001: How do friends reach a Linux host?
+
+- **Status:** open
+- **Raised:** 2026-12-07, extraction, PRD §13 OQ-1.
+- Friends mostly use Radmin VPN, which may have no Linux client `[A]`; the host runs Tailscale (v1 docs/01).
+- Options: move everyone to Tailscale; keep a Windows box as the Radmin gateway.
+
+### Q-002: Which host?
+
+- **Status:** open
+- **Raised:** 2026-12-07, extraction, PRD §13 OQ-2.
+- A new Linux VM, the existing VM rebuilt, or Docker Desktop / WSL2 on Windows? The PRD proposes a Linux VM, since
+  WSL2 networking with a VPN is a risk `[A]`. The distribution is not chosen.
+
+### Q-003: Product name and licence
+
+- **Status:** open
+- **Raised:** 2026-12-07, extraction, PRD §13 OQ-3.
+- Settled: the repository is `vinh466/GameWarden` and public (owner, 2026-12-07; see ADR-0001 and the
+  [P0 log](plans/p0-knowledge-base/log.md)). Still open: the product name (the PRD's working name is "Warden") and
+  the licence (v1 was public, MIT).
+
+### Q-004: HTTPS inside the VPN?
+
+- **Status:** open
+- **Raised:** 2026-12-07, extraction, PRD §13 OQ-4.
+- v1 served the panel over HTTP inside the VPN (v1-ADR-0005). Use Tailscale certificates for HTTPS? The PRD proposes
+  deciding after the MVP.
+
+### Q-005: One generic game image or one per game?
+
+- **Status:** open
+- **Raised:** 2026-12-07, extraction, PRD §13 OQ-5.
+- The PRD proposes one shared SteamCMD base image first, with game files on the instance's volume, and lets an
+  adapter name its own image.
+
+### Q-006: Panel from v1 code or a clean scaffold?
+
+- **Status:** open
+- **Raised:** 2026-12-07, extraction, PRD §13 OQ-6.
+- v1's panel is 34,066 lines of TypeScript (inventory §1). The PRD proposes a clean scaffold that copies components
+  that fit.
+
+### Q-007: Valheim 1.0 save layout
+
+- **Status:** open
+- **Raised:** 2026-12-07, extraction, PRD §10.3 (v1 OQ-37, open in v1).
+- Valheim 1.0 may save a world as a folder rather than `.db` + `.fwl`. Backups and restore (PRD §7.9) depend on it.
+  Settled by a spike on a real server, then recorded as a `GF-VALHEIM-` fact.
