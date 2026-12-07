@@ -34,17 +34,21 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 - Settled: the repository is `vinh466/GameWarden` and public (owner, 2026-12-07; see ADR-0001 and the
   [P0 log](plans/p0-knowledge-base/log.md)). Still open: the product name (the PRD's working name is "Warden") and
   the licence (v1 was public, MIT).
+- Licence settled: MIT (owner, 2026-12-07: "xài MIT đi"; P1 log). The product name stays open; "GameWarden" is used
+  until then. Not an MVP blocker.
 
 ### Q-004: HTTPS inside the VPN?
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, extraction, PRD §13 OQ-4.
 - v1 served the panel over HTTP inside the VPN (v1-ADR-0005). Use Tailscale certificates for HTTPS? The PRD proposes
   deciding after the MVP.
+- **Resolution:** 2026-12-07, agent, under the owner's delegation (P1 log): no TLS of its own in the MVP, since the
+  panel is LAN or VPN only (ADR-0003). HTTPS comes with the hardening for a public address, REQ-ACC-006 (`LATER`).
 
 ### Q-005: One generic game image or one per game?
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, extraction, PRD §13 OQ-5.
 - The PRD proposes one shared SteamCMD base image first, with game files on the instance's volume, and lets an
   adapter name its own image.
@@ -52,6 +56,8 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
   them. Options now: (a) one shared SteamCMD base image of our own; (b) one image of our own per game; (c) popular
   community images per game, managed by GameWarden; (d) a mix, with the adapter naming its image. Needs a research
   note in P2 (licence, update cadence, graceful stop, config by env or file, for each candidate image).
+- **Resolution:** 2026-12-07, owner: one image of our own per game, maintained as a product and usable on its own;
+  existing images are studied, not run. See [ADR-0005](decisions/0005-own-game-images.md).
 
 ### Q-006: Panel from v1 code or a clean scaffold?
 

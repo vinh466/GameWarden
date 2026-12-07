@@ -36,3 +36,18 @@ Append-only. Newest last.
   sets verdicts and resolves questions where a good, reversible assumption exists, marking each as decided by the
   agent with its reason. It still asks the owner on: anything that blocks the MVP, T3 changes (contracts, identity,
   security, data schema, new services; working-with-agents guide), and changes to the vision.
+- **2026-12-07.** Agent, under the delegation: verdicts set for PRD §5, §7.1–§7.10, §8–§12 and all 20 v1 docs;
+  requirements written for eleven areas with tiers; Valheim and Palworld game files written from v1 facts, all `[A]`
+  on Linux; v1 harvest closed as a research note; Q-004 resolved as deferred to REQ-ACC-006. Read by two `scout`
+  workers at effort `low`.
+- **2026-12-07.** Agent: MVP blocker raised to the owner: Q-005 (image per game) blocks REQ-LC-002 and REQ-LC-003.
+  Proposed: settle it by research note S5 and spike S1 in P2, then an ADR. Not a blocker for the MVP: Q-003 (name
+  and licence) and Q-007 (Valheim save layout, backups are `NEXT`).
+- **2026-12-07.** Owner, on Q-005: "có thể theo hướng các image docker sẽ là các sản phẩm có thể ta đầu tư nghiên cứu
+  lẫn học hỏi từ các image có sẳn, ở đây ta tự duy trì nó phù hợp cho platform của ta lẫn cho cộng đồng muốn dùng image
+  cũng đc". Recorded as [ADR-0005](../../decisions/0005-own-game-images.md); vision amended; new requirements area
+  [images](../../product/requirements/images.md).
+- **2026-12-07.** Owner, on the licence (Q-003): "xài MIT đi" ("use MIT"). `LICENSE` added. The product name stays open.
+- **2026-12-07.** Owner, on backups: "backup tạm chưa cần làm, nếu tính đc thì chừa ra" ("no need to build backups for
+  now; if it can be planned for, leave room"). Backups stay `NEXT`; the MVP leaves room: saves on their own volume
+  (REQ-IMG-003) and save paths in the adapter (REQ-AD-001).

@@ -6,12 +6,14 @@ date: 2026-12-07
 sources:
   - archive/v1/PRD.md
   - docs/decisions/0004-vision.md
+  - docs/decisions/0005-own-game-images.md
   - docs/plans/p1-product-reframe/plan.md
 ---
 
 # Vision
 
-Changed only through an ADR ([ADR-0001](../decisions/0001-knowledge-system.md)). Current: [ADR-0004](../decisions/0004-vision.md).
+Changed only through an ADR ([ADR-0001](../decisions/0001-knowledge-system.md)). Current: [ADR-0004](../decisions/0004-vision.md),
+amended by [ADR-0005](../decisions/0005-own-game-images.md).
 Terms are defined in the [glossary](glossary.md).
 
 ## Problem
@@ -26,9 +28,9 @@ Nothing is recorded, every game is different, and a crash at 1 a.m. waits until 
 > state you asked for, and lets you (and later your friends) run it from a browser or Discord. Supporting a new game
 > means writing an adapter, not changing the platform.
 
-GameWarden runs dedicated game servers as containers. It builds their images or uses popular existing images, and
-manages them either way; which, per game, is [Q-005](../questions.md#q-005-one-generic-game-image-or-one-per-game)
-(owner, 2026-12-07, P1 log).
+GameWarden runs dedicated game servers as containers, from images it builds and maintains itself, one per game. The
+images are products in their own right: they learn from existing community images, fit the platform, and are usable by
+anyone on their own ([ADR-0005](../decisions/0005-own-game-images.md)).
 
 ## Goals
 

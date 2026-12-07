@@ -26,24 +26,24 @@ may set a verdict itself where a good assumption exists, marked "agent" in Notes
 | 2 | Vision | upgrade: keep the core sentence; reword for Q-001 | upgrade | Through an ADR; see below |
 | 3 | Goals and non-goals | upgrade: keep G1–G8; rewrite two non-goals | upgrade | ADR-0003; see below |
 | 4 | Users | keep, with personas renamed | keep | ADR-0003; see below |
-| 5 | Constraints and assumptions | | undecided | Q-001, Q-002 |
+| 5 | Constraints and assumptions | upgrade: host and network settled; game facts to game files | upgrade | agent; Q-001, Q-002; [games](../../product/games/valheim.md) |
 | 6 | Concepts | upgrade: terms into the glossary; instance states to P2 | upgrade | [glossary](../../product/glossary.md) draft |
-| 7.1 | Setup and access | | undecided | Q-004, ADR-0003 |
-| 7.2 | Server lifecycle | | undecided | |
-| 7.3 | Visibility | | undecided | |
-| 7.4 | Adapters and settings | | undecided | Q-005 |
-| 7.5 | Game integrations | | undecided | |
-| 7.6 | Mods | | undecided | |
-| 7.7 | Notifications and Discord | | undecided | |
-| 7.8 | Agents and automation | | undecided | |
-| 7.9 | Backups and schedules | | undecided | Q-007 |
-| 7.10 | Install and update of the product | | undecided | |
-| 8 | Non-functional requirements | | undecided | |
-| 9 | Technical direction | moved to P2 | undecided | Stack ADRs belong to P2 |
-| 10 | Lessons from v1 | | undecided | Game facts go to `product/games/` |
-| 11 | Phases | | undecided | Becomes the roadmap in P3 |
-| 12 | Success metrics | | undecided | |
-| 13 | Open questions | moved to `questions.md` | keep | Q-001–Q-006 |
+| 7.1 | Setup and access | upgrade: Operator only, LAN/VPN, tokens NEXT | upgrade | agent; [access](../../product/requirements/access.md), ADR-0003 |
+| 7.2 | Server lifecycle | upgrade: add images | upgrade | agent; [lifecycle](../../product/requirements/lifecycle.md), Q-005 |
+| 7.3 | Visibility | keep | keep | agent; [visibility](../../product/requirements/visibility.md) |
+| 7.4 | Adapters and settings | keep; Palworld NEXT | keep | agent; [adapters](../../product/requirements/adapters.md) |
+| 7.5 | Game integrations | later: NEXT tier | later | agent; [integrations](../../product/requirements/integrations.md) |
+| 7.6 | Mods | later: NEXT tier | later | agent; [mods](../../product/requirements/mods.md) |
+| 7.7 | Notifications and Discord | later: NEXT tier | later | agent; [notifications](../../product/requirements/notifications.md) |
+| 7.8 | Agents and automation | later: LATER and IDEA tiers | later | agent; [agents](../../product/requirements/agents.md) |
+| 7.9 | Backups and schedules | later: NEXT tier | later | agent; [backups](../../product/requirements/backups.md), Q-007 |
+| 7.10 | Install and update of the product | keep; provenance NEXT | keep | agent; [operations](../../product/requirements/operations.md) |
+| 8 | Non-functional requirements | keep | keep | agent; [quality](../../product/requirements/quality.md) |
+| 9 | Technical direction | moved to P2 | upgrade | agent; database decided by ADR-0002; the rest are P2 proposals |
+| 10 | Lessons from v1 | upgrade: test strategy, versioning, walk-throughs; installer cut | upgrade | guides/ (P2) |
+| 11 | Phases | keep: interaction rules, screens, style as reference | keep | [visibility](../../product/requirements/visibility.md), Q-006 |
+| 12 | Success metrics | later: help drawer | later | [adapters](../../product/requirements/adapters.md) |
+| 13 | Open questions | later: mod sync rules | later | [mods](../../product/requirements/mods.md), [valheim](../../product/games/valheim.md) |
 
 ### Proposals for PRD §1–4
 
@@ -81,29 +81,43 @@ decision supersedes or reuses it.
 
 | v1 doc | Topic | Proposal | Verdict | New home |
 | --- | --- | --- | --- | --- |
-| 01 | Vision and scope | | undecided | |
-| 02 | Architecture | | undecided | |
-| 03 | Domain model | | undecided | |
-| 04 | Adapter specification | | undecided | |
-| 05 | API | | undecided | |
-| 06 | Security and access | | undecided | |
-| 07 | UX and user flows | | undecided | |
-| 08 | Operations | | undecided | |
-| 09 | Open questions | | undecided | |
+| 01 | Vision and scope | upgrade | upgrade | [vision](../../product/vision.md) |
+| 02 | Architecture | upgrade: desired state and graceful stop; Runner replaced by Docker | upgrade | architecture/ (P2) |
+| 03 | Domain model | keep: states, back-off, jobs | keep | [lifecycle](../../product/requirements/lifecycle.md), [harvest](../../research/2026-12-07-v1-harvest.md) |
+| 04 | Adapter specification | upgrade: support levels, manifest, settings; Linux paths | upgrade | [adapters](../../product/requirements/adapters.md); contract in P2 |
+| 05 | API | upgrade: error codes; SignalR replaced | upgrade | architecture/ (P2) |
+| 06 | Security and access | upgrade: roles later; network parts cut | upgrade | [access](../../product/requirements/access.md) |
+| 07 | UX and user flows | keep: principles, dashboard, wizard, flows; installer cut | keep | [visibility](../../product/requirements/visibility.md), [harvest](../../research/2026-12-07-v1-harvest.md) |
+| 08 | Operations | upgrade: backup and log retention; Windows ops cut | upgrade | [backups](../../product/requirements/backups.md), [operations](../../product/requirements/operations.md) |
+| 09 | Open questions | cut: re-raised only where still open | cut | [questions](../../questions.md) |
 | 10 | Build, test, release, update | | undecided | |
 | 11 | Web panel | | undecided | |
 | 12 | Explanations (help drawers) | | undecided | |
 | 13 | Mods | | undecided | |
-| 14 | Palworld | | undecided | |
-| 15 | Agents | | undecided | |
-| 16 | Game integrations | | undecided | |
-| 17 | Valheim console integration | | undecided | |
-| 18 | Notifications and Discord | | undecided | |
-| 19 | System log | | undecided | |
-| 20 | Operations agent | | undecided | |
+| 14 | Palworld | keep: Palworld facts | keep | [palworld](../../product/games/palworld.md) |
+| 15 | Agents | later: tokens, redaction, audit | later | [agents](../../product/requirements/agents.md) |
+| 16 | Game integrations | later: provider contract | later | [integrations](../../product/requirements/integrations.md) |
+| 17 | Valheim console integration | later: Valheim console events | later | [valheim](../../product/games/valheim.md) |
+| 18 | Notifications and Discord | later: event contract, topics, outbox | later | [notifications](../../product/requirements/notifications.md) |
+| 19 | System log | later: system log retention | later | [visibility](../../product/requirements/visibility.md) |
+| 20 | Operations agent | later: tool tiers, autonomy | later | [agents](../../product/requirements/agents.md) |
 
 ## Order [A]
 
 Proposed: problem, vision and users first (PRD §1–4), because every later verdict depends on them; then the MVP cut
 (PRD §7 tiers, §11); then area by area, harvesting the matching v1 docs as each area is written. Q-001 and Q-002 are
 asked early because they constrain the host.
+
+## P2 inputs
+
+Set by the agent on 2026-12-07 from PRD §9 and §11; P2 plans them.
+
+- Spike S1: build the first GameWarden images (fake game, Valheim, then Palworld) and run them; check every `GF-` fact, the graceful stop by signal or
+  REST, and the Valheim 1.0 save layout (Q-007).
+- Spike S2: the SQLite driver under Kysely (ADR-0002).
+- Spike S3: attach, console output and stdin with the Docker Engine API.
+- Spike S4: host shutdown and boot: containers stopped gracefully and brought back.
+- Research note S5: survey of existing Valheim and Palworld images to learn from: licence, SteamCMD handling, graceful
+  stop, config, update cadence (ADR-0005).
+- Stack ADRs: runtime and Node version, monorepo, API framework, realtime, Docker integration, panel.
+

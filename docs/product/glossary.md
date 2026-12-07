@@ -38,8 +38,8 @@ P1 triages PRD §6 and P2 designs the system.
 | --- | --- | --- |
 | **Game** | A title with a dedicated server, such as Valheim or Palworld. Its facts live in `docs/product/games/`. | ADR-0001 |
 | **Adapter** | Declarative data describing how to install, configure, run, stop and observe one game. | PRD §6 |
-| **Image** | The container image a game server runs from: built by GameWarden or a popular existing image it manages. | P1 log, Q-005 |
-| **Instance** | One game server created from an adapter, such as `valheim-main`; runs as one container with its own volume. | PRD §6 |
+| **Image** | The container image a game server runs from; GameWarden builds and maintains one per game, usable on its own. | ADR-0005 |
+| **Instance** | One game server created from an adapter, such as `valheim-main`; runs as one container with its own volumes (game files, saves). | PRD §6, REQ-IMG-003 |
 | **Desired state** | `running` or `stopped`, set by a user. Core converges the instance's actual state to it. | PRD §6 |
 | **Job** | A long operation (install, update, backup, restore, mod sync) with progress, log and cancel. | PRD §6 |
 | **Support level** | How far GameWarden supports a game: L0 guide only; L1 install, run, stop; L2 plus a settings form; L3 plus mods and game integration. | PRD §6 |
