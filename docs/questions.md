@@ -11,17 +11,21 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 
 ### Q-001: How do friends reach a Linux host?
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, extraction, PRD §13 OQ-1.
 - Friends mostly use Radmin VPN, which may have no Linux client `[A]`; the host runs Tailscale (v1 docs/01).
 - Options: move everyone to Tailscale; keep a Windows box as the Radmin gateway.
+- **Resolution:** 2026-12-07, owner: out of scope. Core and game servers bind to an IP address the operator configures;
+  the operator handles the network to the players. See the [P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-002: Which host?
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, extraction, PRD §13 OQ-2.
 - A new Linux VM, the existing VM rebuilt, or Docker Desktop / WSL2 on Windows? The PRD proposes a Linux VM, since
   WSL2 networking with a VPN is a risk `[A]`. The distribution is not chosen.
+- **Resolution:** 2026-12-07, owner: Ubuntu Linux; trials may run on the owner's development machine (Ubuntu 26.04 LTS).
+  See the [P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-003: Product name and licence
 
@@ -47,10 +51,12 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 
 ### Q-006: Panel from v1 code or a clean scaffold?
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, extraction, PRD §13 OQ-6.
 - v1's panel is 34,066 lines of TypeScript (inventory §1). The PRD proposes a clean scaffold that copies components
   that fit.
+- **Resolution:** 2026-12-07, owner: a clean scaffold, with v1's panel design as a reference. See the [P1
+  log](plans/p1-product-reframe/log.md).
 
 ### Q-007: Valheim 1.0 save layout
 
