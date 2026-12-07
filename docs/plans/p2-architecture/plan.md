@@ -1,0 +1,62 @@
+# P2 — Architecture and stack
+
+## Goal
+
+Know enough, by running things, to write the MVP plan: the first game images work, the risky parts of the stack are
+proven by spikes, the stack is decided in ADRs, and the architecture overview and adapter contract v2 are written.
+
+## Scope
+
+- In: research note S5; spikes S1–S4 written up as R2 notes with `GF-` facts; stack ADRs; `docs/architecture/`
+  overview, data model sketch and adapter contract v2; test, versioning and release guides; registry, base image and
+  tag scheme for the images (ADR-0005 leaves them to P2).
+- Out: product code beyond what a spike needs; milestones (P3); Palworld beyond what S1 learns cheaply.
+
+## Requirements
+
+Spikes check the riskiest MVP requirements first: REQ-IMG-001 to REQ-IMG-005, REQ-LC-002 to REQ-LC-009,
+REQ-VIS-002, REQ-OPS-001.
+
+## Stack proposals
+
+From PRD §9, adjusted for ADR-0002 and ADR-0005. Each row is a T3 decision (new dependency or service): the owner
+decides before the ADR is written. Versions are proposals, re-checked when the ADR is written.
+
+| Area | Proposal | Alternatives | Checked by |
+| --- | --- | --- | --- |
+| Runtime | Node.js 26 LTS, TypeScript strict `[A]` LTS status | Node 24 LTS (on the dev machine today) | ADR |
+| Repo | pnpm workspaces: `apps/core`, `apps/panel`, `packages/contracts`, `adapters/`, `images/` | npm workspaces | ADR |
+| API | Fastify 5 + zod + OpenAPI 3.1 | Hono + `@hono/zod-openapi` | ADR |
+| Realtime | Server-Sent Events; console input over REST | WebSocket | S3 |
+| Database | SQLite + Kysely (ADR-0002); driver `node:sqlite` or `better-sqlite3` | — | S2 |
+| Docker | Docker Engine API over the socket (`dockerode` or a thin client) | Docker CLI | S3 |
+| Panel | React + Vite + TanStack Router/Query, client generated from OpenAPI; UI kit chosen in the ADR | — | ADR |
+| Tests | Vitest; the fake-game image for integration tests; Playwright for the panel | — | ADR |
+| Images | Debian slim base with SteamCMD, non-root, `tini` as PID 1; GitHub Container Registry; tags `<game>:<image-version>` | Ubuntu base; Docker Hub | S1, S5 |
+
+## Packets
+
+| Packet | Goal | Paths | Tier | State |
+| --- | --- | --- | --- | --- |
+| S5 | Survey existing Valheim, Palworld and SteamCMD images (licence, SteamCMD, stop, config, volumes, cadence) | [note](../../research/2026-12-07-s5-existing-images.md) | T1 | done (2026-12-07) |
+| S1 | Fake-game and Valheim images; check every `GF-VALHEIM-` fact on Linux, graceful stop, save layout (Q-007) | `images/`, `docs/research/`, `docs/product/games/` | T2 | next |
+| S3 | Attach, console output, stdin and events with the Docker Engine API from Node | `spikes/s3/`, `docs/research/` | T1 | not started |
+| S2 | SQLite driver under Kysely on the chosen Node | `spikes/s2/`, `docs/research/` | T1 | not started |
+| S4 | Host shutdown and boot: containers stopped gracefully and brought back | `docs/research/` | T2 | not started |
+| ADRs | Stack ADRs from the table above, after the owner decides | `docs/decisions/` | T3 | blocked (owner) |
+| Arch | Architecture overview, data model sketch, adapter contract v2 | `docs/architecture/` | T3 | not started |
+| Guides | Testing, versioning and release guides from v1 docs/10 | `docs/guides/` | T1 | not started |
+
+Spikes run on the development machine with their own containers, volumes, ports and Compose project names; never the
+owner's running stacks (P1 log, Q-002).
+
+## Done when
+
+- S1–S5 are closed R2 notes; every `GF-VALHEIM-` fact is checked on Linux or still marked `[A]` with a reason.
+- The stack ADRs are accepted.
+- `docs/architecture/` holds the overview, the data model sketch and adapter contract v2.
+- `node scripts/check-docs.ts` passes.
+
+## Log
+
+See [log.md](log.md).

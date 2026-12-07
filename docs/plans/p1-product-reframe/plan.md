@@ -90,10 +90,10 @@ decision supersedes or reuses it.
 | 07 | UX and user flows | keep: principles, dashboard, wizard, flows; installer cut | keep | [visibility](../../product/requirements/visibility.md), [harvest](../../research/2026-12-07-v1-harvest.md) |
 | 08 | Operations | upgrade: backup and log retention; Windows ops cut | upgrade | [backups](../../product/requirements/backups.md), [operations](../../product/requirements/operations.md) |
 | 09 | Open questions | cut: re-raised only where still open | cut | [questions](../../questions.md) |
-| 10 | Build, test, release, update | | undecided | |
-| 11 | Web panel | | undecided | |
-| 12 | Explanations (help drawers) | | undecided | |
-| 13 | Mods | | undecided | |
+| 10 | Build, test, release, update | upgrade: test placement, fake game, CI hardening, forward-only versions, signed checksums; Windows installer cut | upgrade | agent; [operations](../../product/requirements/operations.md), [quality](../../product/requirements/quality.md); test and release guides (P2) |
+| 11 | Web panel | upgrade: functions, interaction and working rules; SignalR, ASP.NET and Mantine layout cut | upgrade | agent; [visibility](../../product/requirements/visibility.md), [quality](../../product/requirements/quality.md); generated client and bundle budget to P2 |
+| 12 | Explanations (help drawers) | later: topic model with dated sources, per-adapter help file | later | agent; [adapters](../../product/requirements/adapters.md) REQ-AD-005 (`NEXT`) |
+| 13 | Mods | later: sources, loaders, immutable mod sets, sync job; `winhttp.dll` launch cut, Linux Doorstop launch unchecked `[A]` | later | agent; [mods](../../product/requirements/mods.md), [valheim](../../product/games/valheim.md) GF-VALHEIM-013 |
 | 14 | Palworld | keep: Palworld facts | keep | [palworld](../../product/games/palworld.md) |
 | 15 | Agents | later: tokens, redaction, audit | later | [agents](../../product/requirements/agents.md) |
 | 16 | Game integrations | later: provider contract | later | [integrations](../../product/requirements/integrations.md) |
