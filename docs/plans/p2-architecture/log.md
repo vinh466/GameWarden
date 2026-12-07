@@ -45,3 +45,11 @@ Append-only. Newest last.
   killed at shutdown, 10 s by default. Recommendation taken into the architecture: game containers use restart policy
   `no`, Core's container `unless-stopped`, Core reconciles desired state at start and sets `StopTimeout` from the
   adapter. Q-011 raised: a real reboot test and `live-restore` on the game host.
+- **2026-12-07.** Agent: S3 closed ([note](../../research/2026-12-07-s3-docker-engine-api.md)). One `builder` at effort
+  `medium`, one round; the master fixed UTF-8 decoding split across frames, added a check that fails on the old code,
+  and re-ran the lifecycle and console suites. Decided by the agent under the delegation, as ADR-0006 left the client
+  to S3: Core talks to Docker through a thin client of its own on `node:http`, no `dockerode`. Taken into the
+  architecture: console output from `logs` (follow, timestamps) with a cursor, never from an attach; console input
+  through a stdin-only attach; SSE event id = Docker's log timestamp, with a per-instance ring buffer; events are
+  triggers only (the daemon keeps 256 for the whole host), so Core reconciles by listing and inspecting its labelled
+  containers.

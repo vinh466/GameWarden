@@ -1,0 +1,16 @@
+{
+  "name": "gw-spike-s3-docker-engine-api",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "dependencies": {
+    "dockerode": "5.0.1"
+  },
+  "devDependencies": {
+    "@types/dockerode": "4.0.2",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
