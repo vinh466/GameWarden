@@ -21,13 +21,13 @@ One row per section of [the PRD](../../../archive/v1/PRD.md). Verdicts: `keep`, 
 
 | PRD § | Section | Proposal | Verdict | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Problem | | undecided | |
-| 2 | Vision | | undecided | |
-| 3 | Goals and non-goals | | undecided | |
-| 4 | Users | | undecided | |
+| 1 | Problem | upgrade: keep the pains; drop the VPN framing | upgrade | See proposals below |
+| 2 | Vision | upgrade: keep the core sentence; reword for Q-001 | upgrade | Through an ADR; see below |
+| 3 | Goals and non-goals | upgrade: keep G1–G8; rewrite two non-goals | upgrade | ADR-0003; see below |
+| 4 | Users | keep, with personas renamed | keep | ADR-0003; see below |
 | 5 | Constraints and assumptions | | undecided | Q-001, Q-002 |
 | 6 | Concepts | | undecided | Feeds the glossary |
-| 7.1 | Setup and access | | undecided | Q-004 |
+| 7.1 | Setup and access | | undecided | Q-004, ADR-0003 |
 | 7.2 | Server lifecycle | | undecided | |
 | 7.3 | Visibility | | undecided | |
 | 7.4 | Adapters and settings | | undecided | Q-005 |
@@ -43,6 +43,34 @@ One row per section of [the PRD](../../../archive/v1/PRD.md). Verdicts: `keep`, 
 | 11 | Phases | | undecided | Becomes the roadmap in P3 |
 | 12 | Success metrics | | undecided | |
 | 13 | Open questions | moved to `questions.md` | keep | Q-001–Q-006 |
+
+### Proposals for PRD §1–4
+
+Agent proposals (2026-12-07), all accepted by the owner on 2026-12-07 (P1 log). They are written into
+`docs/product/` next.
+
+- **§1 Problem: upgrade.** Keep the pains: SteamCMD by hand, per-game config files, a console window left open,
+  copying save folders by hand, nothing recorded, a crash at night waits until someone notices. Drop "friends who
+  reach them over a VPN": since [Q-001](../../questions.md#q-001-how-do-friends-reach-a-linux-host) the network is
+  the operator's job. The v1 line counts and Win32 cost stay in [ADR-0001](../../decisions/0001-knowledge-system.md)
+  and the archive; the problem statement does not need them.
+- **§2 Vision: upgrade.** Keep the sentence nearly as is: "A small, reliable warden that lives on one Linux host,
+  keeps each game server in the state you asked for, and lets you (and later your friends) run them from a browser or
+  Discord. Supporting a new game means writing an adapter, not changing the platform." Change "adapter file" to
+  "adapter", since the adapter format is a P2 contract. `vision.md` is written through an ADR (ADR-0001).
+- **§3 Goals: upgrade.**
+  - G1–G5 and G8: keep as written.
+  - G6 (roles for friends): keep, as a `LATER` goal.
+  - G7 (Core under 200 MB RAM): keep as a target `[A]`, measured in P2, not a fact.
+- **§3 Non-goals: upgrade.**
+  - Keep: Windows host; v1 data migration; several hosts; multi-tenant hosting; in-browser file manager; Steam
+    Guard logins.
+  - Replace "public internet exposure of the panel; reachable over the VPN only" with "GameWarden does not manage
+    network reachability (VPN, port forwarding, DNS, TLS termination); it binds to the addresses the operator
+    configures"; the panel is for a LAN or VPN and a public address is unsupported in the MVP
+    ([ADR-0003](../../decisions/0003-mvp-access-model.md)).
+- **§4 Users: keep, renamed** per [ADR-0003](../../decisions/0003-mvp-access-model.md): Operator (runs the host,
+  MVP), then the friend roles Admin, Moderator (was Friend-Operator) and Player (`LATER`).
 
 ## Harvest of v1 docs
 
