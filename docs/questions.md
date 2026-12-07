@@ -70,12 +70,16 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 
 ### Q-007: Valheim 1.0 save layout
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, extraction, PRD §10.3 (v1 OQ-37, open in v1).
 - Valheim 1.0 may save a world as a folder rather than `.db` + `.fwl`. Backups and restore (PRD §7.9) depend on it.
   Settled by a spike on a real server, then recorded as a `GF-VALHEIM-` fact.
 - Lead (2026-12-07): a third-party image README describes 1.0 worlds as a folder inside `worlds_local/`
   ([S5 note](research/2026-12-07-s5-existing-images.md), fact 10). Still open until spike S1.
+- **Resolution:** 2026-12-07, agent, from spike S1 on build 27032955: a world is a folder,
+  `<savedir>/worlds_local/<world>/`, with one numbered save set. See
+  [GF-VALHEIM-006](product/games/valheim.md#gf-valheim-006-saves-under--savedir) and the
+  [S1 note](research/2026-12-07-s1-game-images.md), fact 11.
 
 ### Q-008: Persona names
 
@@ -102,4 +106,19 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
   with (b) as a `LATER` requirement.
 - **Resolution:** 2026-12-07, owner: option (a). LAN or VPN only; a public address is unsupported in the MVP. See
   [ADR-0003](decisions/0003-mvp-access-model.md).
+
+### Q-010: May a published image contain SteamCMD?
+
+- **Status:** resolved
+- **Raised:** 2026-12-07, agent, spike S1.
+- The S1 Valheim image downloads SteamCMD at build time, so publishing the image (REQ-IMG-001) would redistribute
+  Valve's SteamCMD. Whether Valve's terms allow that was not checked. Popular images do it
+  (`cm2network/steamcmd`, `steamcmd/steamcmd`; [S5 note](research/2026-12-07-s5-existing-images.md)) `[A]` that
+  Valve tolerates it.
+- Options: (a) keep SteamCMD in the image, as popular images do; (b) ship only a bootstrap that downloads SteamCMD from
+  Valve on first start into the server-files volume, so the published image holds no Valve software; (c) read Valve's
+  terms first, then choose.
+- **Resolution:** 2026-12-07, agent, under the owner's delegation (P2 log): option (b), done before the first
+  publish. It removes the question at the cost of a few seconds on the first start, and the start already needs
+  Valve's servers for `app_update`. Reversible: going back to (a) needs a reading of Valve's terms.
 
