@@ -65,3 +65,13 @@ Append-only. Newest last.
   the Palworld image, which the owner runs on the game host before Core exists. S6 started with one `builder` at
   effort `medium` in its own worktree, on the dev machine with `gw-s6-` names and a 12 GB memory limit. For the
   architecture: the dev machine runs Docker Engine 29.6.1, API 1.55 (`docker version`, 2026-12-15).
+- **2026-12-15.** Agent: S6 closed ([note](../../research/2026-12-15-s6-palworld-image.md)); `images/palworld/` is
+  ready for the owner to build and run on the game host. One `builder` at effort `medium`, two rounds; one `reviewer`
+  at effort `high`, one round (no critical findings; the backup and restore steps, a stop racing the launch, list
+  values that could inject settings and eight smaller items were fixed in round 2). The master re-ran the build, a
+  start to healthy (12 s with `UPDATE_ON_START=0`), a stop (4 s, exit 0, save then shutdown), a stop 1 s after start
+  (3 s, exit 139, nothing to lose) and a seeded-secret grep of the log (0 hits), measured locally on the dev machine.
+  Facts checked on build 25247047 (server v1.0.5.102999). Found: a signal alone does not save, so the image always
+  saves and shuts down through the REST API; idle is about 850 MiB with no players. Not checked: a real player join
+  and RAM with players, which the owner sees on the game host. Left on the dev machine: volumes `gw-s6-server`,
+  `gw-s6-data` and images `gw-s6/palworld:dev`, `gw-s6/palworld:review`.

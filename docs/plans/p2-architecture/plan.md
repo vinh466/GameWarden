@@ -46,7 +46,7 @@ From PRD §9, adjusted for ADR-0002 and ADR-0005. Accepted by the owner on 2026-
 | S3 | Attach, console output, stdin and events with the Docker Engine API from Node | [note](../../research/2026-12-07-s3-docker-engine-api.md), `spikes/s3/` | T1 | done (2026-12-07) |
 | S2 | SQLite driver under Kysely on the chosen Node | [note](../../research/2026-12-07-s2-sqlite-driver.md), `spikes/s2/` | T1 | done (2026-12-07) |
 | S4 | Host shutdown and boot: containers stopped gracefully and brought back | [note](../../research/2026-12-07-s4-host-shutdown.md), `spikes/s4/` | T2 | done (2026-12-07) |
-| S6 | Palworld image: check every `GF-PALWORLD-` fact on Linux; REST stop, readiness, saves on their own volume, a README and Compose example for standalone use | `docs/research/2026-12-15-s6-palworld-image.md`, `images/palworld/` | T2 | active |
+| S6 | Palworld image: check every `GF-PALWORLD-` fact on Linux; REST stop, readiness, saves on their own volume, a README and Compose example for standalone use | [note](../../research/2026-12-15-s6-palworld-image.md), `images/palworld/` | T2 | done (2026-12-15) |
 | ADRs | Stack ADR from the table above, after the owner decides | [ADR-0006](../../decisions/0006-stack.md) | T3 | done (2026-12-07) |
 | Arch | Architecture overview, data model sketch, adapter contract v2; Palworld is the reference game | `docs/architecture/` | T3 | not started |
 | Guides | Testing, versioning and release guides from v1 docs/10 | [testing](../../guides/testing.md), [versioning and release](../../guides/versioning-and-release.md) | T1 | done (2026-12-07) |
