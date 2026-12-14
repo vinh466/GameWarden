@@ -1,0 +1,26 @@
+# Palworld server for a few friends. Copy next to a .env file holding the two passwords, then: docker compose up -d
+# Build the image first: docker build -t gamewarden-palworld:dev images/palworld
+services:
+  palworld:
+    image: gamewarden-palworld:dev
+    ports:
+      - "8211:8211/udp" # game only; never publish 8212 (REST API) or 25575 (RCON)
+    volumes:
+      - palworld-server:/opt/palworld
+      - palworld-data:/data
+    environment:
+      SERVER_NAME: Friends
+      SERVER_PASSWORD: ${SERVER_PASSWORD:?set SERVER_PASSWORD in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      MAX_PLAYERS: "5"
+      CROSSPLAY_PLATFORMS: "(Steam)"
+    stop_grace_period: 150s
+    restart: unless-stopped
+    # Palworld recommends 16 GB of RAM; a limit stops it from taking the whole host.
+    # mem_limit: 12g
+# Fixed names, so backup commands find the volumes (Compose would prefix them with the project name).
+volumes:
+  palworld-server:
+    name: palworld-server
+  palworld-data:
+    name: palworld-data
