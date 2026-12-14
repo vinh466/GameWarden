@@ -14,7 +14,7 @@ sources:
 
 - **Game id:** `valheim`
 - **Steam app id (dedicated server):** 896660
-- **Support level:** L1 in the MVP (REQ-AD-006); L3 later (mods, console events)
+- **Support level:** later (REQ-AD-006; moved out of the MVP by the owner on 2026-12-15); L3 later (mods, console events)
 
 ## Facts
 

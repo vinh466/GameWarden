@@ -13,7 +13,7 @@ sources:
 
 - **Game id:** `palworld`
 - **Steam app id (dedicated server):** 2394010
-- **Support level:** L2 next (REQ-AD-007); not in the MVP
+- **Support level:** L1 in the MVP (REQ-AD-006); L2 next (REQ-AD-007)
 
 ## Facts
 

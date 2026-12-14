@@ -33,7 +33,7 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 
 ### REQ-GI-003: Valheim console events
 
-- **Tier:** NEXT
+- **Tier:** LATER
 - **Requirement:** Player join and leave from Valheim's log; the admin list through `adminlist.txt`.
 - **Why:** Players on the dashboard for Valheim.
 - **Acceptance:** A player joining appears in the activity feed.

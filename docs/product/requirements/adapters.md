@@ -31,7 +31,7 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 - **Requirement:** Built-in adapters ship with Core; adapters in the Operator's data folder override built-ins with the
   same id.
 - **Why:** Try a fix to an adapter without a release.
-- **Acceptance:** A local adapter with the id `valheim` replaces the built-in one.
+- **Acceptance:** A local adapter with the id `palworld` replaces the built-in one.
 - **Sources:** PRD §7.4 F-AD-2
 
 ### REQ-AD-003: Settings form
@@ -40,7 +40,7 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 - **Requirement:** An adapter's settings schema drives a form in the panel; values are written as launch arguments or
   environment variables.
 - **Why:** No hand-edited command lines (vision G1).
-- **Acceptance:** Changing the Valheim world name in the form changes the server's launch arguments on next start.
+- **Acceptance:** Changing the Palworld server name in the form changes the server's settings on next start.
 - **Sources:** PRD §7.4 F-AD-3
 
 ### REQ-AD-004: Settings files
@@ -63,16 +63,17 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 ### REQ-AD-006: Built-in games
 
 - **Tier:** MVP
-- **Requirement:** Built-in adapters: a fake game for tests and Valheim in the MVP; Palworld next; others later.
-- **Why:** Valheim is the game played most (PRD §7.2 acceptance 1).
-- **Acceptance:** A Valheim server created from the panel is joinable from a game client.
-- **Sources:** PRD §7.4 F-AD-5
+- **Requirement:** Built-in adapters: a fake game for tests and Palworld in the MVP; Valheim later; others later.
+- **Why:** The owner and friends play Palworld now (owner, 2026-12-15; [P2 log](../../plans/p2-architecture/log.md)).
+  It replaces Valheim, the PRD's first game (PRD §7.2 acceptance 1).
+- **Acceptance:** A Palworld server created from the panel is joinable from a game client.
+- **Sources:** PRD §7.4 F-AD-5; owner, 2026-12-15
 
 ### REQ-AD-007: Palworld
 
 - **Tier:** NEXT
 - **Requirement:** A built-in Palworld adapter with its settings form.
-- **Why:** The second game (PRD §1).
+- **Why:** Palworld's full settings form (GF-PALWORLD-004) after the MVP adapter (REQ-AD-006).
 - **Acceptance:** A Palworld server created from the panel is joinable.
 - **Sources:** PRD §7.4 F-AD-5; PRD §11
 

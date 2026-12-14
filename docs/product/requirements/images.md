@@ -22,7 +22,7 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 - **Requirement:** GameWarden builds and publishes one image per supported game, plus the fake game for tests, from this
   repository, with versioned tags.
 - **Why:** ADR-0005.
-- **Acceptance:** The Valheim and fake-game images build in CI and are pulled by tag.
+- **Acceptance:** The Palworld and fake-game images build in CI and are pulled by tag.
 - **Sources:** ADR-0005
 
 ### REQ-IMG-002: Configured by environment
@@ -63,10 +63,11 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 
 ### REQ-IMG-006: Usable on its own
 
-- **Tier:** NEXT
+- **Tier:** MVP
 - **Requirement:** Each image has a README for standalone use: variables, volumes, ports, stop behaviour, and a Compose
   example.
-- **Why:** The community can use the images (ADR-0005).
+- **Why:** The community can use the images (ADR-0005). The owner runs the Palworld image on its own before Core
+  exists (owner, 2026-12-15; [P2 log](../../plans/p2-architecture/log.md)).
 - **Acceptance:** Following the README alone gives a joinable server.
 - **Sources:** ADR-0005
 

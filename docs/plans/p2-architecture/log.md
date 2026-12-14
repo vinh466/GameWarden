@@ -53,3 +53,15 @@ Append-only. Newest last.
   through a stdin-only attach; SSE event id = Docker's log timestamp, with a per-instance ring buffer; events are
   triggers only (the daemon keeps 256 for the whole host), so Core reconciles by listing and inspecting its labelled
   containers.
+- **2026-12-15.** Owner, on the status report: "giờ tập trung vào MVP cho Palworld game để tuần tới tôi với bạn bè
+  có server để chơi" ("now focus the MVP on Palworld so that next week my friends and I have a server to play"). On
+  the agent's plan (the image first, run on its own; Core manages the same image and volumes later): "kế hoạch tốt,
+  với image ổn tôi có thẻ bắt đầu chơi r" ("good plan; with a working image I can start playing") and "host là máy
+  riêng ubuntu nhé, world là mới, chỉ khoảng 3-5 người chơi th, ko có crossplay, đừng lo về vpn hay ip public, tôi có
+  kỹ năng setup nó , Valheim dời ra xa đi" ("the host is a separate Ubuntu machine, a new world, only about 3–5
+  players, no crossplay, don't worry about VPN or a public IP, I can set that up; push Valheim far out"). Recorded:
+  Palworld replaces Valheim as the MVP game and Valheim-only requirements move to `LATER`
+  ([roadmap](../roadmap.md#plan-changes)); Q-011 resolved; the network stays the operator's (Q-001). Spike S6 added:
+  the Palworld image, which the owner runs on the game host before Core exists. S6 started with one `builder` at
+  effort `medium` in its own worktree, on the dev machine with `gw-s6-` names and a 12 GB memory limit. For the
+  architecture: the dev machine runs Docker Engine 29.6.1, API 1.55 (`docker version`, 2026-12-15).

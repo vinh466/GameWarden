@@ -53,7 +53,7 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 - **Requirement:** The Operator starts, stops and restarts an instance. Stop uses the adapter's method (a signal, a
   console command, or an HTTP call) and kills the container only after the adapter's timeout.
 - **Why:** A clean stop saves the world.
-- **Acceptance:** Stopping Valheim saves the world before the container exits.
+- **Acceptance:** Stopping Palworld saves the world before the container exits.
 - **Sources:** PRD §7.2 F-LC-3
 
 ### REQ-LC-005: Readiness
