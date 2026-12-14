@@ -28,7 +28,7 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 - **Tier:** MVP
 - **Requirement:** Updating GameWarden is `docker compose pull && docker compose up -d`; game servers keep running.
 - **Why:** Vision G8; REQ-LC-008.
-- **Acceptance:** An update of Core leaves a running Valheim server up.
+- **Acceptance:** An update of Core leaves a running Palworld server up.
 - **Sources:** PRD §7.10 F-OPS-2
 
 ### REQ-OPS-003: Versioned releases

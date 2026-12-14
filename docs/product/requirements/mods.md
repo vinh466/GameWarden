@@ -17,7 +17,7 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 
 ### REQ-MOD-001: Thunderstore mods
 
-- **Tier:** NEXT
+- **Tier:** LATER
 - **Requirement:** Search, install and check for updates of Thunderstore mods for BepInEx games; mod sets pinned per
   instance.
 - **Why:** A modded Valheim (PRD §11 phase 2).
@@ -26,7 +26,7 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 
 ### REQ-MOD-002: Share codes
 
-- **Tier:** NEXT
+- **Tier:** LATER
 - **Requirement:** Import and export r2modman share codes.
 - **Why:** Friends use r2modman on their clients.
 - **Acceptance:** An exported code imports into r2modman with the same mods.

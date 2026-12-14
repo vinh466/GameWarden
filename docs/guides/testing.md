@@ -40,7 +40,7 @@ Notes per tier:
   image 20261129.29.1, read 2026-12-07); standard Linux runners have 4 vCPU, 16 GB RAM and 14 GB SSD and are free for
   public repositories ([GitHub docs: runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
   read 2026-12-07). Not `ubuntu-slim`: it runs unprivileged and does not support Docker-in-Docker (same page).
-- **Image.** The Valheim image is built in CI but never run there: running it downloads SteamCMD and the game
+- **Image.** Game images (Palworld, and Valheim while it is kept) are built in CI but never run there: running it downloads SteamCMD and the game
   (REQ-IMG-001 acceptance asks only for the build).
 - **Panel e2e.** The REQ-QUAL-007 accessibility check and the REQ-QUAL-003 string check run in this tier or as unit
   tests; which one is decided with the panel scaffold `[A]`.
@@ -68,10 +68,10 @@ with `docker attach` always use `--sig-proxy=false` ([S1 note](../research/2026-
 
 ## Walk-throughs with a real game
 
-Run on the dev machine with Valheim (and later Palworld) when a change touches an image, an adapter, stop or update
+Run on the dev machine with Palworld (the MVP game) when a change touches an image, an adapter, stop or update
 behaviour, and for every release ([versioning](versioning-and-release.md#cutting-a-release)). Run the steps the
 change touches; run all of them for a release. Record the result, the game build id and "measured locally on the dev
-machine" in the pull request or the release notes, not in this guide. Never use `-public 1` or anything that lists
+machine" in the pull request or the release notes, not in this guide. Never use `-public 1`, `-publiclobby` or anything that lists
 the dev machine on a public server list without the owner's yes. The walk-through steps are written with the
 adapter contract and the first milestone (P3), as their own doc.
 

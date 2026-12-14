@@ -124,7 +124,7 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
 
 ### Q-011: Which machine is the game host, and when is a real reboot tested?
 
-- **Status:** open
+- **Status:** resolved
 - **Raised:** 2026-12-07, agent, spike S4.
 - REQ-LC-009 (MVP) needs games saved at host shutdown and back after boot. S4 proved Docker's part in a simulation;
   systemd's part needs one real reboot of the game host ([S4 note](research/2026-12-07-s4-host-shutdown.md),
@@ -136,4 +136,6 @@ the extraction on 2026-12-07. The PRD's proposals are kept as options; none is d
   as checked by the simulation only.
 - The agent proposes (a). Not blocking now: it is needed before the MVP release, not for P2 or P3. Needs the owner,
   since it touches the owner's machines.
-
+- **Resolution:** 2026-12-15, owner: option (a), a separate Ubuntu machine ("host là máy riêng ubuntu nhé"). It takes
+  the operator settings in the S4 note (`live-restore` off); the real reboot test stays before the MVP release. See
+  the [P2 log](plans/p2-architecture/log.md).

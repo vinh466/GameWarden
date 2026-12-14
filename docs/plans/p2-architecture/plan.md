@@ -7,15 +7,18 @@ proven by spikes, the stack is decided in ADRs, and the architecture overview an
 
 ## Scope
 
-- In: research note S5; spikes S1–S4 written up as R2 notes with `GF-` facts; stack ADRs; `docs/architecture/`
+- In: research note S5; spikes S1–S4 and S6 written up as R2 notes with `GF-` facts; stack ADRs; `docs/architecture/`
   overview, data model sketch and adapter contract v2; test, versioning and release guides; registry, base image and
   tag scheme for the images (ADR-0005 leaves them to P2).
-- Out: product code beyond what a spike needs; milestones (P3); Palworld beyond what S1 learns cheaply.
+- Also in: spike S6, the Palworld image on Linux, usable on its own, so the owner can run a server for friends
+  before Core exists (owner, 2026-12-15; [log](log.md)). Core later manages the same image and volumes.
+- Out: product code beyond what a spike needs; milestones (P3); Valheim beyond the S1 image (moved out of the MVP by
+  the owner, 2026-12-15).
 
 ## Requirements
 
 Spikes check the riskiest MVP requirements first: REQ-IMG-001 to REQ-IMG-005, REQ-LC-002 to REQ-LC-009,
-REQ-VIS-002, REQ-OPS-001.
+REQ-VIS-002, REQ-OPS-001; S6 also checks REQ-IMG-006.
 
 ## Stack proposals
 
@@ -43,8 +46,9 @@ From PRD §9, adjusted for ADR-0002 and ADR-0005. Accepted by the owner on 2026-
 | S3 | Attach, console output, stdin and events with the Docker Engine API from Node | [note](../../research/2026-12-07-s3-docker-engine-api.md), `spikes/s3/` | T1 | done (2026-12-07) |
 | S2 | SQLite driver under Kysely on the chosen Node | [note](../../research/2026-12-07-s2-sqlite-driver.md), `spikes/s2/` | T1 | done (2026-12-07) |
 | S4 | Host shutdown and boot: containers stopped gracefully and brought back | [note](../../research/2026-12-07-s4-host-shutdown.md), `spikes/s4/` | T2 | done (2026-12-07) |
+| S6 | Palworld image: check every `GF-PALWORLD-` fact on Linux; REST stop, readiness, saves on their own volume, a README and Compose example for standalone use | `docs/research/2026-12-15-s6-palworld-image.md`, `images/palworld/` | T2 | active |
 | ADRs | Stack ADR from the table above, after the owner decides | [ADR-0006](../../decisions/0006-stack.md) | T3 | done (2026-12-07) |
-| Arch | Architecture overview, data model sketch, adapter contract v2 | `docs/architecture/` | T3 | not started |
+| Arch | Architecture overview, data model sketch, adapter contract v2; Palworld is the reference game | `docs/architecture/` | T3 | not started |
 | Guides | Testing, versioning and release guides from v1 docs/10 | [testing](../../guides/testing.md), [versioning and release](../../guides/versioning-and-release.md) | T1 | done (2026-12-07) |
 
 Spikes run on the development machine with their own containers, volumes, ports and Compose project names; never the
@@ -52,7 +56,8 @@ owner's running stacks (P1 log, Q-002).
 
 ## Done when
 
-- S1–S5 are closed R2 notes; every `GF-VALHEIM-` fact is checked on Linux or still marked `[A]` with a reason.
+- S1–S6 are closed R2 notes; every `GF-VALHEIM-` and `GF-PALWORLD-` fact is checked on Linux or still marked `[A]`
+  with a reason.
 - The stack ADRs are accepted.
 - `docs/architecture/` holds the overview, the data model sketch and adapter contract v2.
 - `node scripts/check-docs.ts` passes.
