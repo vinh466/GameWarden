@@ -1,0 +1,84 @@
+name: images
+
+# Image tier of docs/guides/testing.md: every image under images/ is linted and built, never run, never pushed.
+# Publishing is images-release.yml (docs/guides/versioning-and-release.md, Cutting a release).
+
+on:
+  pull_request:
+    paths:
+      - "images/**"
+      - ".github/workflows/images.yml"
+  push:
+    branches: [main]
+    paths:
+      - "images/**"
+      - ".github/workflows/images.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    # Every directory images/<name>/ that holds a Dockerfile is an image; a new image is picked up without editing
+    # this file.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        run: |
+          set -euo pipefail
+          # valheim is skipped: it is LATER since 2026-12-15 (roadmap, Plan changes) and its build downloads SteamCMD,
+          # which the CI tier does not allow (docs/guides/testing.md).
+          images=$(find images -mindepth 2 -maxdepth 2 -name Dockerfile -printf '%h\n' \
+            | xargs -n1 basename | grep -vx valheim | sort | jq -R . | jq -cs .)
+          echo "Images: $images"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: list
+    name: build (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.list.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # shellcheck is preinstalled on the ubuntu-24.04 runner image (0.9.0-1 in image 20261129.29.1, runner-images
+      # Ubuntu2404-Readme.md, read 2026-12-15); nothing is downloaded.
+      - name: shellcheck
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          shellcheck --version
+          find "images/$IMAGE" -name '*.sh' -print0 | xargs -0 -r shellcheck
+      # Same build args and OCI labels as the release, with version "ci". Labels are also passed with --label so an
+      # image whose Dockerfile declares no ARGs for them (fake-game, valheim) carries them too.
+      - name: docker build
+        env:
+          IMAGE: ${{ matrix.image }}
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          docker build \
+            --build-arg IMAGE_VERSION=ci \
+            --build-arg "IMAGE_REVISION=$REVISION" \
+            --build-arg "IMAGE_CREATED=$created" \
+            --label "org.opencontainers.image.source=$SOURCE" \
+            --label org.opencontainers.image.version=ci \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            --label "org.opencontainers.image.created=$created" \
+            --tag "gw-ci/$IMAGE:ci" \
+            "images/$IMAGE"
+          docker image inspect "gw-ci/$IMAGE:ci" --format '{{json .Config.Labels}}'

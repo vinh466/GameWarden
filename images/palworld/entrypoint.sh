@@ -103,6 +103,8 @@ stop_server() {
   kill -s TERM "${child}" 2>/dev/null
 }
 
+# Invoked by the traps below; shellcheck 0.9 cannot see that and reports the body as unreachable.
+# shellcheck disable=SC2317
 on_signal() {
   local sig="$1"
   ((stopping)) && { log "Got ${sig} again; already stopping"; return; }
@@ -151,20 +153,25 @@ is_list() { [[ "$1" =~ ^\(([A-Za-z0-9_]+(,[A-Za-z0-9_]+)*)?\)$ ]]; }
 check_value() {
   local name="$1" value="$2"
   [[ "${value}" != *'"'* ]] || die "${name} must not contain a double quote (\")"
-  [[ "${value}" != *'\'* ]] || die "${name} must not contain a backslash (\\)"
+  [[ "${value}" != *\\* ]] || die "${name} must not contain a backslash (\\)"
   [[ "${value}" != *$'\n'* && "${value}" != *$'\r'* ]] || die "${name} must not contain a line break"
 }
 
 validate_env() {
   [[ -n "${ADMIN_PASSWORD}" ]] || die "ADMIN_PASSWORD is required: it guards the REST API the image uses to save and stop the server"
-  [[ "${SERVER_PORT}" =~ ^[0-9]+$ ]] && ((SERVER_PORT >= 1 && SERVER_PORT <= 65535)) \
-    || die "SERVER_PORT must be a number from 1 to 65535"
+  if ! [[ "${SERVER_PORT}" =~ ^[0-9]+$ ]] || ((SERVER_PORT < 1 || SERVER_PORT > 65535)); then
+    die "SERVER_PORT must be a number from 1 to 65535"
+  fi
   ((SERVER_PORT != 8212)) || die "SERVER_PORT must not be 8212, the REST API port"
-  [[ "${MAX_PLAYERS}" =~ ^[0-9]+$ ]] && ((MAX_PLAYERS >= 1 && MAX_PLAYERS <= 32)) \
-    || die "MAX_PLAYERS must be a number from 1 to 32"
-  [[ "${SAVE_TIMEOUT}" =~ ^[0-9]+$ ]] && ((SAVE_TIMEOUT > 0)) || die "SAVE_TIMEOUT must be a positive number of seconds"
-  [[ "${SHUTDOWN_TIMEOUT}" =~ ^[0-9]+$ ]] && ((SHUTDOWN_TIMEOUT > 0)) \
-    || die "SHUTDOWN_TIMEOUT must be a positive number of seconds"
+  if ! [[ "${MAX_PLAYERS}" =~ ^[0-9]+$ ]] || ((MAX_PLAYERS < 1 || MAX_PLAYERS > 32)); then
+    die "MAX_PLAYERS must be a number from 1 to 32"
+  fi
+  if ! [[ "${SAVE_TIMEOUT}" =~ ^[0-9]+$ ]] || ((SAVE_TIMEOUT == 0)); then
+    die "SAVE_TIMEOUT must be a positive number of seconds"
+  fi
+  if ! [[ "${SHUTDOWN_TIMEOUT}" =~ ^[0-9]+$ ]] || ((SHUTDOWN_TIMEOUT == 0)); then
+    die "SHUTDOWN_TIMEOUT must be a positive number of seconds"
+  fi
   is_true "${BACKUP_SAVE_DATA}" || is_false "${BACKUP_SAVE_DATA}" || die "BACKUP_SAVE_DATA must be 1 or 0"
   [[ -n "${SERVER_NAME}" ]] || die "SERVER_NAME must not be empty"
   if [[ -n "${CROSSPLAY_PLATFORMS}" ]]; then
@@ -429,8 +436,10 @@ render_settings() {
   local joined
   joined=$(IFS=,; printf '%s' "${parts[*]}")
   mkdir -p "${CONFIG_DIR}" || die "cannot create ${CONFIG_DIR}"
-  printf '[/Script/Pal.PalGameWorldSettings]\nOptionSettings=(%s)\n' "${joined}" >"${SETTINGS_INI}.tmp" \
-    && mv -f "${SETTINGS_INI}.tmp" "${SETTINGS_INI}" || die "cannot write ${SETTINGS_INI}"
+  if ! printf '[/Script/Pal.PalGameWorldSettings]\nOptionSettings=(%s)\n' "${joined}" >"${SETTINGS_INI}.tmp" \
+    || ! mv -f "${SETTINGS_INI}.tmp" "${SETTINGS_INI}"; then
+    die "cannot write ${SETTINGS_INI}"
+  fi
   log "Wrote ${SETTINGS_INI} (${#opt_keys[@]} settings)"
 }
 

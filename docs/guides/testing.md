@@ -40,7 +40,7 @@ Notes per tier:
   image 20261129.29.1, read 2026-12-07); standard Linux runners have 4 vCPU, 16 GB RAM and 14 GB SSD and are free for
   public repositories ([GitHub docs: runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
   read 2026-12-07). Not `ubuntu-slim`: it runs unprivileged and does not support Docker-in-Docker (same page).
-- **Image.** Game images (Palworld, and Valheim while it is kept) are built in CI but never run there: running it downloads SteamCMD and the game
+- **Image.** Game images are built in CI (`.github/workflows/images.yml`; Valheim is skipped while it is `LATER`) but never run there: running it downloads SteamCMD and the game
   (REQ-IMG-001 acceptance asks only for the build).
 - **Panel e2e.** The REQ-QUAL-007 accessibility check and the REQ-QUAL-003 string check run in this tier or as unit
   tests; which one is decided with the panel scaffold `[A]`.

@@ -24,12 +24,15 @@ save_world() {
   mkdir -p "${SAVE_DIR}/worlds" || { log "ERROR cannot create ${SAVE_DIR}/worlds"; return 1; }
   saves=$((saves + 1))
   local tmp="${WORLD_FILE}.tmp"
-  {
+  if ! {
     printf 'world=%s\n' "${WORLD}"
     printf 'saved_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'reason=%s\n' "${reason}"
     printf 'saves_this_run=%s\n' "${saves}"
-  } >"${tmp}" && mv -f "${tmp}" "${WORLD_FILE}" || { log "ERROR world save failed"; return 1; }
+  } >"${tmp}" || ! mv -f "${tmp}" "${WORLD_FILE}"; then
+    log "ERROR world save failed"
+    return 1
+  fi
   log "World saved to ${WORLD_FILE}"
 }
 
