@@ -1,0 +1,12 @@
+# From images/palworld/extras/systemd; started by gw-palworld-update.timer. Runs as root by default; to run it
+# as a member of the docker group, add User=<name> in a drop-in (systemctl edit gw-palworld-update.service).
+[Unit]
+Description=GameWarden Palworld: restart to update when Steam has a newer build
+Documentation=https://github.com/vinh466/GameWarden/blob/main/images/palworld/README.md#maintenance-helpers
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/gw-palworld update
+TimeoutStartSec=1h

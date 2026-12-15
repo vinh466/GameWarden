@@ -60,7 +60,10 @@ jobs:
         run: |
           set -euo pipefail
           shellcheck --version
-          find "images/$IMAGE" -name '*.sh' -print0 | xargs -0 -r shellcheck
+          # Every shell script: *.sh, and files whose first line is a sh/bash shebang (such as extras/gw-palworld).
+          { find "images/$IMAGE" -type f -name '*.sh' -print0
+            find "images/$IMAGE" -type f ! -name '*.*' -exec sh -c 'head -n1 "$1" | grep -qE "^#!.*[/ ](ba)?sh\b"' _ {} \; -print0
+          } | sort -zu | xargs -0 -r shellcheck
       # Same build args and OCI labels as the release, with version "ci". Labels are also passed with --label so an
       # image whose Dockerfile declares no ARGs for them (fake-game, valheim) carries them too.
       - name: docker build

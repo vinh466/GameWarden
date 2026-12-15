@@ -1,0 +1,461 @@
+#!/usr/bin/env bash
+# gw-palworld: host-side maintenance for a standalone Palworld container from images/palworld (update check,
+# announced restarts, delivery of the game's own backups off the volume). Runs on the Docker host, never in the
+# image; GameWarden Core replaces it later. See images/palworld/README.md, "Maintenance helpers".
+set -euo pipefail
+
+readonly APP_ID=2394010
+readonly MANIFEST="/opt/palworld/steamapps/appmanifest_${APP_ID}.acf"
+readonly STEAMCMD="/opt/palworld/steamcmd/steamcmd.sh"
+# SteamCMD's Steam root is $HOME/Steam in the container (S6 note); its app-info cache lives there. Single quotes on
+# purpose: $HOME expands inside the container, not on the host.
+# shellcheck disable=SC2016
+readonly APPINFO_CACHE='$HOME/Steam/appcache/appinfo.vdf'
+readonly REST_URL="http://127.0.0.1:8212/v1/api"
+readonly ARCHIVE_RE='^palworld-[0-9]{8}-[0-9]{6}-[0-9A-Fa-f]+\.tar\.gz$'
+
+# Defaults; the env file overrides them.
+CONTAINER=palworld
+DATA_VOLUME=palworld-data
+BACKUP_DIR=""
+BACKUP_KEEP=14
+BACKUP_IMAGE=debian:trixie-slim
+BACKUP_SETTLE=60
+ANNOUNCE_MINUTES=10
+ANNOUNCE_ALWAYS=0
+RESTART_GRACE=150
+HEALTH_TIMEOUT=900
+STEAMCMD_TIMEOUT=180
+LOCK_FILE=/run/lock/gw-palworld.lock
+readonly CONFIG_KEYS=(CONTAINER DATA_VOLUME BACKUP_DIR BACKUP_KEEP BACKUP_IMAGE BACKUP_SETTLE ANNOUNCE_MINUTES
+  ANNOUNCE_ALWAYS RESTART_GRACE HEALTH_TIMEOUT STEAMCMD_TIMEOUT LOCK_FILE)
+
+log() { printf '%s gw-palworld[%s]: %s\n' "$(date +%Y-%m-%dT%H:%M:%S%z)" "${CMD:-main}" "$*" >&2; }
+die() { log "ERROR: $*"; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Usage: gw-palworld [-c FILE] <command> [args]
+
+Host-side maintenance for a Palworld container from GameWarden's images/palworld.
+
+Commands:
+  players            Print the number of players online (REST /v1/api/players).
+  announce MESSAGE   Broadcast MESSAGE in game (REST /v1/api/announce).
+  update-check       Print the installed and the latest public build id.
+                     Exit 0: up to date; 10: update available; other: error.
+  update             If an update is available: announce a countdown when players are online, restart (the
+                     container updates on start with UPDATE_ON_START=1), wait for healthy, report the new build.
+  restart [REASON]   Announce a countdown when players are online, restart gracefully, wait for healthy.
+  backup             Copy the newest finished game backup off the data volume into BACKUP_DIR as a .tar.gz,
+                     verify it holds Level.sav, keep the newest BACKUP_KEEP archives.
+
+Options:
+  -c FILE            Config file (default /etc/gw-palworld.env; a missing default file means all defaults).
+  -h, --help         Show this help.
+
+Config keys (KEY=value lines; defaults in brackets):
+  CONTAINER [palworld]  DATA_VOLUME [palworld-data]  BACKUP_DIR [none; required by backup]
+  BACKUP_KEEP [14]  BACKUP_IMAGE [debian:trixie-slim]  BACKUP_SETTLE [60] seconds a game backup must be untouched
+  ANNOUNCE_MINUTES [10]  ANNOUNCE_ALWAYS [0] count down even with nobody online
+  RESTART_GRACE [150] seconds for docker restart -t  HEALTH_TIMEOUT [900]  STEAMCMD_TIMEOUT [180]
+  LOCK_FILE [/run/lock/gw-palworld.lock]
+
+The admin password is read inside the container; it never appears on the host command line or in the log.
+EOF
+}
+
+# --- Config -------------------------------------------------------------------------------------------------------
+
+# KEY=value lines, '#' comments, optional surrounding quotes. Read, never sourced, so the file cannot run code.
+load_config() {
+  local file="$1" required="$2" line key value n=0
+  if [[ ! -e "${file}" ]]; then
+    ((required)) && die "config file ${file} not found"
+    return 0
+  fi
+  [[ -r "${file}" ]] || die "config file ${file} is not readable"
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    n=$((n + 1))
+    line="${line%$'\r'}"
+    [[ "${line}" =~ ^[[:space:]]*(#|$) ]] && continue
+    [[ "${line}" =~ ^[[:space:]]*([A-Z_]+)=(.*)$ ]] || die "${file}:${n}: expected KEY=value"
+    key="${BASH_REMATCH[1]}"
+    value="${BASH_REMATCH[2]}"
+    value="${value%"${value##*[![:space:]]}"}"
+    if [[ "${value}" =~ ^\"(.*)\"$ || "${value}" =~ ^\'(.*)\'$ ]]; then
+      value="${BASH_REMATCH[1]}"
+    fi
+    if [[ " ${CONFIG_KEYS[*]} " != *" ${key} "* ]]; then
+      log "WARNING: ${file}:${n}: unknown key ${key}; ignored"
+      continue
+    fi
+    printf -v "${key}" '%s' "${value}"
+  done <"${file}"
+}
+
+is_uint() { [[ "$1" =~ ^[0-9]+$ ]]; }
+
+validate_config() {
+  local k
+  for k in BACKUP_KEEP BACKUP_SETTLE ANNOUNCE_MINUTES RESTART_GRACE HEALTH_TIMEOUT STEAMCMD_TIMEOUT; do
+    is_uint "${!k}" || die "${k} must be a whole number of seconds/minutes/copies, got '${!k}'"
+  done
+  ((BACKUP_KEEP >= 1)) || die "BACKUP_KEEP must be at least 1"
+  [[ "${ANNOUNCE_ALWAYS}" =~ ^[01]$ ]] || die "ANNOUNCE_ALWAYS must be 0 or 1"
+  [[ "${CONTAINER}" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "CONTAINER is not a valid container name"
+  [[ "${DATA_VOLUME}" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "DATA_VOLUME is not a valid volume name"
+}
+
+# --- Docker and REST ----------------------------------------------------------------------------------------------
+
+# Prints "<status> <health> <started at>", such as "running healthy 2026-12-15T11:09:22.1Z".
+container_state() {
+  docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} {{.State.StartedAt}}' \
+    "${CONTAINER}" 2>/dev/null
+}
+
+require_healthy() {
+  local state status health
+  state=$(container_state) || die "container ${CONTAINER} not found"
+  read -r status health _ <<<"${state}"
+  [[ "${status}" == running && "${health}" == healthy ]] \
+    || die "container ${CONTAINER} is ${status}/${health}, not running/healthy"
+}
+
+# rest METHOD ENDPOINT [JSON BODY]: call the REST API from inside the container. The password is read from the
+# container's environment and given to curl on stdin (-K -), so it is on no command line. A POST needs a body, or the
+# server answers HTTP 411 (S6 note, fact 6).
+rest() {
+  local method="$1" endpoint="$2" body="${3:-}"
+  [[ "${method}" == POST && -z "${body}" ]] && body='{}'
+  # shellcheck disable=SC2016 # expanded by the container's shell
+  docker exec "${CONTAINER}" sh -c '
+    m="$1"; url="$2"; body="$3"
+    if [ "$m" = POST ]; then
+      printf "user = \"admin:%s\"\n" "$ADMIN_PASSWORD" \
+        | curl -fsS -K - --max-time 15 -X POST -H "Content-Type: application/json" --data "$body" "$url"
+    else
+      printf "user = \"admin:%s\"\n" "$ADMIN_PASSWORD" | curl -fsS -K - --max-time 15 "$url"
+    fi' sh "${method}" "${REST_URL}/${endpoint}" "${body}"
+}
+
+# A JSON string: escape backslash and double quote, drop control characters.
+json_string() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s=$(printf '%s' "${s}" | tr -d '\000-\037')
+  printf '"%s"' "${s}"
+}
+
+# Number of players: count the "playerId" keys in {"players":[{...},...]}. A quote inside a name is escaped in JSON,
+# so a name cannot fake a key.
+count_players() {
+  local body n
+  body=$(rest GET players) || return 1
+  [[ "${body}" == *'"players"'* ]] || { log "unexpected answer from /players: ${body:0:200}"; return 1; }
+  n=$(grep -o '"playerId"[[:space:]]*:' <<<"${body}" | wc -l)
+  printf '%d\n' "${n}"
+}
+
+announce() {
+  rest POST announce "{\"message\": $(json_string "$1")}" >/dev/null || return 1
+  log "Announced: $1"
+}
+
+# --- Build ids ----------------------------------------------------------------------------------------------------
+
+installed_build() {
+  docker exec "${CONTAINER}" sed -n 's/^[[:space:]]*"buildid"[[:space:]]*"\([0-9]*\)".*/\1/p' "${MANIFEST}" \
+    | head -n 1
+}
+
+# The public branch's buildid from `app_info_print`: the first "buildid" inside "branches" -> "public".
+parse_public_build() {
+  awk '
+    /^[[:space:]]*"branches"[[:space:]]*$/ { inb = 1; next }
+    inb && /^[[:space:]]*"public"[[:space:]]*$/ { inp = 1; next }
+    inp && /^[[:space:]]*"buildid"/ { gsub(/[^0-9]/, "", $2); print $2; exit }
+  '
+}
+
+# Ask Steam for the latest public build, inside the container (SteamCMD lives in the server-files volume). The
+# app-info cache is removed first: SteamCMD's app_info_print can show a stale cached build even after
+# app_info_update (a known issue); without the cache it must fetch the current app info. `timeout` runs inside the
+# container, so a hung SteamCMD is killed there, not just the docker client.
+latest_build() {
+  local out build
+  # shellcheck disable=SC2016
+  out=$(docker exec "${CONTAINER}" sh -c "rm -f ${APPINFO_CACHE}; exec timeout -k 10 \"\$1\" \"\$2\" \
+    +login anonymous +app_info_update 1 +app_info_print ${APP_ID} +quit" sh "${STEAMCMD_TIMEOUT}" "${STEAMCMD}" 2>&1) \
+    || { log "SteamCMD failed or ran over ${STEAMCMD_TIMEOUT} s; last lines:"; tail -n 5 <<<"${out}" >&2; return 1; }
+  build=$(parse_public_build <<<"${out}")
+  if [[ ! "${build}" =~ ^[0-9]+$ ]]; then
+    log "no public buildid in SteamCMD's app_info_print output; last lines:"
+    tail -n 5 <<<"${out}" >&2
+    return 1
+  fi
+  printf '%s\n' "${build}"
+}
+
+# Prints "installed latest"; returns 0 (same), 10 (different) or 1 (error).
+check_builds() {
+  local installed latest
+  require_healthy
+  installed=$(installed_build) || true
+  [[ "${installed}" =~ ^[0-9]+$ ]] || die "cannot read the installed buildid from ${MANIFEST}"
+  latest=$(latest_build) || die "cannot read the latest public build from Steam"
+  printf '%s %s\n' "${installed}" "${latest}"
+  [[ "${installed}" == "${latest}" ]] && return 0
+  return 10
+}
+
+# --- Restart ------------------------------------------------------------------------------------------------------
+
+take_lock() {
+  local wait="$1"
+  mkdir -p "$(dirname "${LOCK_FILE}")" 2>/dev/null || true
+  exec 9>>"${LOCK_FILE}" || die "cannot open lock file ${LOCK_FILE}"
+  if [[ "${wait}" == nowait ]]; then
+    flock -n 9 || return 1
+  else
+    log "Waiting for the lock ${LOCK_FILE}"
+    flock -w "${wait}" 9 || die "lock ${LOCK_FILE} still held after ${wait} s"
+  fi
+}
+
+# Sleep up to $1 seconds; return early (1) once nobody is online, unless ANNOUNCE_ALWAYS=1.
+wait_or_empty() {
+  local until=$((SECONDS + $1)) n
+  while ((SECONDS < until)); do
+    sleep $((until - SECONDS < 30 ? until - SECONDS : 30))
+    ((ANNOUNCE_ALWAYS)) && continue
+    n=$(count_players 2>/dev/null) || continue
+    if ((n == 0)); then
+      log "Nobody online any more; restarting now"
+      return 1
+    fi
+  done
+}
+
+# Announce "in N min" at ANNOUNCE_MINUTES, 5 and 1 minutes (those not above ANNOUNCE_MINUTES), when players are
+# online. If the player list cannot be read, the countdown runs anyway: better a warning nobody reads than none.
+countdown() {
+  local why="$1" n marks=() m i next
+  ((ANNOUNCE_MINUTES > 0)) || { log "ANNOUNCE_MINUTES=0; no countdown"; return 0; }
+  if n=$(count_players); then
+    log "Players online: ${n}"
+    if ((n == 0 && !ANNOUNCE_ALWAYS)); then
+      return 0
+    fi
+  else
+    log "WARNING: cannot read the player list; counting down anyway"
+  fi
+  for m in "${ANNOUNCE_MINUTES}" 5 1; do
+    ((m <= ANNOUNCE_MINUTES)) || continue
+    [[ " ${marks[*]} " == *" ${m} "* ]] || marks+=("${m}")
+  done
+  for ((i = 0; i < ${#marks[@]}; i++)); do
+    m=${marks[i]}
+    next=${marks[i + 1]:-0}
+    announce "Server restarts in ${m} min ${why}" || log "WARNING: announce failed"
+    wait_or_empty $(((m - next) * 60)) || return 0
+  done
+  announce "Server restarting now ${why}" || log "WARNING: announce failed"
+}
+
+# Restart through `docker restart`: the stop sends SIGTERM to the entrypoint, which saves and shuts the server down
+# through REST (README, Stopping); the start runs the entrypoint again, which updates with UPDATE_ON_START=1.
+do_restart() {
+  local before started t0 state status health elapsed code
+  before=$(container_state) || die "container ${CONTAINER} not found"
+  read -r _ _ started <<<"${before}"
+  t0=$(date +%s)
+  log "Restarting ${CONTAINER} (docker restart -t ${RESTART_GRACE})"
+  docker restart -t "${RESTART_GRACE}" "${CONTAINER}" >/dev/null || die "docker restart failed"
+  log "Stopped and started in $(($(date +%s) - t0)) s; waiting for healthy (up to ${HEALTH_TIMEOUT} s)"
+  code=$(docker logs --since "${t0}" "${CONTAINER}" 2>&1 \
+    | sed -n 's/.*Palworld exited with code \([0-9]*\).*/\1/p' | tail -n 1)
+  if [[ "${code}" == 0 ]]; then
+    log "Stop was clean: Palworld exited with code 0"
+  else
+    log "WARNING: the stop did not log 'Palworld exited with code 0' (code: ${code:-none}); the last minutes may be lost"
+  fi
+  while true; do
+    elapsed=$(($(date +%s) - t0))
+    state=$(container_state) || die "container ${CONTAINER} disappeared"
+    read -r status health _ <<<"${state}"
+    [[ "${status}" == running ]] \
+      || die "container ${CONTAINER} is ${status} after the restart; see docker logs ${CONTAINER}"
+    [[ "${health}" == healthy && "${state##* }" != "${started}" ]] && break
+    ((elapsed < HEALTH_TIMEOUT)) || die "container ${CONTAINER} not healthy ${HEALTH_TIMEOUT} s after the restart"
+    sleep 3
+  done
+  log "Healthy again; downtime about ${elapsed} s (restart command to healthy)"
+}
+
+# --- Commands -----------------------------------------------------------------------------------------------------
+
+cmd_players() {
+  require_healthy
+  count_players || die "cannot read the player list"
+}
+
+cmd_announce() {
+  if (($# == 0)) || [[ -z "$*" ]]; then
+    die "usage: gw-palworld announce MESSAGE"
+  fi
+  require_healthy
+  announce "$*" || die "announce failed"
+  echo OK
+}
+
+cmd_update_check() {
+  local out rc=0 installed latest
+  out=$(check_builds) || rc=$?
+  read -r installed latest <<<"${out}"
+  printf 'installed %s\nlatest    %s\n' "${installed:-?}" "${latest:-?}"
+  case "${rc}" in
+    0) log "Up to date (build ${installed})" ;;
+    10) log "Update available: ${installed} -> ${latest}" ;;
+    *) log "ERROR: update check failed" ;;
+  esac
+  return "${rc}"
+}
+
+require_update_on_start() {
+  local v
+  v=$(docker exec "${CONTAINER}" printenv UPDATE_ON_START 2>/dev/null) || v=1
+  [[ "${v,,}" =~ ^(1|true|yes|on)$ ]] \
+    || die "UPDATE_ON_START=${v} in ${CONTAINER}: a restart would not update; set it to 1"
+}
+
+cmd_update() {
+  local out rc=0 installed latest now
+  if ! take_lock nowait; then
+    log "Another gw-palworld update or restart is running; skipping"
+    return 0
+  fi
+  out=$(check_builds) || rc=$?
+  read -r installed latest <<<"${out}"
+  case "${rc}" in
+    0) log "Up to date (build ${installed}); nothing to do"; return 0 ;;
+    10) log "Update available: ${installed} -> ${latest}" ;;
+    *) die "update check failed" ;;
+  esac
+  require_update_on_start
+  countdown "for a game update"
+  do_restart
+  now=$(installed_build) || true
+  if [[ "${now}" == "${latest}" ]]; then
+    log "Updated: build ${installed} -> ${now}"
+  else
+    die "after the restart the installed build is ${now:-unknown}, expected ${latest}; see docker logs ${CONTAINER}"
+  fi
+}
+
+cmd_restart() {
+  local reason="${*:-scheduled restart}"
+  take_lock 3600
+  log "Restart: ${reason}"
+  if container_state >/dev/null && [[ "$(container_state | cut -d' ' -f2)" == healthy ]]; then
+    countdown "(${reason})"
+  else
+    log "WARNING: ${CONTAINER} is not healthy; restarting without a countdown"
+  fi
+  do_restart
+  log "Running build $(installed_build || echo unknown)"
+}
+
+# Copy the newest finished game backup (SaveGames/0/<world>/backup/world/<YYYY.MM.DD-HH.MM.SS>/) out of the data
+# volume. The game writes each such folder once, at a save, and only deletes old ones; a folder whose files are all
+# older than BACKUP_SETTLE seconds is finished. The live Level.sav is never read.
+cmd_backup() {
+  [[ -n "${BACKUP_DIR}" ]] || die "BACKUP_DIR is not set"
+  [[ "${BACKUP_DIR}" == /* ]] || die "BACKUP_DIR must be an absolute path"
+  docker volume inspect "${DATA_VOLUME}" >/dev/null 2>&1 \
+    || die "volume ${DATA_VOLUME} not found (docker volume ls shows yours); refusing to create an empty one"
+  mkdir -p "${BACKUP_DIR}" || die "cannot create ${BACKUP_DIR}"
+  local out name
+  # shellcheck disable=SC2016 # expanded by the helper container's shell
+  out=$(docker run --rm --network none --user "$(id -u):$(id -g)" \
+    -v "${DATA_VOLUME}:/data:ro" -v "${BACKUP_DIR}:/out" -e SETTLE="${BACKUP_SETTLE}" "${BACKUP_IMAGE}" sh -euc '
+      now=$(date +%s); best=""; bestkey=""
+      for d in /data/SaveGames/0/*/backup/world/*/; do
+        [ -f "${d}Level.sav" ] || continue
+        t=$(basename "$d")
+        case "$t" in [0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]-[0-9][0-9].[0-9][0-9].[0-9][0-9]) ;; *) continue ;; esac
+        newest=$(find "$d" -exec stat -c %Y {} + | sort -n | tail -n 1)
+        [ $((now - newest)) -ge "$SETTLE" ] || { echo "skip $d: changed $((now - newest)) s ago" >&2; continue; }
+        if [ -z "$bestkey" ] || [ "$t" \> "$bestkey" ]; then best="$d"; bestkey="$t"; fi
+      done
+      [ -n "$best" ] || { echo "no finished game backup with a Level.sav under /data/SaveGames/0/*/backup/world/" >&2; exit 3; }
+      world=$(basename "$(dirname "$(dirname "$(dirname "$best")")")")
+      stamp=$(echo "$bestkey" | tr -d .)
+      name="palworld-${stamp}-${world}.tar.gz"
+      if [ -e "/out/$name" ]; then echo "exists $name $best"; exit 0; fi
+      tmp="/out/.${name}.partial"
+      trap '"'"'rm -f "$tmp"'"'"' EXIT
+      tar -czf "$tmp" -C "$(dirname "$best")" "$bestkey"
+      gzip -t "$tmp"
+      tar -tzf "$tmp" | grep -qx "$bestkey/Level.sav" || { rm -f "$tmp"; echo "archive has no Level.sav" >&2; exit 4; }
+      mv "$tmp" "/out/$name"
+      echo "new $name $best"
+    ' 2> >(while IFS= read -r l; do log "helper: ${l}"; done)) || die "backup helper container failed"
+  read -r kind name src <<<"${out}"
+  case "${kind}" in
+    new) log "Delivered ${src} as ${BACKUP_DIR}/${name} ($(du -h "${BACKUP_DIR}/${name}" | cut -f1)), verified: has Level.sav" ;;
+    exists) log "Newest game backup ${src} is already delivered as ${name}; nothing new" ;;
+    *) die "unexpected helper output: ${out}" ;;
+  esac
+  prune_backups
+}
+
+# Keep the newest BACKUP_KEEP archives; names start with the backup's time, so name order is time order. Only files
+# named like this script's archives are ever deleted.
+prune_backups() {
+  local files=() f i
+  while IFS= read -r f; do
+    [[ "${f}" =~ ${ARCHIVE_RE} ]] && files+=("${f}")
+  done < <(find "${BACKUP_DIR}" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort)
+  local excess=$((${#files[@]} - BACKUP_KEEP))
+  for ((i = 0; i < excess; i++)); do
+    rm -f -- "${BACKUP_DIR:?}/${files[i]}"
+    log "Pruned ${files[i]} (keeping ${BACKUP_KEEP})"
+  done
+  log "${BACKUP_DIR} holds $((${#files[@]} - (excess > 0 ? excess : 0))) archive(s)"
+}
+
+# --- Main ---------------------------------------------------------------------------------------------------------
+
+main() {
+  local config=/etc/gw-palworld.env required=0
+  while (($#)); do
+    case "$1" in
+      -c) [[ $# -ge 2 ]] || die "-c needs a file"; config="$2"; required=1; shift 2 ;;
+      -h | --help) usage; exit 0 ;;
+      --) shift; break ;;
+      -*) usage >&2; die "unknown option $1" ;;
+      *) break ;;
+    esac
+  done
+  (($#)) || { usage >&2; exit 2; }
+  CMD="$1"
+  shift
+  load_config "${config}" "${required}"
+  validate_config
+  command -v docker >/dev/null || die "docker not found"
+  case "${CMD}" in
+    players) cmd_players ;;
+    announce) cmd_announce "$@" ;;
+    update-check) cmd_update_check ;;
+    update) cmd_update ;;
+    restart) cmd_restart "$@" ;;
+    backup) cmd_backup ;;
+    help) usage ;;
+    *) usage >&2; die "unknown command ${CMD}" ;;
+  esac
+}
+
+main "$@"

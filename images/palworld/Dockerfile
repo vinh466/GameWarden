@@ -7,7 +7,7 @@ ARG IMAGE_VERSION=dev
 ARG IMAGE_REVISION=unknown
 ARG IMAGE_CREATED=unknown
 # The game build the image was last walked through with (S6 note). "Tested with", not "contains".
-ARG TESTED_BUILD=25247047
+ARG TESTED_BUILD=27199143
 
 LABEL org.opencontainers.image.title="GameWarden Palworld server" \
       org.opencontainers.image.description="Palworld dedicated server (Steam app 2394010); SteamCMD and the game are downloaded at start" \

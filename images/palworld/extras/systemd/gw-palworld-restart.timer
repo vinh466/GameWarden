@@ -1,0 +1,13 @@
+# Daily restart. Change the time or the time zone with: systemctl edit gw-palworld-restart.timer
+# (an empty OnCalendar= line first, then the new one). List zones with: timedatectl list-timezones
+[Unit]
+Description=GameWarden Palworld: daily restart
+Documentation=https://github.com/vinh466/GameWarden/blob/main/images/palworld/README.md#maintenance-helpers
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 Asia/Ho_Chi_Minh
+# A restart missed while the host was off is not caught up: the boot started the server anyway.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

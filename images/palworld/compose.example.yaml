@@ -1,8 +1,9 @@
 # Palworld server for a few friends. Copy next to a .env file holding the two passwords, then: docker compose up -d
-# Build the image first: docker build -t gamewarden-palworld:dev images/palworld
+# The image is public on GHCR; no sign-in needed.
 services:
   palworld:
-    image: gamewarden-palworld:dev
+    image: ghcr.io/vinh466/gamewarden/palworld:0.1.0 # pin the version; `latest` moves with every release
+    container_name: palworld # the maintenance helpers (extras/) look for this name
     ports:
       - "8211:8211/udp" # game only; never publish 8212 (REST API) or 25575 (RCON)
     volumes:

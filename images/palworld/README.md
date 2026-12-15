@@ -7,10 +7,15 @@ and volumes, stopped gracefully by `docker stop`.
 - Base: `debian:trixie-slim` pinned by digest. `tini` is PID 1. Runs as user `steam` (uid 1000), never root.
 - Holds no Valve or Pocketpair software: SteamCMD and the server are downloaded into the `/opt/palworld` volume on
   the first start ([Q-010](../../docs/questions.md#q-010-may-a-published-image-contain-steamcmd)).
-- Tested with Palworld build 25247047 (the server reports `v1.0.5.102999`) on Linux x86_64, 2026-12-15
+- Tested with Palworld build 27199143 (the server reports `v1.1.0.106683`) on Linux x86_64, 2026-12-15; first
+  checked on build 25247047 (`v1.0.5.102999`, S6 note)
   ([S6 note](../../docs/research/2026-12-15-s6-palworld-image.md)).
 
 ## Quick start
+
+The image is public on GHCR as `ghcr.io/vinh466/gamewarden/palworld:<version>` (releases:
+[GitHub Releases](https://github.com/vinh466/GameWarden/releases)). To build it yourself instead:
+`docker build -t gamewarden-palworld:dev images/palworld` and use that name as the image.
 
 For a few friends on one host. Put the passwords in a `.env` file next to `compose.yaml`:
 
@@ -24,7 +29,8 @@ ADMIN_PASSWORD=pick-a-long-admin-password
 ```yaml
 services:
   palworld:
-    image: gamewarden-palworld:dev
+    image: ghcr.io/vinh466/gamewarden/palworld:0.1.0 # pin the version; `latest` moves with every release
+    container_name: palworld # the maintenance helpers (extras/) look for this name
     ports:
       - "8211:8211/udp" # game only; never publish 8212 (REST API) or 25575 (RCON)
     volumes:
@@ -49,7 +55,7 @@ volumes:
 ```
 
 ```sh
-docker build -t gamewarden-palworld:dev images/palworld
+docker compose pull
 docker compose up -d
 docker compose logs -f palworld   # wait for "Server is ready"
 ```
@@ -177,12 +183,21 @@ Other cases:
 
 ## Backups
 
-- With `BACKUP_SAVE_DATA=1` the game keeps copies under `/data/SaveGames/0/<world id>/backup/world/<time>/`, made on
-  saves; the game deletes older copies by a rule that is not documented. They live on the same volume, so they do not
-  survive losing it.
-- A copy off the volume, with the server stopped. Check that the stop logged `Palworld exited with code 0` before you
-  copy; any other code means the last minutes may not be saved. The commands use the fixed volume name
-  `palworld-data` from the Compose example (`docker volume ls` shows yours):
+- **The game's own backups.** With `BACKUP_SAVE_DATA=1` the game copies the world into
+  `/data/SaveGames/0/<world id>/backup/world/<YYYY.MM.DD-HH.MM.SS>/` (`Level.sav`, `LevelMeta.sav`, `Players/`; the time
+  is the container's clock, UTC) at saves, and deletes older copies by a rule that is not documented. In the IMG-OPS
+  test (2026-12-15, no players) it made one at every autosave, about every 30 s, and thinned them out within minutes.
+  They live on the same volume, so they do not survive losing it.
+- **Delivering them off the volume** (owner, 2026-12-15: GameWarden relies on the game's backups and only delivers
+  them outside). `gw-palworld backup` ([Maintenance helpers](#maintenance-helpers)) copies the newest finished copy into
+  `BACKUP_DIR` as `palworld-<YYYYMMDD-HHMMSS>-<world id>.tar.gz`, checks that the archive opens and holds `Level.sav`,
+  and keeps the newest `BACKUP_KEEP`. It runs while the server runs: it reads the data volume read-only from a
+  throwaway `debian:trixie-slim` container, never touches the live `Level.sav`, and takes only a copy whose files
+  have all been untouched for `BACKUP_SETTLE` seconds (60), so never one the game is still writing. If the game
+  deletes the copy while it is read, the run fails and leaves nothing behind; the next run takes a newer one.
+- **Fallback: the whole data volume, with the server stopped.** Check that the stop logged
+  `Palworld exited with code 0` before you copy; any other code means the last minutes may not be saved. The commands
+  use the fixed volume name `palworld-data` from the Compose example (`docker volume ls` shows yours):
 
   ```sh
   docker compose stop palworld
@@ -193,7 +208,25 @@ Other cases:
   docker compose start palworld
   ```
 
-- Restore, checking before anything is deleted:
+- Restore a delivered game backup. It replaces the world's `Level.sav`, `LevelMeta.sav` and `Players/`; the world's
+  `backup/` folder and the config stay. Players who first joined after that backup start again as new characters.
+
+  ```sh
+  f=/var/backups/palworld/palworld-YYYYMMDD-HHMMSS-WORLDID.tar.gz      # the archive to restore
+  w=WORLDID                                                          # the world id from its name
+  docker compose stop palworld                                       # 1. stop; check the exit code as above
+  tar -tzf "$f" | grep -q '/Level.sav$' && echo OK                   # 2. no OK: stop here
+  docker run --rm -v palworld-data:/data:ro -v "$PWD":/backup debian:trixie-slim \
+    tar -czf "/backup/palworld-data-before-restore-$(date +%Y%m%d-%H%M).tar.gz" -C /data .   # 3. safety copy
+  docker run --rm -v palworld-data:/data -v "$(dirname "$f")":/in:ro debian:trixie-slim sh -euc "
+    d=/data/SaveGames/0/$w; test -d \$d
+    rm -rf \$d/Level.sav \$d/LevelMeta.sav \$d/Players
+    tar -xzf '/in/$(basename "$f")' -C \$d --strip-components=1 && chown -R 1000:1000 \$d"   # 4.
+  docker compose start palworld                                      # 5. start, then check the world:
+  docker compose logs palworld | grep worldguid                      #    the world id you expect
+  ```
+
+- Restore a whole-volume archive, checking before anything is deleted:
 
   ```sh
   f=palworld-data-YYYYMMDD-HHMM.tar.gz                              # the archive to restore
@@ -210,13 +243,114 @@ Other cases:
 ## Updating
 
 - **The game:** restart the container (`docker compose restart palworld`). With `UPDATE_ON_START=1` SteamCMD updates the
-  server before it starts. Players need the same game version as the server.
+  server before it starts. Players need the same game version as the server. `gw-palworld update` does this
+  only when Steam has a newer build, with a countdown for players online ([Maintenance helpers](#maintenance-helpers)).
 - **The image:** rebuild or pull, then `docker compose up -d`. The world stays on `/data`.
+
+## Host settings (reboot safety)
+
+A stop needs up to 150 s (see [Stopping](#stopping)), and a signal alone does not save. When the host shuts down,
+`dockerd` stops each running container with that container's own stop timeout, which Compose sets from
+`stop_grace_period` (`docker inspect -f '{{.Config.StopTimeout}}' <container>` shows 150). Two host settings can cut
+that short ([S4 note](../../docs/research/2026-12-07-s4-host-shutdown.md), facts 8–11):
+
+- **`live-restore` must be off.** With it on, `dockerd` exits at shutdown without stopping containers, and the game is
+  killed with the host without saving. Docker's default is off, but a host may have turned it on; check, and if
+  `/etc/docker/daemon.json` has `"live-restore": true`, set it to `false` (see
+  [daemon.json.example](extras/systemd/daemon.json.example)) or remove the key, then `sudo systemctl restart docker`
+  (this stops the server gracefully and, with `restart: unless-stopped`, starts it again).
+- **`docker.service` needs more than 90 s to stop.** The packaged unit uses systemd's default stop timeout (90 s) with
+  `KillMode=process`: when it runs out, systemd kills `dockerd` alone and the game is killed later without saving.
+  The drop-in [docker-timeout.conf](extras/systemd/docker-timeout.conf) raises it to 180 s.
+
+```sh
+docker info --format '{{.LiveRestoreEnabled}}'                     # must print false
+sudo install -D -m 644 images/palworld/extras/systemd/docker-timeout.conf \
+  /etc/systemd/system/docker.service.d/gw-timeout.conf
+sudo systemctl daemon-reload                                       # no Docker restart needed
+systemctl show docker.service -p TimeoutStopUSec                   # TimeoutStopUSec=3min
+```
+
+Then prove it once with a real reboot while the server runs (`sudo reboot`). After the boot, the container log from
+before the reboot shows the save and a clean exit, and the server loads the same world:
+
+```sh
+docker compose logs palworld | grep -E 'Got SIGTERM|Save request answered|Palworld exited with code'
+#   ... Palworld exited with code 0 ... s after the stop signal   (any other code: the save was cut short)
+docker compose logs palworld | grep worldguid                      # the same world id after the boot
+```
+
+Not yet done on the target host. A power cut is not covered: the world keeps its last autosave.
+
+## Maintenance helpers
+
+Until GameWarden Core runs, [extras/gw-palworld](extras/gw-palworld) (one bash script) and the systemd timers in
+[extras/systemd/](extras/systemd/) do the routine jobs on the host. They run outside the image on purpose: the image
+holds no schedulers or backups ([S5 note](../../docs/research/2026-12-07-s5-existing-images.md)). They talk to the
+server through the REST API with `docker exec`; the admin password is read inside the container and never appears on
+the host command line or in the log.
+
+| Command | What it does |
+| --- | --- |
+| `gw-palworld players` | Prints the number of players online |
+| `gw-palworld announce MESSAGE` | Broadcasts a message in game |
+| `gw-palworld update-check` | Prints the installed build (from SteamCMD's app manifest) and the latest public build (SteamCMD `app_info_print` in the container, after removing SteamCMD's app-info cache, which can show an old build). Exit 0: up to date; 10: update available; other: error |
+| `gw-palworld update` | If an update is available: restart, which updates (needs `UPDATE_ON_START=1`); checks that the new build is installed |
+| `gw-palworld restart [REASON]` | Restarts gracefully and waits for `healthy` |
+| `gw-palworld backup` | Delivers the newest game backup off the volume ([Backups](#backups)) |
+
+- Before `update` and `restart`, if players are online, it announces `Server restarts in N min …` at
+  `ANNOUNCE_MINUTES` (10), 5 and 1 minutes, and restarts early once everybody has left. A restart is
+  `docker restart -t RESTART_GRACE` (150): the stop goes through the entrypoint's save and shutdown, the start runs
+  SteamCMD. It logs whether the stop ended with `Palworld exited with code 0`, waits for `healthy` (up to 15 min, for
+  a download) and logs the downtime.
+- `update` and `restart` take a lock, so they never run at once; a timer's `update` skips while a restart runs.
+- Measured locally on the dev machine (IMG-OPS, 2026-12-15, build 27199143, which the server reports as
+  `v1.1.0.106683`; idle new world): `update-check` 12 s; a restart 27–36 s from the command to `healthy`; a simulated
+  update (SteamCMD downloaded nothing) 28 s.
+
+Install, as root (the helpers need Docker; a user in the `docker` group also works, and is as powerful as root):
+
+```sh
+sudo install -m 755 images/palworld/extras/gw-palworld /usr/local/bin/gw-palworld
+sudo install -m 644 images/palworld/extras/systemd/gw-palworld.env.example /etc/gw-palworld.env
+sudoedit /etc/gw-palworld.env          # CONTAINER (palworld with the Quick start compose), BACKUP_DIR
+sudo gw-palworld players && sudo gw-palworld update-check && sudo gw-palworld backup   # try it once
+sudo install -m 644 images/palworld/extras/systemd/gw-palworld-*.service \
+  images/palworld/extras/systemd/gw-palworld-*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now gw-palworld-update.timer gw-palworld-restart.timer gw-palworld-backup.timer
+systemctl list-timers 'gw-palworld-*'  # the next run of each
+journalctl -u gw-palworld-update.service -u gw-palworld-restart.service -u gw-palworld-backup.service
+```
+
+| Timer | When | Runs |
+| --- | --- | --- |
+| `gw-palworld-update.timer` | Every 30 min, at :15 and :45 | `gw-palworld update` |
+| `gw-palworld-restart.timer` | Daily 05:00 `Asia/Ho_Chi_Minh` | `gw-palworld restart` (also updates) |
+| `gw-palworld-backup.timer` | Daily 05:30 `Asia/Ho_Chi_Minh`, caught up after boot | `gw-palworld backup` |
+
+- **Change a time or the time zone:** `sudo systemctl edit gw-palworld-restart.timer`, then add an empty line to
+  clear the old time and the new one (`timedatectl list-timezones` lists zones):
+
+  ```ini
+  [Timer]
+  OnCalendar=
+  OnCalendar=*-*-* 04:00:00 Europe/Berlin
+  ```
+
+- **Turn one off:** `sudo systemctl disable --now gw-palworld-restart.timer` (the others keep running).
+- **Run as a user in the `docker` group:** `sudo systemctl edit gw-palworld-backup.service` with `[Service]`
+  `User=<name>`; that user must be able to write `BACKUP_DIR`. Do the same for the other two services.
+- **Remove:** disable the three timers, then delete the units from `/etc/systemd/system/`,
+  `/usr/local/bin/gw-palworld` and `/etc/gw-palworld.env`.
 
 ## Known limits
 
 - No player has joined a server from this image yet; the test covered install, settings, REST, stop and world reload.
-- No mods, no scheduled updates, restarts or off-volume backups, no Discord; GameWarden Core does those later.
+- No mods, no Discord. Scheduled updates, restarts and backup delivery are host-side helpers
+  ([Maintenance helpers](#maintenance-helpers)) until GameWarden Core does them.
+- The countdown has been tested only with nobody online (forced with `ANNOUNCE_ALWAYS=1`).
 - `WorldOption.sav` handling is untested.
 - The server's crash reporter (Sentry, shipped in the game) contacts `sentry.io` when the server exits; the image does
   not change that.
