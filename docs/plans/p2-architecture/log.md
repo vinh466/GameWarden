@@ -98,3 +98,14 @@ Append-only. Newest last.
   in logs or API responses (D5); REST under `/api/v1` with SSE `/events` and `/instances/{id}/console`, Docker API
   1.47 or later (D6, D7). They are written as ADRs in the Arch packet. (12) Core adopting the running server is set
   aside. IMG-OPS and IMG-REL started, each with one `builder` at effort `medium` in its own worktree.
+- **2026-12-15.** Agent: IMG-REL merged (PR #16): `images.yml` lints and builds every image on PRs (valheim skipped
+  while `LATER`); `images-release.yml` publishes opted-in images (`palworld`) to GHCR from `images/<game>/vX.Y.Z` tags.
+  One `builder` at effort `medium`, one round; the master skipped valheim and fixed the shellcheck findings CI raised
+  on its first run. IMG-OPS done: `images/palworld/extras/` (update check, scheduled restart, backup delivery,
+  systemd timers, reboot settings), `container_name: palworld` and the GHCR image in the Quick start. One `builder`
+  at effort `medium`, one round. Palworld moved to build 27199143 (`v1.1.0.106683`) during the run; the image updated
+  itself with the same world. The master walked the image and the helpers through on that build: healthy in 28 s
+  with an update check, `update-check` up to date, a delivered backup with `Level.sav`, stop in 4 s with exit 0, 0
+  secret hits in the log (measured locally on the dev machine). Not run: the `rm` line of the README's game-backup
+  restore (blocked by the agent's safety check; the steps around it were run) and the announcement countdown with
+  players online.

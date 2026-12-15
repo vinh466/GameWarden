@@ -1,0 +1,12 @@
+# Checks for a game update every 30 minutes, at :15 and :45, so it does not meet the 05:00 restart.
+[Unit]
+Description=GameWarden Palworld: update check every 30 minutes
+Documentation=https://github.com/vinh466/GameWarden/blob/main/images/palworld/README.md#maintenance-helpers
+
+[Timer]
+OnCalendar=*-*-* *:15,45:00
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target

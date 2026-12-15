@@ -1,0 +1,12 @@
+# From images/palworld/extras/systemd; started by gw-palworld-backup.timer. Runs as root by default; to run it
+# as a member of the docker group, add User=<name> in a drop-in (systemctl edit gw-palworld-backup.service).
+[Unit]
+Description=GameWarden Palworld: deliver the newest game backup off the data volume
+Documentation=https://github.com/vinh466/GameWarden/blob/main/images/palworld/README.md#maintenance-helpers
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/gw-palworld backup
+TimeoutStartSec=15min

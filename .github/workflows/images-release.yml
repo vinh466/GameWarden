@@ -84,7 +84,10 @@ jobs:
             exit 1
           fi
           shellcheck --version
-          find "images/$GAME" -name '*.sh' -print0 | xargs -0 -r shellcheck
+          # Every shell script: *.sh, and files whose first line is a sh/bash shebang (such as extras/gw-palworld).
+          { find "images/$GAME" -type f -name '*.sh' -print0
+            find "images/$GAME" -type f ! -name '*.*' -exec sh -c 'head -n1 "$1" | grep -qE "^#!.*[/ ](ba)?sh\b"' _ {} \; -print0
+          } | sort -zu | xargs -0 -r shellcheck
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
