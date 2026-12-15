@@ -95,7 +95,7 @@ Rules from v1 docs/10 (lines 68–74) that still apply:
 
 ## Cutting a release
 
-A checklist, not a script; scripts come with the code CI.
+A checklist. Game images have workflows (below); the product's release workflow comes with the code CI.
 
 1. `main` is green and up to date; the tag will point at a commit on `main`.
 2. Pick the version from the rules above; for an image, check Q-010's change is in it.
@@ -104,7 +104,64 @@ A checklist, not a script; scripts come with the code CI.
    record the results and the game build id in the notes.
 5. Open the release pull request (version bump, notes draft); merge it when CI is green.
 6. Push the tag. The release workflow re-runs the CI gate on the tagged commit, builds, pushes the image by tag,
-   attests it once REQ-OPS-004 is built, and creates the GitHub Release with the notes and any checksums.
+   attests it once REQ-OPS-004 is built, and creates the GitHub Release with the notes and any checksums (for an
+   image, a draft the release manager completes and publishes; below).
 7. Check the result where it lands: pull the tag from GHCR on a clean machine and compare its digest and labels;
    for the product, `docker compose pull && docker compose up -d` brings the new version up (REQ-OPS-002, -003).
 8. Log the release in the active plan's log.
+
+### Game image workflows
+
+Two workflows, both on the `ubuntu-24.04` runner with actions pinned by commit SHA:
+
+- [`images.yml`](../../.github/workflows/images.yml), the image tier of [testing](testing.md#tiers): on every pull
+  request and push to `main` that touches `images/**`, each directory `images/<name>/` with a `Dockerfile` gets a job
+  that runs `shellcheck` on its `*.sh` files and `docker build`s it with the release's build args and labels (version
+  `ci`). Nothing is run or pushed. A new image is picked up without editing the workflow.
+- [`images-release.yml`](../../.github/workflows/images-release.yml), on a pushed tag `images/<game>/vX.Y.Z`. It:
+  1. parses the tag and refuses anything but strict `X.Y.Z`: no `-rc.N` or other suffix, since every image release
+     moves `latest` and a release candidate must not (test a candidate with a local build);
+  2. refuses a game that is not opted in (below), and refuses `valheim` in any case;
+  3. checks that the tagged commit is on `main`, that `images/<game>/Dockerfile` exists and its scripts pass
+     `shellcheck`;
+  4. refuses if `ghcr.io/vinh466/gamewarden/<game>:X.Y.Z` already exists (a published `X.Y.Z` is never overwritten);
+     anything but a clear "not found" from the registry also stops it;
+  5. builds for `linux/amd64` with `IMAGE_VERSION`, `IMAGE_REVISION` (the tagged commit) and `IMAGE_CREATED`, sets the
+     OCI labels above also as labels, and pushes `X.Y.Z` and `latest`, logged in with `GITHUB_TOKEN` (`packages:
+     write`). Buildx stores its minimal provenance with the image; GitHub artifact attestations wait for REQ-OPS-004;
+  6. drafts the GitHub Release for the tag (a second job, `contents: write`) with the image, digest, pull command and
+     the tested game build (the Dockerfile's `TESTED_BUILD`), and two TODO sections: the data contract and the
+     walk-through result. The release manager fills them from the release pull request and publishes the draft. A
+     draft, not a published release, because the data contract and the walk-through are a person's statement, not
+     something the workflow can know.
+
+`latest` moves to whatever was released last, so release an image's versions in order.
+
+**Publish opt-in.** Only the images listed in `PUBLISHABLE` at the top of `images-release.yml` may be published;
+today that is `palworld`. Adding a name is a reviewed change to that file. `valheim` must not be added while its image
+installs SteamCMD at build time ([Q-010](../questions.md#q-010-may-a-published-image-contain-steamcmd)); the workflow
+refuses it even if it is listed.
+
+**Cutting `images/palworld/v0.1.0`**, after steps 1 to 5 above, from an up-to-date `main`:
+
+```sh
+git switch main && git pull --ff-only
+git tag -a images/palworld/v0.1.0 -m "palworld 0.1.0"
+git push origin images/palworld/v0.1.0
+gh run watch "$(gh run list --workflow images-release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+Then edit the draft release (data contract, walk-through), publish it, and do step 7 with
+`docker pull ghcr.io/vinh466/gamewarden/palworld:0.1.0` and
+`docker image inspect ghcr.io/vinh466/gamewarden/palworld:0.1.0 --format '{{json .Config.Labels}}'`.
+
+**First publish of a game: make the package public.** GitHub's docs disagree on the visibility of a package that a
+workflow creates with `GITHUB_TOKEN`: one page says it "inherits the visibility and permissions model of the
+repository" ([publishing with Actions](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions)),
+another that a linked package inherits access permissions "but not the visibility", and that a package scoped to a
+personal account starts private ([access control and visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility));
+both read 2026-12-15. So after the first release of each game, the owner opens the package
+(`https://github.com/users/vinh466/packages/container/package/gamewarden%2F<game>` `[A]`, or the repository's
+**Packages** list), and if it is private: **Package settings**, **Danger Zone**, **Change visibility**, **Public**.
+GitHub warns that a public package cannot be made private again (same page). Public GHCR packages can be pulled
+without signing in (same page).

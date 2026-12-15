@@ -1,0 +1,188 @@
+name: images-release
+
+# Publishes one game image to GHCR from a tag images/<game>/vX.Y.Z, then drafts its GitHub Release.
+# Rules: docs/guides/versioning-and-release.md (Versions, Image metadata, Cutting a release).
+
+on:
+  push:
+    tags:
+      - "images/*/v*"
+
+permissions:
+  contents: read
+
+# One release per tag at a time; a second push of the same tag waits instead of racing the "already published" check.
+concurrency:
+  group: images-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/vinh466/gamewarden
+  # Publish opt-in: only the images named here (space-separated) may be published. valheim must never be added while
+  # its image installs SteamCMD at build time (docs/questions.md, Q-010); the parse step refuses it in any case.
+  PUBLISHABLE: "palworld"
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      game: ${{ steps.tag.outputs.game }}
+      version: ${{ steps.tag.outputs.version }}
+      digest: ${{ steps.build.outputs.digest }}
+      tested-build: ${{ steps.meta.outputs.tested-build }}
+    steps:
+      # Strict X.Y.Z, no pre-release or build suffix: every image release moves `latest`, and a release candidate
+      # must not. Leading zeros are refused, as semver does.
+      - name: Parse and check the tag
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          re='^images/([a-z0-9][a-z0-9-]*)/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if [[ ! "$TAG" =~ $re ]]; then
+            echo "::error::Tag '$TAG' is not images/<game>/vX.Y.Z (strict semver, no suffix)."
+            exit 1
+          fi
+          game="${BASH_REMATCH[1]}"
+          version="${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.${BASH_REMATCH[4]}"
+          if [[ "$game" == "valheim" ]]; then
+            echo "::error::valheim may not be published: its image holds SteamCMD (docs/questions.md, Q-010)."
+            exit 1
+          fi
+          if [[ " $PUBLISHABLE " != *" $game "* ]]; then
+            echo "::error::'$game' is not in PUBLISHABLE ($PUBLISHABLE) of images-release.yml."
+            exit 1
+          fi
+          echo "game=$game" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Tag $TAG: game $game, version $version"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # The CI gate on the tagged commit: it is on main, the image exists, its scripts pass shellcheck. The build
+      # below is the build gate.
+      - name: Check the tagged commit
+        env:
+          GAME: ${{ steps.tag.outputs.game }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag points at $GITHUB_SHA, which is not on main."
+            exit 1
+          fi
+          if [[ ! -f "images/$GAME/Dockerfile" ]]; then
+            echo "::error::images/$GAME/Dockerfile does not exist at this commit."
+            exit 1
+          fi
+          shellcheck --version
+          find "images/$GAME" -name '*.sh' -print0 | xargs -0 -r shellcheck
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # A published X.Y.Z is never overwritten. Fails closed: only a clear "not found" lets the release go on.
+      - name: Refuse a version that is already published
+        env:
+          IMAGE: ${{ env.IMAGE_PREFIX }}/${{ steps.tag.outputs.game }}:${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          if out=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            echo "::error::$IMAGE is already published; pick a new version."
+            exit 1
+          fi
+          if grep -qiE 'not found|manifest unknown|name unknown' <<<"$out"; then
+            echo "$IMAGE is not published yet."
+          else
+            echo "$out"
+            echo "::error::Could not tell whether $IMAGE exists (output above); refusing to push."
+            exit 1
+          fi
+
+      - name: Metadata
+        id: meta
+        env:
+          GAME: ${{ steps.tag.outputs.game }}
+        run: |
+          set -euo pipefail
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          # The tested game build is the Dockerfile's TESTED_BUILD default; this workflow never overrides it.
+          tested=$(sed -n 's/^ARG TESTED_BUILD=//p' "images/$GAME/Dockerfile")
+          echo "tested-build=${tested:-not recorded}" >> "$GITHUB_OUTPUT"
+
+      # Labels are passed both as build args (images whose Dockerfile declares them) and as labels (any image).
+      # provenance: buildx's own minimal provenance, stored with the image. GitHub artifact attestations
+      # (REQ-OPS-004, NEXT) are not built yet.
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: images/${{ steps.tag.outputs.game }}
+          platforms: linux/amd64
+          push: true
+          provenance: mode=min
+          sbom: false
+          build-args: |
+            IMAGE_VERSION=${{ steps.tag.outputs.version }}
+            IMAGE_REVISION=${{ github.sha }}
+            IMAGE_CREATED=${{ steps.meta.outputs.created }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.tag.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/${{ steps.tag.outputs.game }}:${{ steps.tag.outputs.version }}
+            ${{ env.IMAGE_PREFIX }}/${{ steps.tag.outputs.game }}:latest
+
+  release:
+    # A draft: the release manager adds the data contract and the walk-through result, then publishes it.
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Draft the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          GAME: ${{ needs.publish.outputs.game }}
+          VERSION: ${{ needs.publish.outputs.version }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+          TESTED: ${{ needs.publish.outputs.tested-build }}
+        run: |
+          set -euo pipefail
+          image="$IMAGE_PREFIX/$GAME"
+          {
+            echo "Image \`$image:$VERSION\` (also \`latest\`), digest \`$DIGEST\`, built from $GITHUB_SHA."
+            echo
+            echo '```sh'
+            echo "docker pull $image:$VERSION"
+            echo '```'
+            echo
+            echo "Tested with game build \`$TESTED\` (label \`io.github.vinh466.gamewarden.game.tested-build\`; tested with, not contains: the game is downloaded at start)."
+            echo
+            echo "## Data contract"
+            echo
+            echo "TODO before publishing this draft: Update in place, Needs a step, or Clean start, for the image's volumes (docs/guides/versioning-and-release.md)."
+            echo
+            echo "## Walk-through"
+            echo
+            echo "TODO before publishing this draft: steps run, result, game build id; measured locally on the dev machine."
+          } > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "$GAME $VERSION" --notes-file notes.md
