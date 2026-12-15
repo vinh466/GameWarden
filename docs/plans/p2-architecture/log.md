@@ -109,3 +109,8 @@ Append-only. Newest last.
   secret hits in the log (measured locally on the dev machine). Not run: the `rm` line of the README's game-backup
   restore (blocked by the agent's safety check; the steps around it were run) and the announcement countdown with
   players online.
+- **2026-12-15.** Agent: first image release, `images/palworld/v0.1.0`
+  ([release](https://github.com/vinh466/GameWarden/releases/tag/images/palworld/v0.1.0)) from 7887c4d by
+  `images-release.yml`. `ghcr.io/vinh466/gamewarden/palworld:0.1.0` and `latest` pull without signing in (checked with
+  an empty Docker config), so the package is public with no manual step; labels show version 0.1.0, revision 7887c4d,
+  tested build 27199143.
