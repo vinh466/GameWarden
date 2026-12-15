@@ -75,3 +75,26 @@ Append-only. Newest last.
   saves and shuts down through the REST API; idle is about 850 MiB with no players. Not checked: a real player join
   and RAM with players, which the owner sees on the game host. Left on the dev machine: volumes `gw-s6-server`,
   `gw-s6-data` and images `gw-s6/palworld:dev`, `gw-s6/palworld:review`.
+- **2026-12-15.** Owner, on the agent's list of twelve open choices (numbers as in that list): "1. chúng ta ko thể
+  giao tiêp gửi tín hiệu dduocj hả, còn case host reboot hay shutdown nuawxa á chúng ra sao" ("can't we communicate by
+  sending a signal; and what happens on a host reboot or shutdown"); "2. dùng backup có sẳn của game đi, đa số các
+  đeicated tôi nghĩ đều có hỗ trợ r, ta chỉ cần tùy game mà delivery ra ngoài cũng đc" ("use the game's own backup;
+  most dedicated servers support it; we only need to deliver it out per game"); "3. có thể thể tự động check version
+  nếu có thì hẳn update k, tôi sợ việc update mất thời gian" ("can it check the version automatically and update if
+  there is one; I worry updates take time"); "4. việc đặt lịch cho container restart là cần quan tâm nha, nhìu game cần
+  thì set" ("scheduled container restarts matter; many games need them, so set them"); "5. public image luôn (tôi muốn
+  free)" ("publish the image publicly; I want it free"); "6. (a)", "7. (a)", "8. (a)", "9. giả định là (a) đi, khi làm
+  cần tốt uu hiệu quả hơn thì cứ giả định và làm tiếp" ("assume (a); if something better turns up while building,
+  assume it and carry on"), "10. (a)", "11. (a)", "12. chưa quan tâm" ("not a concern yet"). Recorded: (1) a signal
+  works: the entrypoint turns `docker stop` into a REST save and shutdown; a host reboot saves only with the S4 host
+  settings (`live-restore` off, `docker.service` stop timeout above the 150 s grace), which go into the image README
+  (IMG-OPS). (2) Backups rely on the game's own and GameWarden delivers them off the host (backups requirements). (3)
+  and (4) REQ-BK-004 (scheduled restart, automatic update check) moves to `MVP`; until Core exists, host helpers do it
+  (IMG-OPS). (5) Images are published publicly on GHCR (IMG-REL). (6) The versioning guide's proposals are accepted.
+  (7)–(11) The architecture choices D1–D7 as proposed: an adapter is a JSON file validated by a JSON Schema generated
+  from zod (D1); the image installs the game (D2) and handles stop and readiness, so the contract keeps a stop timeout
+  and image-healthcheck readiness (D3); the PRD's instance states with `busy` as a job badge and a two-value desired
+  state (D4, an assumption the agent may improve); secrets in SQLite with file mode 600, passed by environment, never
+  in logs or API responses (D5); REST under `/api/v1` with SSE `/events` and `/instances/{id}/console`, Docker API
+  1.47 or later (D6, D7). They are written as ADRs in the Arch packet. (12) Core adopting the running server is set
+  aside. IMG-OPS and IMG-REL started, each with one `builder` at effort `medium` in its own worktree.

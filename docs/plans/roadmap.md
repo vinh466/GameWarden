@@ -23,3 +23,6 @@ Tier moves and scope changes, newest last. A tier move is a plan change and is l
   Palworld image on its own before Core exists. REQ-GI-003, REQ-MOD-001 and REQ-MOD-002 `NEXT` → `LATER`: they serve
   Valheim only. The acceptance lines of REQ-AD-002, REQ-AD-003, REQ-IMG-001, REQ-LC-004 and REQ-OPS-002 now name
   Palworld.
+- **2026-12-15.** Owner ([P2 log](p2-architecture/log.md)): REQ-BK-004 is now scheduled restart and automatic update
+  check, `NEXT` → `MVP`; scheduled backups split out as REQ-BK-007 (`NEXT`). REQ-BK-001 now delivers the game's own
+  backups off the host. REQ-AD-001's manifest list follows D2 and D3 (the image installs, stops and reports readiness).
