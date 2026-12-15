@@ -19,8 +19,10 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 ### REQ-AD-001: Adapters are data
 
 - **Tier:** MVP
-- **Requirement:** An adapter is a manifest (image, how to install the game, launch command, ports, readiness, stop
-  method, resources, save paths) validated by a published JSON Schema generated from code.
+- **Requirement:** An adapter is a manifest (image, ports, settings, readiness, stop timeout, resources, save paths, the
+  game's own backup paths, a recommended restart schedule) validated by a published JSON Schema generated from code.
+  The image installs the game and handles its stop and readiness (owner, 2026-12-15, D2 and D3 in the
+  [P2 log](../../plans/p2-architecture/log.md)).
 - **Why:** Vision G3; contracts are code (ADR-0001).
 - **Acceptance:** An invalid manifest is rejected with the path of the bad field.
 - **Sources:** PRD §7.4 F-AD-1
