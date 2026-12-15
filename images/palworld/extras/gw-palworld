@@ -7,7 +7,9 @@ set -euo pipefail
 readonly APP_ID=2394010
 readonly MANIFEST="/opt/palworld/steamapps/appmanifest_${APP_ID}.acf"
 readonly STEAMCMD="/opt/palworld/steamcmd/steamcmd.sh"
-# SteamCMD's Steam root is $HOME/Steam in the container (S6 note); its app-info cache lives there.
+# SteamCMD's Steam root is $HOME/Steam in the container (S6 note); its app-info cache lives there. Single quotes on
+# purpose: $HOME expands inside the container, not on the host.
+# shellcheck disable=SC2016
 readonly APPINFO_CACHE='$HOME/Steam/appcache/appinfo.vdf'
 readonly REST_URL="http://127.0.0.1:8212/v1/api"
 readonly ARCHIVE_RE='^palworld-[0-9]{8}-[0-9]{6}-[0-9A-Fa-f]+\.tar\.gz$'
@@ -301,7 +303,9 @@ cmd_players() {
 }
 
 cmd_announce() {
-  (($# >= 1)) && [[ -n "$*" ]] || die "usage: gw-palworld announce MESSAGE"
+  if (($# == 0)) || [[ -z "$*" ]]; then
+    die "usage: gw-palworld announce MESSAGE"
+  fi
   require_healthy
   announce "$*" || die "announce failed"
   echo OK
@@ -414,7 +418,7 @@ prune_backups() {
   local files=() f i
   while IFS= read -r f; do
     [[ "${f}" =~ ${ARCHIVE_RE} ]] && files+=("${f}")
-  done < <(ls -1 "${BACKUP_DIR}" | sort)
+  done < <(find "${BACKUP_DIR}" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort)
   local excess=$((${#files[@]} - BACKUP_KEEP))
   for ((i = 0; i < excess; i++)); do
     rm -f -- "${BACKUP_DIR:?}/${files[i]}"
