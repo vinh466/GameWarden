@@ -30,7 +30,12 @@ P1 triages PRD §6 and P2 designs the system.
 | **Host** | The one Ubuntu Linux machine with Docker that GameWarden and its game servers run on. | Q-002 |
 | **Core** | The single backend service (Node.js). Owns all state and decisions; talks to the Docker Engine. | PRD §6 |
 | **Panel** | The web UI (React), served to the operator on a LAN or VPN. | ADR-0003 |
-| **Data root** | The folder on the host that holds Core's database and each instance's files. `[A]` | PRD §6 |
+| **Data root** | The host folder of one Core: its database, local adapters and backups; instance volumes are Docker volumes. | [overview](../architecture/overview.md#data-root) |
+| **Core id** | The name of one Core on the host (`main` for prod, `dev` for the dev stack); every container and volume it creates carries it as a label, and a Core touches only its own. | ADR-0007 |
+| **Prod stack, dev stack** | The two Compose projects on the game host: `gamewarden` (pinned release, the friends' servers) and `gamewarden-dev` (`edge`, for trying builds and debugging). | ADR-0011 |
+| **Channel** | Which image tag a stack follows: a release `X.Y.Z`, `latest`, or `edge` (every push to `main`). | ADR-0011 |
+| **Introspection** | Read-only views of Core's inner state for the Operator and agents, over `/api/v1/debug/*` and MCP. | ADR-0010 |
+| **Dev mode** | A time-boxed switch the Operator turns on so an agent's `dev` token gets live-debugging tools. | ADR-0010 |
 
 ## Games and servers
 
@@ -46,4 +51,5 @@ P1 triages PRD §6 and P2 designs the system.
 | **Provider** | A shared integration: a mod source, a game's API, a notification channel. `[A]` | PRD §6 |
 | **Game fact** | A checked fact about a game's dedicated server, `GF-<GAME>-NNN`, with its source and the build it was checked against. | ADR-0001 |
 
-Instance states (PRD §6) are design, not vocabulary; they are decided in P2 and described in `docs/architecture/`.
+Instance states (PRD §6) are design, not vocabulary; they are in the
+[architecture overview](../architecture/overview.md#instance-state).

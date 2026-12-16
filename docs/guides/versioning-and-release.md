@@ -19,12 +19,15 @@ Two kinds of product, each with its own [semver](https://semver.org/) line:
   by its own image is an architecture choice; either way it carries the product version.
 - **Pre-1.0.** The product starts at `0.1.0`. While below 1.0, a release whose data contract is not
   "update in place" (below) bumps the minor; everything else bumps the patch. Pre-release suffixes (`-rc.N`) are
-  allowed for release candidates.
+  allowed for release candidates. Breaking changes are expected while below 1.0 (owner, 2026-12-16,
+  [ADR-0011](../decisions/0011-delivery-and-lean-ci.md)); the release notes say so, and worlds on game volumes are
+  never part of the break.
 - **Image versions.** An image's version moves when the image changes: a new variable, a changed stop or
   ready behaviour, a new base-image digest. A game update alone does not move it, since game files are downloaded at
   start onto a volume, not baked in ([S1 note](../research/2026-12-07-s1-game-images.md), facts 5 and 13).
 - **Image tags.** Every release pushes the immutable `X.Y.Z` tag and moves `latest`. A published `X.Y.Z`
-  is never overwritten. The nested path `gamewarden/<game>` under the owner's namespace is accepted by GHCR `[A]`
+  is never overwritten. Every push to `main` moves `edge`, for Core and every published game image; the dev stack on
+  the game host follows it (ADR-0011). The nested path `gamewarden/<game>` under the owner's namespace is accepted by GHCR `[A]`
   (common practice, not checked). How Core names an image (tag or digest) belongs to the adapter contract.
 
 ### Image metadata
@@ -100,14 +103,15 @@ A checklist. Game images have workflows (below); the product's release workflow 
 1. `main` is green and up to date; the tag will point at a commit on `main`.
 2. Pick the version from the rules above; for an image, check Q-010's change is in it.
 3. Write the release notes with the data contract (and for an image, the tested game build id).
-4. Run the walk-throughs the release touches on the dev machine ([testing](testing.md#walk-throughs-with-a-real-game));
-   record the results and the game build id in the notes.
+4. No walk-through gates the release (ADR-0011). If `edge` of this commit has run on the dev stack, say what was seen
+   in the notes.
 5. Open the release pull request (version bump, notes draft); merge it when CI is green.
 6. Push the tag. The release workflow re-runs the CI gate on the tagged commit, builds, pushes the image by tag,
    attests it once REQ-OPS-004 is built, and creates the GitHub Release with the notes and any checksums (for an
    image, a draft the release manager completes and publishes; below).
-7. Check the result where it lands: pull the tag from GHCR on a clean machine and compare its digest and labels;
-   for the product, `docker compose pull && docker compose up -d` brings the new version up (REQ-OPS-002, -003).
+7. Deliver and watch: the Operator pins the new version on the host and runs `docker compose pull && docker compose
+   up -d` (REQ-OPS-002, -003); the owner and the agent watch it through the panel and MCP, run the
+   [walk-through](testing.md#walk-throughs-with-a-real-game) steps it touches, and fix forward with the next release.
 8. Log the release in the active plan's log.
 
 ### Game image workflows

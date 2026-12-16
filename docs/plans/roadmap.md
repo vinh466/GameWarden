@@ -8,8 +8,8 @@ The only source of status (ADR-0001). Updated in the same change that moves a ph
 | --- | --- | --- | --- |
 | P0 | Knowledge base: ADR-0001, `AGENTS.md`, skeleton, v1 archive, doc checks | done (2026-12-07) | [p0-knowledge-base](p0-knowledge-base/plan.md) |
 | P1 | Product reframe: triage the PRD and v1 docs, resolve open questions, vision, glossary, requirements, game files | done (2026-12-07) | [p1-product-reframe](p1-product-reframe/plan.md) |
-| P2 | Architecture and stack: research S5, spikes S1–S4 and S6 (Palworld image), Node/TS stack ADRs, architecture overview, adapter contract v2 | active | [p2-architecture](p2-architecture/plan.md) |
-| P3 | MVP plan: milestones with requirement IDs and packets | not started | — |
+| P2 | Architecture and stack: research S5, spikes S1–S4 and S6 (Palworld image), Node/TS stack ADRs, architecture overview, adapter contract v2 | done (2026-12-16) | [p2-architecture](p2-architecture/plan.md) |
+| P3 | MVP plan: milestones with requirement IDs and packets | next | — |
 | Build | Milestones from P3 | not started | — |
 
 States: `not started`, `next`, `active`, `blocked (reason)`, `done (date)`.
@@ -26,3 +26,8 @@ Tier moves and scope changes, newest last. A tier move is a plan change and is l
 - **2026-12-15.** Owner ([P2 log](p2-architecture/log.md)): REQ-BK-004 is now scheduled restart and automatic update
   check, `NEXT` → `MVP`; scheduled backups split out as REQ-BK-007 (`NEXT`). REQ-BK-001 now delivers the game's own
   backups off the host. REQ-AD-001's manifest list follows D2 and D3 (the image installs, stops and reports readiness).
+- **2026-12-16.** Owner ([P2 log](p2-architecture/log.md); ADR-0010, ADR-0011): REQ-AG-001 (MCP) `LATER` → `MVP`,
+  rewritten for read tools; REQ-ACC-004 (API tokens) `NEXT` → `MVP`, since MCP needs them. New: REQ-AG-004
+  (introspection, `MVP`), REQ-AG-005 (dev mode, `NEXT`), REQ-OPS-006 (host doctor, `MVP`), REQ-OPS-007 (dev Core beside
+  prod, `MVP`), REQ-LC-012 (image update rolls back, `MVP`). REQ-LC-004 and REQ-LC-005 now say signal and health check
+  (ADR-0008); REQ-OPS-002 adds the database copy before migrations.

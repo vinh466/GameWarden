@@ -114,3 +114,29 @@ Append-only. Newest last.
   `images-release.yml`. `ghcr.io/vinh466/gamewarden/palworld:0.1.0` and `latest` pull without signing in (checked with
   an empty Docker config), so the package is public with no manual step; labels show version 0.1.0, revision 7887c4d,
   tested build 27199143.
+- **2026-12-16.** Owner, opening the Arch packet: "giờ là về định hướng sản phẩm, tôi đang muốn thiết kế lại kiến trúc
+  để có thể setup dễ chạy ổn định, mở rộng hay slace tốt" ("now about product direction: I want to redesign the
+  architecture so it is easy to set up, runs stably, and extends or scales well"). The agent compared Pterodactyl and
+  Pelican (panel plus a daemon per node), PufferPanel (one binary, roles by setting) and Agones (Kubernetes) and
+  proposed one modular Core with an internal runtime port. Owner: "1. (a), 2. ko cần" (scale means more instances on
+  one host; Core does not adopt the standalone Palworld server). Recorded as
+  [ADR-0007](../../decisions/0007-single-host-modular-core.md); the vision is unchanged.
+- **2026-12-16.** Owner, on agent debugging: "1 thứ cần quan tâm là khả năng cho Agent debug sâu , Developer mode cho
+  phép bạn (Agent) có thể tương tác mọi thứ đọc mọi thứ để có thể phát hiện vấn đề , debug sống luôn giup bạn fix hay
+  phát triển cùng host thật luôn". On the agent's levels L0–L3 and tiers: "1. ổn nha"; on restarting real instances in
+  dev mode: "2. được luôn"; "3. Agent vào bằng đường mcp nhé"; then, on moving MCP to the MVP: "1. chuyển đi".
+  Recorded as [ADR-0010](../../decisions/0010-agent-access-and-mcp.md); tier moves in the
+  [roadmap](../roadmap.md#plan-changes).
+- **2026-12-16.** Owner, on deploy and delivery: a dev stack on the game host "2. đong ý"; Core serves the panel from
+  one image "3. đòng ý"; "đây là sản phẩm cho nội bộ của tôi và là giai đoạn develop nên có thể breaking change nhé nên
+  đặt tâm lý là vậy" and "việc CI check có thể bỏ qua các thứ kho bắt hay check thực tế hiệu quả hơn thì đừng đê CI,
+  chúng ta sẽ có flow release -> tôi delivery -> chạy luôn -> tôi và bạn quan sát debug thẳng trên host luôn, ưu tiện
+  nhanh hiệu quả luôn". Recorded as [ADR-0011](../../decisions/0011-delivery-and-lean-ci.md); the testing and
+  versioning guides follow it.
+- **2026-12-16.** Agent: Arch packet done. D1–D3 written as [ADR-0008](../../decisions/0008-adapter-and-image-contract.md),
+  D4–D7 as [ADR-0009](../../decisions/0009-instance-states-secrets-api.md); `docs/architecture/` holds the
+  [overview](../../architecture/overview.md), the [data model sketch](../../architecture/data-model.md) and the
+  contracts (adapter manifest v2, image, API/SSE/MCP). Written by the master, no worker. Agent proposals marked `[A]`
+  in them, reversible: reconcile every 30 s, Docker names `gw-<core-id>-<instance>`, the image contract label and the
+  `gw-update-check` and `gw-announce` commands. P2's done-when is met; P2 closes and P3 is next. Follow-up packet for
+  the build: `edge` pushes for Core and images, Core's release workflow, and the dev stack's Compose file and timer.

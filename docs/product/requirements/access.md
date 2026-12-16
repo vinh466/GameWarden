@@ -48,10 +48,11 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 
 ### REQ-ACC-004: API tokens
 
-- **Tier:** NEXT
-- **Requirement:** The Operator can create, list and revoke API tokens for scripts, the CLI and agents; tokens are
-  stored hashed.
-- **Why:** Automation without sharing the password. Not needed by the panel-only MVP (agent, 2026-12-07).
+- **Tier:** MVP
+- **Requirement:** The Operator can create, list and revoke API tokens for scripts, the CLI and agents, each with a
+  scope (`read` or `dev`); tokens are stored hashed.
+- **Why:** Automation without sharing the password. Needed in the MVP by the MCP server (REQ-AG-001;
+  [ADR-0010](../../decisions/0010-agent-access-and-mcp.md)).
 - **Acceptance:** A request with a revoked token gets 401.
 - **Sources:** PRD §7.1 F-ACC-4
 
