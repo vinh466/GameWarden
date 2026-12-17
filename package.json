@@ -1,0 +1,30 @@
+{
+  "name": "gamewarden",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=26.13"
+  },
+  "scripts": {
+    "typecheck": "tsc -p packages/contracts && tsc -p apps/core",
+    "lint": "eslint .",
+    "format:check": "prettier --check \"apps/**/*.{ts,js,json,md,yaml,yml}\" \"packages/**/*.{ts,js,json,md,yaml,yml}\" \"*.json\" \"*.js\" \"*.ts\" \"*.yaml\" .prettierrc.json",
+    "test": "vitest run --project unit",
+    "test:docker": "vitest run --project docker --passWithNoTests",
+    "gen": "node -e \"console.log('nothing to generate')\"",
+    "gen:check": "node -e \"console.log('nothing to generate')\"",
+    "build:fake-game": "docker build -t gamewarden-fake-game:test images/fake-game",
+    "dev": "node -e \"console.log('not yet')\"",
+    "build": "node -e \"console.log('not yet')\"",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm gen:check && node scripts/check-docs.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}
