@@ -33,5 +33,14 @@ export function changedSettings(
   for (const [key, value] of Object.entries(settings)) {
     if (current[key] !== value) changed[key] = value;
   }
+  // toRequestValues drops empty values so Core fills defaults on create; for PATCH an empty string setting is
+  // an explicit change when the instance currently has a non-empty value.
+  const fieldByKey = new Map(fields.map((field) => [field.key, field]));
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== '' && value !== undefined && value !== null) continue;
+    if (fieldByKey.get(key)?.kind !== 'text') continue;
+    const currentValue = current[key];
+    if (typeof currentValue === 'string' && currentValue !== '') changed[key] = '';
+  }
   return { changed, invalid };
 }

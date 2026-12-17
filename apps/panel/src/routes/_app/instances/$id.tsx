@@ -255,33 +255,53 @@ function InstanceSettings({ instance }: { instance: InstanceDetail }) {
     queryFn: () => fetchAdapter(instance.adapterId),
   });
 
-  if (adapterQuery.isPending) return <Loader aria-label={t('common.loading')} role="status" />;
-
+  const errorMessage = adapterQuery.error === null ? null : errorText(t, adapterQuery.error);
   const notFound = adapterQuery.error instanceof ApiError && adapterQuery.error.code === 'not-found';
-  const manifest = adapterQuery.data?.adapter.manifest ?? null;
-  const adapterMissing = notFound || (adapterQuery.data !== undefined && manifest === null);
-  if (adapterMissing) {
+
+  if (adapterQuery.data === undefined) {
+    if (notFound) {
+      return (
+        <Alert color="yellow" role="alert">
+          {t('settings.adapterMissing')}
+        </Alert>
+      );
+    }
+    if (errorMessage !== null) {
+      return (
+        <Alert color="red" role="alert">
+          {errorMessage}
+        </Alert>
+      );
+    }
+    return <Loader aria-label={t('common.loading')} role="status" />;
+  }
+
+  const manifest = adapterQuery.data.adapter.manifest;
+  if (notFound || manifest === null) {
     return (
-      <Alert color="yellow" role="alert">
-        {t('settings.adapterMissing')}
-      </Alert>
+      <Stack gap="md">
+        {errorMessage !== null && !notFound ? (
+          <Alert color="red" role="alert">
+            {errorMessage}
+          </Alert>
+        ) : null}
+        <Alert color="yellow" role="alert">
+          {t('settings.adapterMissing')}
+        </Alert>
+      </Stack>
     );
   }
-  if (adapterQuery.error !== null) {
-    return (
-      <Alert color="red" role="alert">
-        {errorText(t, adapterQuery.error)}
-      </Alert>
-    );
-  }
-  if (manifest === null) {
-    return (
-      <Alert color="yellow" role="alert">
-        {t('settings.adapterMissing')}
-      </Alert>
-    );
-  }
-  return <SettingsEditor key={`${instance.id}:${instance.adapterId}`} instance={instance} manifest={manifest} />;
+
+  return (
+    <Stack gap="md">
+      {errorMessage === null ? null : (
+        <Alert key="adapter-error" color="red" role="alert">
+          {errorMessage}
+        </Alert>
+      )}
+      <SettingsEditor key={`${instance.id}:${instance.adapterId}`} instance={instance} manifest={manifest} />
+    </Stack>
+  );
 }
 
 function InstancePage() {
@@ -307,20 +327,28 @@ function InstancePage() {
 
   const notFound = detailQuery.error instanceof ApiError && detailQuery.error.code === 'not-found';
   if (removed || notFound) return <DeletedState />;
-  if (detailQuery.isPending) return <Loader aria-label={t('common.loading')} role="status" />;
-  if (detailQuery.error !== null) {
-    return (
-      <Alert color="red" role="alert">
-        {errorText(t, detailQuery.error)}
-      </Alert>
-    );
-  }
-  if (detailQuery.data === undefined) return <Loader aria-label={t('common.loading')} role="status" />;
 
-  const instance = detailQuery.data.instance;
+  const instance = detailQuery.data?.instance;
+  if (instance === undefined) {
+    if (detailQuery.error !== null) {
+      return (
+        <Alert color="red" role="alert">
+          {errorText(t, detailQuery.error)}
+        </Alert>
+      );
+    }
+    return <Loader aria-label={t('common.loading')} role="status" />;
+  }
+
+  const backgroundError = detailQuery.error === null ? null : errorText(t, detailQuery.error);
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
+      {backgroundError === null ? null : (
+        <Alert key="detail-error" color="red" role="alert">
+          {backgroundError}
+        </Alert>
+      )}
+      <Group key="header" justify="space-between" align="flex-start" wrap="wrap" gap="xs">
         <Stack gap={2}>
           <Title order={1}>{instance.name}</Title>
           <Text c="dimmed">{instance.adapterName}</Text>
@@ -328,9 +356,9 @@ function InstancePage() {
         <StateBadge state={instance.state} />
       </Group>
 
-      <InstanceActions instance={instance} />
+      <InstanceActions key="actions" instance={instance} />
 
-      <Tabs defaultValue="overview" keepMounted={false}>
+      <Tabs key="tabs" defaultValue="overview" keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="overview">{t('instance.tabOverview')}</Tabs.Tab>
           <Tabs.Tab value="console">{t('console.tab')}</Tabs.Tab>

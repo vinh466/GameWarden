@@ -34,6 +34,7 @@ export function Console({ instanceId, state, stdin }: ConsoleProps) {
   const [input, setInput] = useState('');
   const [follow, setFollow] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(
     () =>
@@ -80,6 +81,7 @@ export function Console({ instanceId, state, stdin }: ConsoleProps) {
     onError: (error) => {
       showToast({ title: t('console.sendFailed'), message: errorText(t, error), color: 'red' });
     },
+    onSettled: () => inputRef.current?.focus(),
   });
 
   const inputEnabled = canSendConsoleInput(state, stdin);
@@ -102,6 +104,7 @@ export function Console({ instanceId, state, stdin }: ConsoleProps) {
         ref={scrollRef}
         onScroll={handleScroll}
         role="log"
+        aria-live="off"
         aria-label={t('console.tab')}
         style={{
           height: 'min(60vh, 480px)',
@@ -149,18 +152,20 @@ export function Console({ instanceId, state, stdin }: ConsoleProps) {
         <Stack gap={4}>
           <Group align="flex-end" gap="xs" wrap="nowrap">
             <TextInput
+              ref={inputRef}
               style={{ flex: 1 }}
               label={t('console.inputLabel')}
               placeholder={t('console.inputPlaceholder')}
               value={input}
               maxLength={CONSOLE_INPUT_MAX_LENGTH}
-              disabled={!inputEnabled || sendMutation.isPending}
+              disabled={!inputEnabled}
+              readOnly={sendMutation.isPending}
               onChange={(event) => setInput(sanitizeConsoleInput(event.currentTarget.value))}
               onKeyDown={handleKeyDown}
             />
             <Button
               variant="default"
-              disabled={!inputEnabled || input.length === 0 || sendMutation.isPending}
+              disabled={!inputEnabled || !isSendableConsoleLine(input) || sendMutation.isPending}
               loading={sendMutation.isPending}
               onClick={submit}
             >

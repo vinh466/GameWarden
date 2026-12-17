@@ -85,4 +85,18 @@ describe('changedSettings', () => {
 
     expect(changedSettings(FIELDS, values, current)).toEqual({ changed: {}, invalid: ['tick'] });
   });
+
+  it('treats clearing a text setting to an empty string as a change and sends it', () => {
+    const current = { world: 'friends', tick: 10, enabled: true };
+    const values = { ...formValuesFromSettings(FIELDS, current), world: '' };
+
+    expect(changedSettings(FIELDS, values, current)).toEqual({ changed: { world: '' }, invalid: [] });
+  });
+
+  it('does not treat an already-empty text setting as changed', () => {
+    const current = { world: '', tick: 10, enabled: true };
+    const values = formValuesFromSettings(FIELDS, current);
+
+    expect(changedSettings(FIELDS, values, current)).toEqual({ changed: {}, invalid: [] });
+  });
 });
