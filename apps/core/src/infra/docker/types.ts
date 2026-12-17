@@ -19,6 +19,9 @@ export type DockerInfo = {
 
 export type ContainerPort = { IP?: string; PrivatePort: number; PublicPort?: number; Type: string };
 
+export type PortBinding = { HostIp?: string | null | undefined; HostPort?: string | null | undefined };
+export type PortBindings = Record<string, Array<PortBinding | null> | null> | null;
+
 export type ContainerSummary = {
   Id: string;
   Names: string[];
@@ -41,7 +44,7 @@ export type ContainerInspect = {
     Health?: { Status: string };
   };
   Config: { Image: string; Labels: Record<string, string> };
-  HostConfig: { Memory: number };
+  HostConfig: { Memory: number; PortBindings?: PortBindings | undefined };
 };
 
 /** The body of `POST /containers/create`; Docker validates the rest. */
@@ -135,7 +138,15 @@ export const inspectSchema = z.object({
     Health: z.object({ Status: z.string() }).optional(),
   }),
   Config: z.object({ Image: z.string(), Labels: z.record(z.string(), z.string()).nullish() }),
-  HostConfig: z.object({ Memory: z.number().default(0) }),
+  HostConfig: z.object({
+    Memory: z.number().default(0),
+    PortBindings: z
+      .record(
+        z.string(),
+        z.array(z.object({ HostIp: z.string().nullish(), HostPort: z.string().nullish() }).nullable()).nullable(),
+      )
+      .nullish(),
+  }),
 });
 
 export const createSchema = z.object({ Id: z.string() });

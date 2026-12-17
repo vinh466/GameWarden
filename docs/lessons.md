@@ -20,3 +20,10 @@ redesigning the same area; they are not copied here.
   `edge` build, and release asset names GitHub silently renames. Route review effort by risk, and keep the reviewer
   independent of both the spec author and the implementer. Evidence: [M1 log](plans/m1-foundation/log.md),
   [orchestrating](guides/orchestrating.md#evaluating-the-process).
+
+- **2026-12-17. A merge gate must be a script that reads every check, not a shell chain.** The orchestrator merged PR
+  #36 with the `docker` check failed: the command was `gh pr checks … | awk … && gh pr merge`, and a pipe's exit code
+  is its last command's (awk, 0). Main went red until a fix-forward. `scripts/orchestrator/ship.sh` now waits for the
+  checks, reads each one's bucket and merges only when all passed. The same CI run also showed that a test passing on
+  Docker 29 (dev machine) can fail on Docker 28 (CI runner): depend on declared configuration, not on fields whose
+  shape changes between versions. Evidence: [M2 log](plans/m2-engine/log.md), [orchestrating](guides/orchestrating.md).

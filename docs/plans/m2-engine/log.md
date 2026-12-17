@@ -34,3 +34,10 @@ follow-ups.
   purge fail on absent volumes; the scoped re-review caught it and round 3 fixed it. Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, three rounds (about 19 + 17 + 4 min). The guide now raises any data-ownership packet to Risk
   high.
+
+- **2026-12-17.** Incident and fix-forward (FIX-1): PR #36 (M2-04) was merged with its CI `docker` check failed, by an
+  orchestrator command that piped `gh pr checks` into `awk` before `&& gh pr merge`. The failing test was
+  `usedHostPorts`: on the CI runner's Docker 28 the container list's `Ports` did not show the binding that Docker 29
+  shows. `usedHostPorts` now reads each container's declared `HostConfig.PortBindings`, which works for running and
+  stopped containers on both versions; a test covers a created, never-started container. Worker: opencode `gw-worker`,
+  `deepseek-v4.1-flash`, one round (about 5 min). The orchestrator now merges only through `ship.sh`.
