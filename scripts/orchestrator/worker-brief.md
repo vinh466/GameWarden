@@ -17,6 +17,9 @@ Task: implement packet **{{PACKET_ID}}**, specified in `{{PACKET_FILE}}`.
    - Do **not** push, open a pull request, or merge. Commit locally on this branch with conventional messages.
    - Nobody can answer questions. When the guide says "stop and ask", stop: commit what is sound, and explain the
      blocker in the report.
+   - Never bypass pnpm's 24 h release-age policy (no `minimumReleaseAgeExclude`): a refused package is a blocker.
+   - A test of a guard (auth, redaction, ownership labels, a fail-closed default) must fail when the guard is turned
+     off: turn it off for a moment, see the test fail, restore it, and say so in the report.
 3. Before you finish, run `pnpm check` (and `pnpm test:docker` when the packet says so) and fix what fails.
 4. Finish by writing `.orchestrator/report.md` (not committed) in this format:
 
