@@ -62,3 +62,16 @@ follow-ups.
   against a real Core with the fake game: 19 checks (Core proposing a free port, a typed taken port, `"08"` sent as 8,
   focus and `aria-invalid`, 390 px, Vietnamese). Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds
   (about 11 + 7 min).
+
+- **2026-12-18.** M4-05 done: the server page with tabs. Overview (game, image, build id, installed at, address with
+  copy, ports, memory limit, health, crashes and next restart, a `faulted` alert, the active job with a link). Console:
+  one `EventSource` per open tab, the ring (2000 lines, pure `lib/console.ts`) cleared before each new stream, a closed
+  stream probes `/auth/me` and the detail before reopening after 3 s, plain text with stderr tinted, "Jump to latest",
+  stdin only when the game has it and it runs, focus kept after a send. Settings: the adapter's manifest through
+  `GET /adapters/{id}`, only changed keys in the `PATCH` (clearing a text setting counts), "Applied at the next start"
+  with Restart. Secrets: reveal as a mutation without cache, shown in component state and cleared after 30 s, on tab
+  switch and unmount. Delete: purge only with the exact typed name. A deleted instance (event or 404) shows "Server
+  deleted"; a failed background refetch shows an alert above the content instead of replacing the page. Review
+  (Claude, size L): focus lost after a console send, the page replaced on a refetch error; fixed in round 2. Browser
+  run against a real Core with the fake game: 28 checks. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two
+  rounds (about 14 + 3 min).
