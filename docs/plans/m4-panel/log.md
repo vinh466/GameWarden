@@ -75,3 +75,14 @@ follow-ups.
   (Claude, size L): focus lost after a console send, the page replaced on a refetch error; fixed in round 2. Browser
   run against a real Core with the fake game: 28 checks. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two
   rounds (about 14 + 3 min).
+
+- **2026-12-18.** M4-06 done: Jobs (newest first, state and server filters as `[...queryKeys.jobs, filters]`, a drawer
+  opened from `/jobs?job=<id>` with the live log, cancel per the pure `canCancel()` and a confirmation before
+  cancelling a running install or image update), Activity ("who · what · when" from `lib/activity.ts`, every action
+  of lifecycle §10 in both languages tested with Core's real `details`, unknown actions fall back to the raw text,
+  "Load more" with `before`), Settings (Core version, the host doctor, API tokens shown once in a modal with
+  `gcTime: 0`, revoke). Review by the orchestrator (risk low): no finding; follow-up for M4-07: `canCancel()` should
+  also respect the image update's cancellable steps once M5-03 merges (Core answers `409 not-cancellable` meanwhile).
+  Browser run against a real Core with the fake game: 21 checks (drawer from the URL and after reload, token works
+  then is refused after revoke, no unfilled placeholders in en or vi, 390 px). Worker: opencode `gw-worker`,
+  `deepseek-v4.1-flash`, one round (about 22 min).
