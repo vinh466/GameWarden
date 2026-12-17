@@ -120,7 +120,11 @@ export class InstanceQueues {
       try {
         await this.execute(instanceId, item);
       } catch (error) {
-        this.logger?.error({ instanceId, item: describe(item), error: String(error) }, 'queue item failed');
+        const jobId = item.type === 'job' ? item.job.jobId : undefined;
+        this.logger?.error(
+          { instanceId, ...(jobId === undefined ? {} : { jobId }), item: describe(item), error: String(error) },
+          'queue item failed',
+        );
       }
       queue.running = null;
     }

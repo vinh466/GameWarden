@@ -1,4 +1,9 @@
-import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyRequest } from 'fastify';
+import Fastify, {
+  type FastifyBaseLogger,
+  type FastifyInstance,
+  type FastifyLoggerOptions,
+  type FastifyRequest,
+} from 'fastify';
 import fastifyCookie from '@fastify/cookie';
 import fastifySwagger from '@fastify/swagger';
 import {
@@ -31,6 +36,8 @@ import { registerStatic } from './static.ts';
 export interface ServerDeps {
   config: Config;
   logger?: FastifyBaseLogger;
+  /** Production wiring from `createLogger(config)` in `infra/log.ts` (tests pass `logger` instead). */
+  loggerOptions?: FastifyLoggerOptions;
   access?: AccessService | (() => AccessService | undefined);
   core?: Core | (() => Core | undefined);
   catalog?: AdapterCatalog | (() => AdapterCatalog | undefined);
@@ -56,6 +63,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   let app: FastifyInstance;
   if (deps.logger) {
     app = Fastify({ loggerInstance: deps.logger });
+  } else if (deps.loggerOptions) {
+    app = Fastify({ logger: deps.loggerOptions });
   } else {
     app = Fastify({
       logger: {

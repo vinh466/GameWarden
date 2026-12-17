@@ -47,6 +47,9 @@ export interface CoreProcess {
   del<T>(path: string, body?: unknown): Promise<T>;
   /** SIGTERM, then fails unless the child exits by itself with code 0 within 15 s. */
   stop(): Promise<void>;
+  /** Raw child output captured so far (stdout JSON logs; stderr diagnostics). */
+  stdout(): string;
+  stderr(): string;
   /** Kills a surviving child, removes containers and volumes labelled with this Core id, and the data folder. */
   cleanup(): Promise<void>;
 }
@@ -358,6 +361,8 @@ export async function startCore(options: StartCoreOptions = {}): Promise<CorePro
       get: <T>(route: string) => expectOk<T>('GET', route),
       post: <T>(route: string, body?: unknown) => expectOk<T>('POST', route, body),
       del: <T>(route: string, body?: unknown) => expectOk<T>('DELETE', route, body),
+      stdout: () => output,
+      stderr: () => errors,
       async stop() {
         if (exitInfo !== undefined) {
           if (exitInfo.code === 0 && exitInfo.signal === null) return;

@@ -263,7 +263,10 @@ class Execution {
       this.dropped = 0;
     }
     await this.serial.flush().catch((error: unknown) => {
-      this.deps.logger?.error({ jobId: this.current.id, error: String(error) }, 'job write failed');
+      this.deps.logger?.error(
+        { instanceId: this.current.instanceId, jobId: this.current.id, error: String(error) },
+        'job write failed',
+      );
     });
     await this.change({ ...patch, finishedAt: this.deps.clock.now() });
     return this.current;

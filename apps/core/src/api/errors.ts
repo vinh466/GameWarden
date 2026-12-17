@@ -106,7 +106,9 @@ export function registerErrorHandler(app: FastifyInstance): void {
       return sendError(reply, statusCode, code, message || (statusCode === 400 ? 'Invalid request' : 'Request failed'));
     }
 
-    request.log.error({ err: error, reqId: request.id }, 'Unhandled error');
+    const auth = request.auth;
+    const actor = auth === undefined ? undefined : auth.kind === 'operator' ? 'operator' : `token:${auth.name}`;
+    request.log.error({ err: error, reqId: request.id, ...(actor === undefined ? {} : { actor }) }, 'Unhandled error');
     return sendError(reply, 500, 'internal', 'Internal server error');
   });
 }

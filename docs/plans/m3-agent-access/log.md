@@ -16,3 +16,14 @@ follow-ups.
   (fail-open; M3-03 replaces it with an explicit route flag), the setup token would reach a read token through the log
   ring, MCP had no auth mode that accepts a token POST, and `hijack()` bypasses the redaction hook and error handler.
   The orchestrator decided each ("Preflight additions" in the packets); M3-03 risk raised to medium.
+
+- **2026-12-18.** M3-01 done: `infra/log.ts` gives Fastify a logger stream that parses every pino line, runs
+  `redact()` on the object (so JSON-escaped secrets are caught), then writes it to stdout and an in-memory ring of 2000
+  entries (strings capped at 4096 characters, entries deep-frozen, queries return copies; `level` is a minimum). A line
+  that does not parse is replaced by a fixed "dropped" line, never written raw. The setup-token line goes to stdout
+  only, checked before redaction. Log calls now carry `reqId`, `instanceId`, `jobId` or `actor` where Core has them.
+  `secrets.docker.test.ts` types the seeded admin password into the console and checks every channel (stdout, both
+  console streams, events, activity, every GET): the secret is absent everywhere and `••••` is present where the line
+  travels; with identity redaction it fails. Review (Claude security, risk medium): approve with nits — ring entries
+  were mutable by callers, plus three fail-closed nits; fixed in round 2. Worker: opencode `gw-worker`,
+  `deepseek-v4.1-flash`, two rounds (about 26 + 10 min).

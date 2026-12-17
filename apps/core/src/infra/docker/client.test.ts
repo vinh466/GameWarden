@@ -3,6 +3,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { registerSecret } from '../../shared/redact.ts';
 import { createDockerClient, DockerError } from './client.ts';
 
 // A fake Engine on a temporary unix socket: no Docker needed.
@@ -75,6 +76,22 @@ describe('errors and parsing', () => {
       .inspectContainer('x')
       .catch((e: unknown) => e);
     expect(error).toMatchObject({ status: 404, message: 'No such container: x' });
+  });
+
+  it('redacts a registered secret quoted in a Docker error message', async () => {
+    const secret = 'docker-env-secret-4b7e';
+    registerSecret(secret);
+    handler = (_req, res) => {
+      res
+        .writeHead(400, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ message: `bad env: FAKE_ADMIN_PASSWORD=${secret}` }));
+    };
+    const error = await client()
+      .createContainer('x', { Image: 'x' })
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 400 });
+    expect((error as Error).message).toContain('••••');
+    expect((error as Error).message).not.toContain(secret);
   });
 
   it('a malformed inspect answer is rejected by the schema', async () => {
