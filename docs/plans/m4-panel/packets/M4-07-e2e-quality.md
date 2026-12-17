@@ -35,6 +35,24 @@ screenshots a reviewer needs. On demand, not a CI gate ([ADR-0011](../../../deci
 
 - `pnpm test:e2e` passes on the dev machine; the PR lists the result and attaches a few screenshots.
 
+## Preflight additions (2026-12-18)
+
+Decided by the orchestrator after a spec review; they override the Spec above where they differ.
+
+- Runner: a root `scripts/e2e.ts` runs `pnpm build`, builds the fake-game test image the way the Docker tier does and
+  installs Chromium (`playwright install chromium`; browsers do not come from `pnpm install`), starts Core with the
+  M2-11 `startCore()` helper and a new option `skipSetup: true` that returns the setup token instead of using it,
+  passes Core's URL and the token to Playwright as environment variables, and stops and cleans Core in `finally`. The
+  panel never imports Core code. Docker is required; the suite runs locally (`pnpm test:e2e`), not in CI. Paths add
+  `scripts/e2e.ts`, `apps/core/test/helpers/core-process.ts` (the option and its test) and the root `package.json`
+  script.
+- `apps/panel/e2e/**` and `playwright.config.ts` get `apps/panel/e2e/tsconfig.json`, included in `typecheck`, so
+  typed linting does not fail on them.
+- One Core for the run: `workers: 1`; a project chain runs the setup spec first and saves `storageState`; later specs
+  sign in from it; the phone-size spec reuses the server the main path created.
+- axe runs in light and dark, and only after the page's heading and data are visible; zero `serious` or `critical`
+  violations.
+
 ## Out of scope
 
 - Running this in CI.
