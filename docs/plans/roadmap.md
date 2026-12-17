@@ -18,7 +18,7 @@ The only source of status (ADR-0001). Updated in the same change that moves a ph
 | --- | --- | --- | --- |
 | M1 | Foundation: workspace, CI, Core skeleton, image, release and `edge`, dev stack | packets done; the dev-stack check on the host waits for the owner | [m1-foundation](m1-foundation/plan.md) |
 | M2 | Engine: lifecycle, Docker, jobs, reconcile, access, REST, live console | packets done; the dev-stack check waits for the owner | [m2-engine](m2-engine/plan.md) |
-| M3 | Agent access: redaction, doctor, introspection, MCP | active | [m3-agent-access](m3-agent-access/plan.md) |
+| M3 | Agent access: redaction, doctor, introspection, MCP | packets done; the MCP check against the dev stack waits for the owner | [m3-agent-access](m3-agent-access/plan.md) |
 | M4 | Panel | active | [m4-panel](m4-panel/plan.md) |
 | M5 | Palworld in production: schedules, image update, runbooks, cutover (MVP) | not started | [m5-palworld-production](m5-palworld-production/plan.md) |
 

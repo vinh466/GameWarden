@@ -26,6 +26,11 @@ function isMcpPath(url: string): boolean {
   return path === '/mcp' || path.startsWith('/mcp/');
 }
 
+function isWellKnownPath(url: string): boolean {
+  const path = pathname(url);
+  return path === '/.well-known' || path.startsWith('/.well-known/');
+}
+
 export function registerStatic(app: FastifyInstance, panelDist: string = PANEL_DIST): void {
   const hasDist = existsSync(join(panelDist, 'index.html'));
   const assetsDir = `${join(panelDist, 'assets')}${sep}`;
@@ -36,7 +41,8 @@ export function registerStatic(app: FastifyInstance, panelDist: string = PANEL_D
       root: panelDist,
       prefix: '/',
       wildcard: true,
-      allowedPath: (_pathName, _root, request) => !isApiPath(request.url) && !isMcpPath(request.url),
+      allowedPath: (_pathName, _root, request) =>
+        !isApiPath(request.url) && !isMcpPath(request.url) && !isWellKnownPath(request.url),
       setHeaders: (reply, filePath) => {
         if (filePath.startsWith(assetsDir)) {
           reply.header('cache-control', 'public, max-age=31536000, immutable');
@@ -60,7 +66,7 @@ export function registerStatic(app: FastifyInstance, panelDist: string = PANEL_D
     if (isApiPath(request.url)) {
       return sendError(reply, 404, 'not-found', 'Not found');
     }
-    if (isMcpPath(request.url)) {
+    if (isMcpPath(request.url) || isWellKnownPath(request.url)) {
       return reply.code(404).type('text/plain; charset=utf-8').send('Not found');
     }
     if (hasDist && pathname(request.url).startsWith('/assets/')) {

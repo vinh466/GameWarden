@@ -73,6 +73,19 @@ describe('console service', () => {
     expect(lines.at(-1)).toBe('line 1099');
   });
 
+  it('tail returns copies of the last lines without subscribing', async () => {
+    await boot();
+    await push(5);
+    const logsBefore = h.runtime.calls.filter((call) => call.method === 'logs').length;
+    const tail = core.console.tail(ID, 3);
+    expect(tail.map((entry) => entry.text)).toEqual(['line 2', 'line 3', 'line 4']);
+    expect(core.console.tail(ID, 0)).toEqual([]);
+    expect(core.console.tail('missing-one', 3)).toEqual([]);
+    if (tail[0]) tail[0].text = 'changed';
+    expect(core.console.tail(ID, 3)[0]?.text).toBe('line 2');
+    expect(h.runtime.calls.filter((call) => call.method === 'logs')).toHaveLength(logsBefore);
+  });
+
   it('a new subscriber gets the ring, then a state event, then live lines', async () => {
     await boot();
     await push(2);

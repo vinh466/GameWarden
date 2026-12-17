@@ -41,3 +41,11 @@ redesigning the same area; they are not copied here.
   with redaction removed: it never put a secret where a channel could carry it. Reviewers now turn each guard off for
   a moment (identity redaction, label check removed, re-throw deleted) and expect the test to fail; workers do the
   same and say so in their report. Evidence: [M2 log](plans/m2-engine/log.md).
+
+- **2026-12-18. A value derived from a secret is a secret, and text an outsider writes is an attack channel.** M3's
+  security reviews found two leaks that no redaction of secret values could catch: a container label holding an
+  unkeyed hash over the spec, secret values included, let a read token guess a short password offline; and an MCP
+  tool name chosen by the client was stored as-is in the activity feed, which other agents read back (1 MiB of
+  prompt-injection text per call). Mask or allow-list derived values at the edge where they leave the trusted side
+  (keep only known labels), and store only validated vocabulary from callers. Evidence:
+  [M3 log](plans/m3-agent-access/log.md).

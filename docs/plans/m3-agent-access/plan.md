@@ -21,7 +21,7 @@ REQ-AG-001, REQ-AG-004, REQ-OPS-006, REQ-QUAL-005.
 | [M3-01](packets/M3-01-redaction-logs.md) | Redaction everywhere, structured logs, log ring | M2-11 | M | done (2026-12-18) |
 | [M3-02](packets/M3-02-doctor.md) | Host doctor | M2-04 | M | done (2026-12-17) |
 | [M3-03](packets/M3-03-debug-api.md) | Introspection endpoints | M3-01, M3-02 | M | done (2026-12-18) |
-| [M3-04](packets/M3-04-mcp.md) | MCP server and agent access runbook | M3-03 | M | not started |
+| [M3-04](packets/M3-04-mcp.md) | MCP server and agent access runbook | M3-03 | M | done (2026-12-18) |
 
 Order: M3-01 and M3-02 in parallel, then M3-03, M3-04.
 
