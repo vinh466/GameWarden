@@ -199,6 +199,7 @@ class Execution {
         log: (line) => this.log(line),
         progress: (pct) => this.progress(pct),
         signal,
+        setStep: (name) => this.change({ step: name, progress: null }),
         attempt,
       });
       this.flushProgress();

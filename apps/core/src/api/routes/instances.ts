@@ -126,7 +126,11 @@ export function registerInstanceRoutes(app: FastifyInstance, getCore: () => Core
         return { instance: await summaryOf(core.ctx, instance) };
       }
       const result =
-        action === 'restart' ? await core.commands.restart(id, actor) : await core.commands.install(id, actor);
+        action === 'restart'
+          ? await core.commands.restart(id, actor)
+          : action === 'update-image'
+            ? await core.commands.updateImage(id, actor)
+            : await core.commands.install(id, actor);
       reply.code(202);
       return result;
     },

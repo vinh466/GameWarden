@@ -28,6 +28,10 @@ export interface StartCoreOptions {
   coreId?: string;
   dataDir?: string;
   port?: number;
+  /** The local adapter's image tag (default `test`): a restart with another tag makes an image update available. */
+  imageVersion?: string;
+  /** The local adapter's readiness timeout in seconds (default: the manifest's). */
+  readinessTimeoutSec?: number;
   /** Tests only: shorten the wait for `/api/v1/health`. */
   healthTimeoutMs?: number;
   /** Tests only: observe the spawned pid (for failure-path assertions). */
@@ -164,14 +168,15 @@ function freePort(): Promise<number> {
 }
 
 /** A local adapter override (REQ-AD-002) pointing the fake game at the locally built test image. */
-function writeLocalAdapter(dataDir: string): void {
+function writeLocalAdapter(dataDir: string, options: StartCoreOptions): void {
   const adaptersDir = path.join(dataDir, 'adapters');
   mkdirSync(adaptersDir, { recursive: true });
   const manifest = JSON.parse(readFileSync(path.join(ADAPTERS_DIR, 'fake-game', 'adapter.json'), 'utf8')) as Record<
     string,
     unknown
   >;
-  manifest.image = { repository: 'gamewarden-fake-game', version: 'test' };
+  manifest.image = { repository: 'gamewarden-fake-game', version: options.imageVersion ?? 'test' };
+  if (options.readinessTimeoutSec !== undefined) manifest.readiness = { timeoutSeconds: options.readinessTimeoutSec };
   writeFileSync(path.join(adaptersDir, 'fake-game.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
@@ -191,7 +196,7 @@ export async function startCore(options: StartCoreOptions = {}): Promise<CorePro
   const dataDir = options.dataDir ?? mkdtempSync(path.join(tmpdir(), DATA_DIR_PREFIX));
   const port = options.port ?? (await freePort());
   const baseUrl = `http://127.0.0.1:${port}`;
-  writeLocalAdapter(dataDir);
+  writeLocalAdapter(dataDir, options);
 
   const child: ChildProcess = spawn(process.execPath, ['apps/core/src/main.ts'], {
     cwd: REPO_ROOT,

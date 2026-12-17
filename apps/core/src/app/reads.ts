@@ -26,6 +26,8 @@ import { toActivityRow } from './activity.ts';
 import { activeJobOf, toSummary, type AppContext } from './context.ts';
 import { AppError } from './errors.ts';
 import { toJobSummary } from './jobs/types.ts';
+import { imageRefOf } from './spec.ts';
+import { imageUpdateStatus } from '../domain/image-version.ts';
 import type { ActivityEntry, ActivityFilter, Doctor, InstanceRecord, JobFilter, LogRingReader } from './ports.ts';
 import type { Reconciler } from './reconciler.ts';
 
@@ -109,6 +111,17 @@ export async function listInstances(ctx: AppContext): Promise<InstanceSummary[]>
   return summaries;
 }
 
+/** The newest finished `update-image` job's error, until a later one succeeds (REQ-LC-012). */
+async function lastImageUpdateError(
+  ctx: AppContext,
+  instanceId: string,
+): Promise<InstanceDetail['lastImageUpdateError']> {
+  const finished = await ctx.jobs.list({ instanceId, kind: 'update-image', state: ['succeeded', 'failed'], limit: 1 });
+  const job = finished[0];
+  if (!job || job.state !== 'failed' || job.errorCode === null) return null;
+  return { code: job.errorCode, message: job.errorMessage ?? '', at: iso(job.finishedAt) };
+}
+
 export async function getInstance(ctx: AppContext, id: string): Promise<InstanceDetail> {
   const instance = await ctx.instances.get(id);
   if (!instance) throw new AppError('not-found', `No instance "${id}"`);
@@ -126,6 +139,7 @@ export async function getInstance(ctx: AppContext, id: string): Promise<Instance
   for (const key of Object.keys(stored).sort()) {
     if (!seen.has(key)) secretKeys.push({ key, env: null });
   }
+  const adapterImage = adapter ? imageRefOf(adapter) : null;
   const memoryLimit =
     instance.memoryLimit ?? adapter?.resources?.memoryLimit ?? (ctx.settings.defaultMemoryLimit || null);
   return {
@@ -142,7 +156,9 @@ export async function getInstance(ctx: AppContext, id: string): Promise<Instance
     installedAt: iso(instance.installedAt),
     buildId: instance.buildId,
     memoryLimit,
-    imageUpdateAvailable: false,
+    imageUpdateAvailable: adapterImage !== null && imageUpdateStatus(instance.imageRef, adapterImage) === 'available',
+    adapterImage,
+    lastImageUpdateError: await lastImageUpdateError(ctx, instance.id),
     console: { stdin: adapter?.console.stdin ?? false },
   };
 }

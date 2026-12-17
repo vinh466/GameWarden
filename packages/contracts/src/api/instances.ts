@@ -14,7 +14,7 @@ export type InstanceIdParams = z.infer<typeof InstanceIdParamsSchema>;
 
 export const InstanceActionParamsSchema = z.object({
   id: z.string().min(1),
-  action: z.enum(['start', 'stop', 'restart', 'install']),
+  action: z.enum(['start', 'stop', 'restart', 'install', 'update-image']),
 });
 export type InstanceActionParams = z.infer<typeof InstanceActionParamsSchema>;
 
@@ -79,7 +79,12 @@ export const InstanceDetailSchema = InstanceSummarySchema.extend({
   installedAt: z.string().nullable(),
   buildId: z.string().nullable(),
   memoryLimit: z.string().nullable(),
+  /** The adapter pins a newer image than the instance runs (forward only, by semver). */
   imageUpdateAvailable: z.boolean(),
+  /** The image the adapter pins now; null when the adapter is not loaded. */
+  adapterImage: z.string().nullable(),
+  /** The newest `update-image` job's failure (`rolled-back`, `rollback-failed`, …); null after a successful update. */
+  lastImageUpdateError: z.object({ code: z.string(), message: z.string(), at: z.string().nullable() }).nullable(),
   console: z.object({ stdin: z.boolean() }),
 });
 export type InstanceDetail = z.infer<typeof InstanceDetailSchema>;

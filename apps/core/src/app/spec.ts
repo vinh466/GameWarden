@@ -75,10 +75,12 @@ export function buildSpec(
   adapter: AdapterManifest,
   secrets: Record<string, string>,
   config: SpecConfig,
+  /** `image`: the container's image when it is not `instance.imageRef` yet (image update, lifecycle §7). */
+  overrides: { image?: string } = {},
 ): ContainerSpec {
   const memory = instance.memoryLimit ?? adapter.resources?.memoryLimit ?? (config.defaultMemoryLimit || null);
   return {
-    image: instance.imageRef,
+    image: overrides.image ?? instance.imageRef,
     env: buildEnv(instance, adapter, secrets),
     ports: buildPorts(instance.ports, config.gameBind),
     volumes: adapter.volumes.map((volume) => ({ name: volume.name, mountPath: volume.mountPath })),
