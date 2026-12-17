@@ -28,9 +28,10 @@ describe('crash policy', () => {
       count: 1,
       windowStart: t(0),
       nextRestartAt: t(0, 10),
-      lastExitAt: t(0),
+      lastExitAt: null,
       runningSince: null,
     });
+    expect(result.record.lastExitAt).toBeNull();
   });
 
   it('C2: crashes at 0:00, 0:20, 1:00 → count 3, restart at 2:00', () => {

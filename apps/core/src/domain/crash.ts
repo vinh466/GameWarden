@@ -30,6 +30,7 @@ export function onRunning(record: CrashRecord, now: Date): CrashRecord {
   return record;
 }
 
+/** Applies the crash policy; the caller sets `lastExitAt` from the container's `finishedAt`. */
 export function onCrash(record: CrashRecord, now: Date): CrashResult {
   const nowMs = now.getTime();
   const windowStartMs = record.windowStart?.getTime() ?? null;
@@ -44,7 +45,6 @@ export function onCrash(record: CrashRecord, now: Date): CrashResult {
         count,
         windowStart,
         nextRestartAt: null,
-        lastExitAt: now,
         runningSince: null,
       },
       outcome: { kind: 'fault', reason: 'crash-limit' },
@@ -60,7 +60,6 @@ export function onCrash(record: CrashRecord, now: Date): CrashResult {
       count,
       windowStart,
       nextRestartAt,
-      lastExitAt: now,
       runningSince: null,
     },
     outcome: { kind: 'restart', at: nextRestartAt },
