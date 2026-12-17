@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # gw-announce: write an announcement to the fake game's main container log. See README.md.
 set -euo pipefail
+export LC_ALL=C.UTF-8
 
 main() {
   if (($# == 0)) || [[ -z "$*" ]]; then

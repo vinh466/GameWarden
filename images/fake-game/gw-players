@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # gw-players: print the fake game's online player count. See README.md.
 set -euo pipefail
+export LC_ALL=C.UTF-8
 
 SAVE_DIR="${FAKE_SAVE_DIR:-/data}"
 PLAYERS_FILE="${SAVE_DIR}/.players"

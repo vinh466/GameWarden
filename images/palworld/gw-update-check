@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # gw-update-check: compare the installed Palworld build id with the latest public build. See README.md.
 set -euo pipefail
+export LC_ALL=C.UTF-8
 
 readonly APP_ID=2394010
 readonly MANIFEST="/opt/palworld/steamapps/appmanifest_${APP_ID}.acf"
 readonly STEAMCMD="/opt/palworld/steamcmd/steamcmd.sh"
 # SteamCMD's Steam root is $HOME/Steam in the container (S6 note); its app-info cache lives there.
 readonly APPINFO_CACHE="${HOME:-/home/steam}/Steam/appcache/appinfo.vdf"
-readonly TIMEOUT_SEC=170
+readonly TIMEOUT_SEC="${GW_UPDATE_CHECK_TIMEOUT:-170}"
 
 err() { printf 'gw-update-check: %s\n' "$*" >&2; }
 
@@ -38,8 +39,9 @@ latest_build() {
   [[ -x "${STEAMCMD}" ]] || { err "SteamCMD not found at ${STEAMCMD}"; return 1; }
   # Remove the app-info cache first: app_info_print can show a stale cached build even after app_info_update.
   rm -f "${APPINFO_CACHE}"
-  # SteamCMD's output goes to stderr; stdout stays one JSON line.
-  out=$(timeout -k 10 "${TIMEOUT_SEC}" "${STEAMCMD}" +login anonymous +app_info_update 1 +app_info_print "${APP_ID}" \
+  # SteamCMD's output goes to stderr; stdout stays one JSON line. Kill hard: steamcmd.sh is a wrapper whose child can
+  # ignore TERM and keep the pipe open if only the wrapper is stopped.
+  out=$(timeout -s KILL "${TIMEOUT_SEC}" "${STEAMCMD}" +login anonymous +app_info_update 1 +app_info_print "${APP_ID}" \
     +quit 2>&1 | tee /dev/stderr) || rc=$?
   if ((rc != 0)); then
     err "SteamCMD failed or ran over ${TIMEOUT_SEC} s (exit ${rc})"

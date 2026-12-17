@@ -38,8 +38,9 @@ describe('image contract label', () => {
     expect(() => checkImageContract(FAKE_IMAGE, {})).not.toThrow();
     expect(() => checkImageContract(FAKE_IMAGE, { [CONTRACT_LABEL]: '1' })).not.toThrow();
     expect(() => checkImageContract(FAKE_IMAGE, { [CONTRACT_LABEL]: '1.4' })).not.toThrow();
+    expect(() => checkImageContract(FAKE_IMAGE, { [CONTRACT_LABEL]: '01' })).not.toThrow();
 
-    for (const value of ['2', '0', 'v1']) {
+    for (const value of ['2', '0', 'v1', '']) {
       expect(() => checkImageContract(FAKE_IMAGE, { [CONTRACT_LABEL]: value })).toThrow(
         new RegExp(`contract label ${CONTRACT_LABEL}="${value}"`),
       );

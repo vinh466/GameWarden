@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # gw-announce: broadcast a message in Palworld through the REST API. See README.md.
 set -euo pipefail
+export LC_ALL=C.UTF-8
 
 readonly REST_URL="http://127.0.0.1:8212/v1/api"
 
@@ -33,7 +34,7 @@ main() {
   [[ -n "${ADMIN_PASSWORD:-}" ]] || { err "ADMIN_PASSWORD is not set"; exit 1; }
   body="{\"message\":$(json_string "${message}")}"
   if ! printf 'user = "admin:%s"\n' "${ADMIN_PASSWORD}" \
-    | timeout -k 10 170 curl -fsS -K - --max-time 15 -X POST -H 'Content-Type: application/json' \
+    | timeout -s KILL 170 curl -fsS -K - --max-time 15 -X POST -H 'Content-Type: application/json' \
       --data "${body}" "${REST_URL}/announce" >/dev/null; then
     err "the REST API did not answer ${REST_URL}/announce"
     exit 1

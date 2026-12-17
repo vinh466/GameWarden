@@ -36,8 +36,9 @@ What every GameWarden game image does, so Core can run any of them the same way
 
 ### Commands
 
-Each command bounds itself with `timeout -k 10 170`. Stdout is one line (or nothing for `gw-announce`); error reasons and
-SteamCMD output go to stderr.
+Each command finishes within 180 s; the Palworld commands bound themselves with `timeout -s KILL 170`
+(`GW_UPDATE_CHECK_TIMEOUT` overrides the limit in `gw-update-check` for tests). Stdout is one line (or nothing for
+`gw-announce`); error reasons and SteamCMD output go to stderr.
 
 | Command | Prints (stdout) | Exit codes |
 | --- | --- | --- |

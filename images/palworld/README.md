@@ -120,8 +120,9 @@ this image yet (see Known limits).
 ## Commands
 
 The image puts three commands on `PATH` for `docker exec` (GameWarden Core uses them) and for maintenance. They run as
-`steam`, read the container's environment, and finish within 180 s (`timeout -k 10 170` inside). Error messages go to
-stderr and stdout is one line, or nothing for `gw-announce`.
+`steam`, read the container's environment, and finish within 180 s (`timeout -s KILL 170` inside; for tests,
+`GW_UPDATE_CHECK_TIMEOUT` overrides `gw-update-check`'s limit). Error messages go to stderr and stdout is one line, or
+nothing for `gw-announce`.
 
 | Command | Does | Exit codes |
 | --- | --- | --- |

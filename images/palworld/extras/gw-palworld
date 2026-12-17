@@ -187,7 +187,7 @@ parse_public_build() {
 latest_build() {
   local out build
   # shellcheck disable=SC2016
-  out=$(docker exec "${CONTAINER}" sh -c "rm -f ${APPINFO_CACHE}; exec timeout -k 10 \"\$1\" \"\$2\" \
+  out=$(docker exec "${CONTAINER}" sh -c "rm -f ${APPINFO_CACHE}; exec timeout -s KILL \"\$1\" \"\$2\" \
     +login anonymous +app_info_update 1 +app_info_print ${APP_ID} +quit" sh "${STEAMCMD_TIMEOUT}" "${STEAMCMD}" 2>&1) \
     || { log "SteamCMD failed or ran over ${STEAMCMD_TIMEOUT} s; last lines:"; tail -n 5 <<<"${out}" >&2; return 1; }
   build=$(parse_public_build <<<"${out}")

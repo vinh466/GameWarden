@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # gw-players: print the number of players online in Palworld through the REST API. See README.md.
 set -euo pipefail
+export LC_ALL=C.UTF-8
 
 readonly REST_URL="http://127.0.0.1:8212/v1/api"
 
@@ -10,7 +11,7 @@ main() {
   local body n
   [[ -n "${ADMIN_PASSWORD:-}" ]] || { err "ADMIN_PASSWORD is not set"; exit 1; }
   if ! body=$(printf 'user = "admin:%s"\n' "${ADMIN_PASSWORD}" \
-    | timeout -k 10 170 curl -fsS -K - --max-time 15 "${REST_URL}/players"); then
+    | timeout -s KILL 170 curl -fsS -K - --max-time 15 "${REST_URL}/players"); then
     err "the REST API did not answer ${REST_URL}/players"
     exit 1
   fi

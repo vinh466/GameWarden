@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # gw-update-check: report the fake game's installed and available build ids. See README.md.
 set -euo pipefail
+export LC_ALL=C.UTF-8
 
 SAVE_DIR="${FAKE_SAVE_DIR:-/data}"
 BUILD_FILE="${SAVE_DIR}/.build"

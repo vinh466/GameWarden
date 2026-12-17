@@ -49,7 +49,8 @@ the endpoints, rules and behaviour, and links to them.
 | `busy` | 409 | An exclusive job is queued or running; `details.jobId` |
 | `adapter-missing` | 409 | Instance's adapter is not loaded (purge, install, restart or PATCH) |
 | `not-cancellable` | 409 | Job is finished, or is a running job other than `install` or `update-image` |
-| `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done`, `image-contract` | 409 | [Lifecycle §5](../lifecycle.md#5-commands); `image-contract` when an install or image update pulls an image whose contract label major version is not 1 |
+| `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done` | 409 | [Lifecycle §5](../lifecycle.md#5-commands) |
+| `image-contract` | — | Job `errorCode` only, never an HTTP response: install or image update pulled an image whose contract label major version is not 1 |
 | `payload-too-large` | 413 | Request body exceeds the size limit |
 | `unsupported-media-type` | 415 | Request body content type is not supported (JSON only) |
 | `too-many-attempts` | 429 | Login throttled; `details.retryAfterSec` |
