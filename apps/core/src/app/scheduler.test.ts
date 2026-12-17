@@ -300,6 +300,24 @@ describe('startup missed runs and skips', () => {
     expect(await h.core.ctx.schedules.get('plain-one', 'restart')).toMatchObject({ lastRunAt: null });
   });
 
+  it('Docker down at start: a missed run is skipped, start succeeds and the next run is scheduled (lifecycle §8)', async () => {
+    await insertRunningWithoutDefaults({
+      state: 'running',
+      desired: 'running',
+      lastStartedAt: new Date(h.clock.now().getTime() - 60 * 60_000),
+    });
+    await upsertSchedule({ kind: 'restart', nextRunAt: new Date(h.clock.now().getTime() - 30 * 60_000) });
+    const list = h.runtime.list.bind(h.runtime);
+    h.runtime.list = () => Promise.reject(new Error('connect ENOENT /var/run/docker.sock'));
+    await expect(h.core.scheduler.start()).resolves.toBeUndefined();
+    await h.drive();
+    h.runtime.list = list;
+    expect(await h.core.ctx.jobs.list({ instanceId: 'plain-one', kind: 'restart' })).toEqual([]);
+    const stored = await h.core.ctx.schedules.get('plain-one', 'restart');
+    expect(stored).toMatchObject({ lastRunAt: null });
+    expect(stored?.nextRunAt?.getTime()).toBeGreaterThan(h.clock.now().getTime());
+  });
+
   it('a scheduled run is skipped when the state is not running: no job, no activity, next run moves on', async () => {
     await insertRunningWithoutDefaults({ state: 'stopped', desired: 'stopped' });
     const due = new Date(h.clock.now().getTime() + 60_000);

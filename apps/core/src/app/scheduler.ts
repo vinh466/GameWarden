@@ -282,14 +282,24 @@ export function createScheduler(ctx: AppContext): Scheduler {
     if (stopped) return;
     let instance = await ctx.instances.get(schedule.instanceId);
     if (!instance) return;
+    let runtimeKnown = true;
     if (due.startup) {
-      // The stored state can be stale after a power cut; derive it from the runtime before deciding.
-      const refreshed = await refreshInstance(ctx, schedule.instanceId);
-      if (!refreshed) return;
-      instance = refreshed;
+      // The stored state can be stale after a power cut; derive it from the runtime before deciding. Docker being
+      // down never fails Core start (lifecycle §8): the missed run is then skipped to its next time.
+      try {
+        const refreshed = await refreshInstance(ctx, schedule.instanceId);
+        if (!refreshed) return;
+        instance = refreshed;
+      } catch (error) {
+        runtimeKnown = false;
+        ctx.logger?.warn(
+          { instanceId: instance.id, kind: schedule.kind, error: String(error) },
+          'scheduler skipped a missed run: the runtime could not be read',
+        );
+      }
     }
     const adapter = ctx.adapters.get(instance.adapterId);
-    let shouldRun = instance.state === 'running' && adapter !== undefined;
+    let shouldRun = runtimeKnown && instance.state === 'running' && adapter !== undefined;
     if (shouldRun && due.startup && schedule.kind === 'restart' && instance.lastStartedAt !== null) {
       if (instance.lastStartedAt.getTime() > due.dueAt.getTime()) shouldRun = false;
     }
@@ -378,7 +388,15 @@ export function createScheduler(ctx: AppContext): Scheduler {
         await ctx.schedules.updateRun(schedule.instanceId, schedule.kind, { nextRunAt: nextAfter(schedule, now) });
         continue;
       }
-      await skipOrRun(schedule, { now, startup: true, dueAt });
+      try {
+        await skipOrRun(schedule, { now, startup: true, dueAt });
+      } catch (error) {
+        // One schedule's failure must not stop the scheduler or Core start; the tick retries it later.
+        ctx.logger?.error(
+          { instanceId: schedule.instanceId, kind: schedule.kind, error: String(error) },
+          'scheduler failed to process a missed run at start',
+        );
+      }
     }
   }
 
