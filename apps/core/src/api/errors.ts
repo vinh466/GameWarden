@@ -19,6 +19,8 @@ export const ERROR_STATUS = {
   'already-installed': 409,
   'not-running': 409,
   'setup-done': 409,
+  'payload-too-large': 413,
+  'unsupported-media-type': 415,
   'too-many-attempts': 429,
   internal: 500,
 } as const satisfies Record<string, number>;
@@ -47,6 +49,18 @@ function issuePath(instancePath: string): string {
     .join('.');
 }
 
+function clientError(error: unknown): { statusCode: number; message: string } | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const candidate = error as { statusCode?: unknown; message?: unknown };
+  if (typeof candidate.statusCode !== 'number' || candidate.statusCode < 400 || candidate.statusCode >= 500) {
+    return undefined;
+  }
+  return {
+    statusCode: candidate.statusCode,
+    message: typeof candidate.message === 'string' ? candidate.message : '',
+  };
+}
+
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) {
@@ -59,6 +73,13 @@ export function registerErrorHandler(app: FastifyInstance): void {
         message: issue.message,
       }));
       return sendError(reply, 400, 'invalid', 'Invalid request', { issues });
+    }
+
+    const fastifyError = clientError(error);
+    if (fastifyError) {
+      const { statusCode, message } = fastifyError;
+      const code = statusCode === 413 ? 'payload-too-large' : statusCode === 415 ? 'unsupported-media-type' : 'invalid';
+      return sendError(reply, statusCode, code, message || (statusCode === 400 ? 'Invalid request' : 'Request failed'));
     }
 
     request.log.error({ err: error, reqId: request.id }, 'Unhandled error');

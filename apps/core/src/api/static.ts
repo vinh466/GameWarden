@@ -30,6 +30,7 @@ export function registerStatic(app: FastifyInstance): void {
   const hasDist = existsSync(join(PANEL_DIST, 'index.html'));
 
   if (hasDist) {
+    // @fastify/static has no route config option; the access onRoute hook marks these non-/api, non-/mcp routes public.
     app.register(fastifyStatic, {
       root: PANEL_DIST,
       prefix: '/',
@@ -40,13 +41,16 @@ export function registerStatic(app: FastifyInstance): void {
 
   app.register((instance) => {
     if (!hasDist) {
-      instance.get('/', { schema: { hide: true } }, (_request, reply) =>
+      instance.get('/', { config: { auth: 'public' }, schema: { hide: true } }, (_request, reply) =>
         reply.type('text/html; charset=utf-8').send(NOT_BUILT_HTML),
       );
     }
   });
 
-  app.setNotFoundHandler((request, reply) => {
+  const notFoundOptions = { config: { auth: 'public' } } as unknown as Parameters<
+    FastifyInstance['setNotFoundHandler']
+  >[0];
+  app.setNotFoundHandler(notFoundOptions, (request, reply) => {
     if (isApiPath(request.url)) {
       return sendError(reply, 404, 'not-found', 'Not found');
     }

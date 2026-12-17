@@ -25,7 +25,7 @@ the endpoints, rules and behaviour, and links to them.
 - **CSRF.** A request with the session cookie and a method other than `GET`/`HEAD` must carry an `Origin` header equal
   to the panel's own origin; otherwise `403 csrf` (REQ-ACC-002).
 - **Allow-list.** A client address outside `GW_ALLOW` gets `403 forbidden-address` before anything else; `Host` must
-  be one of Core's bind addresses or `GW_PUBLIC_HOST` (REQ-ACC-003).
+  be an IP literal, `localhost` or `GW_PUBLIC_HOST` (port ignored), otherwise `403 forbidden-address` (REQ-ACC-003).
 - **Commands** answer `202 { "jobId" }` when they queued work, `200` with the instance when nothing was needed.
 
 ## Errors
@@ -41,6 +41,8 @@ the endpoints, rules and behaviour, and links to them.
 | `not-found` | 404 | No such instance, job, adapter or token |
 | `busy` | 409 | An exclusive job is queued or running; `details.jobId` |
 | `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done` | 409 | [Lifecycle §5](../lifecycle.md#5-commands) |
+| `payload-too-large` | 413 | Request body exceeds the size limit |
+| `unsupported-media-type` | 415 | Request body content type is not supported (JSON only) |
 | `too-many-attempts` | 429 | Login throttled; `details.retryAfterSec` |
 | `internal` | 500 | Unexpected; logged with the request id |
 

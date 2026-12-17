@@ -70,3 +70,16 @@ follow-ups.
   orchestrator decided each and added a "Preflight additions" section to the four packets; conventions now split
   `redact()` (logs) from `redactSecrets()` (responses, events, MCP), and the testing guide says how test-Core
   containers are identified.
+
+- **2026-12-17.** M2-08 done: the access hook (allow-list with IPv4-mapped addresses, Host check against DNS
+  rebinding, CSRF by `Origin`, route guard), scrypt passwords, the first-run setup token, sessions with a sliding
+  14-day expiry, the login throttle, read-only API tokens, setup/auth/tokens routes and the `gw token` and
+  `gw operator reset-password` commands. Security review (Claude, opus) reproduced a blocker and two should-fix
+  problems: the route guard failed open for a route without `config.auth`, three parallel `POST /setup` created three
+  operators, and parallel wrong logins bypassed the throttle. Fixed: missing `auth` under `/api` and `/mcp` is denied
+  and refused at startup, setup runs under a mutex in one transaction, an attempt counts before the password check
+  (IPv6 keyed by /64, map swept and capped); also cookie renewal, 400/413/415 for client errors, and a note that
+  cookies are not isolated by port over HTTP. The re-review re-ran every probe and approved. The worker had added a
+  `minimumReleaseAgeExclude` for `@fastify/cookie@11.1.6` (published the day before); the orchestrator removed it and
+  waited until the package passed pnpm's 24-hour release-age policy. Worker: opencode `gw-worker`,
+  `deepseek-v4.1-flash`, two rounds (about 20 + 30 min).

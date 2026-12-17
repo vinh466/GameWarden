@@ -8,6 +8,7 @@ export function registerHealthRoutes(app: FastifyInstance, config: Config): void
   app.withTypeProvider<ZodTypeProvider>().get(
     '/health',
     {
+      config: { auth: 'public' },
       schema: {
         response: {
           200: HealthResponseSchema,
