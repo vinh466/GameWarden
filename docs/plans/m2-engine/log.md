@@ -111,3 +111,14 @@ follow-ups.
   became an unhandled rejection that would crash Core. Both fixed; the orchestrator confirmed both new tests fail on the
   old `console.ts`. The orchestrator's real-Core test: SIGTERM with an events stream and a console stream open → exit 0
   in 73 ms. Worker: Claude Code (`sonnet`), two rounds (about 12 + 5 min).
+
+- **2026-12-18.** M2-11 done: `apps/core/test/helpers/core-process.ts` starts Core as a child process against real
+  Docker (test Core id `test-<8 hex>`, a temporary data folder, every inherited `GW_*` removed, a local `fake-game.json`
+  adapter on `gamewarden-fake-game:test`), runs first-run setup and signs in; five Docker e2e files cover lifecycle
+  (REQ-LC-004), crash with the 10 s back-off proven (REQ-LC-007), a Core restart observed for 4 s with no start or stop
+  (REQ-LC-008), two Cores with the same instance name (REQ-OPS-007) and quick clicks (REQ-LC-006). The lifecycle
+  scenario found one fix: a clean stop now logs `exit code 0`. Review (Claude, risk medium) found a blocker in the
+  failure path: a failed start left a live Core that recreated the containers cleanup removed; now every failure after
+  `spawn` kills the child, cleanup kills every child of that Core id before removing anything and never stops at the
+  first error, and the helper refuses a Core id or data folder that is not a test one. Fail-first checked. Worker:
+  opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 19 + 20 min). `pnpm test:docker`: 29 tests, ~2m50s.

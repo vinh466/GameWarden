@@ -176,6 +176,20 @@ describe('start, stop, restart', () => {
     expect(await actions()).toEqual(['instance.created', 'instance.start', 'instance.stop']);
   });
 
+  it('clean stop logs exit code 0 with no warning', async () => {
+    await installed();
+    await h.commands.start('fake-one', 'operator');
+    await h.drive();
+    await h.commands.stop('fake-one', 'operator');
+    await h.drive();
+    const instance = await instanceOf('fake-one');
+    expect(instance).toMatchObject({ state: 'stopped', desired: 'stopped', lastExitCode: 0 });
+    const stopJob = (await h.ctx.jobs.list({ instanceId: 'fake-one', kind: 'stop' }))[0];
+    const log = (await h.ctx.jobs.get(stopJob?.id ?? ''))?.log.map((entry) => entry.line);
+    expect(log).toContain('exit code 0');
+    expect(log?.some((line) => line.includes('may not be saved'))).toBe(false);
+  });
+
   it('REQ-LC-006: start then stop queued back to back ends stopped', async () => {
     await installed();
     await h.commands.start('fake-one', 'operator');
