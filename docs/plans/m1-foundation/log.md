@@ -19,3 +19,8 @@ follow-ups.
   Deviation: the redaction functions live in `app/errors.ts` (re-exported by `infra/redact.ts`) so `api` can use them
   without importing `infra`. Follow-up for the orchestrator: give redaction a neutral home in the conventions (it is
   used by every layer). Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, one round, about 16 min; verify ✓.
+
+- **2026-12-17.** R-01 (follow-up of M1-03, no packet file): redaction moved to `apps/core/src/shared/redact.ts`, a new
+  `shared` layer every layer may import (ESLint rule and conventions updated); `app/errors.ts` keeps only `AppError`.
+  No behaviour change. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, one round, about 2 min; review by the
+  orchestrator, no findings.
