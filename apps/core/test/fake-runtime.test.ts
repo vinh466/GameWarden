@@ -69,4 +69,99 @@ describe('FakeRuntime', () => {
     controller.abort();
     await events.return?.();
   });
+
+  it('exit fields follow Docker: null outside exited/dead, finishedAt kept across start', async () => {
+    const clock = new FakeClock(new Date('2026-12-17T00:00:00.000Z'));
+    const runtime = new FakeRuntime(clock);
+    await runtime.ensure(ID, spec());
+    expect((await runtime.list())[0]?.info).toMatchObject({ exitCode: null, finishedAt: null });
+    expect(await runtime.stop(ID, 10)).toEqual({ exitCode: null, finishedAt: null });
+
+    await runtime.start(ID);
+    clock.advance(0);
+    clock.advance(5000);
+    const stopped = await runtime.stop(ID, 10);
+    expect(stopped.exitCode).toBe(0);
+    const finishedAt = stopped.finishedAt;
+    expect(finishedAt).not.toBeNull();
+
+    await runtime.start(ID);
+    const running = (await runtime.list())[0]?.info;
+    expect(running).toMatchObject({ status: 'running', exitCode: null });
+    expect(running?.finishedAt).toEqual(finishedAt);
+  });
+
+  it('emits health_status events and Docker-like stop/remove event order', async () => {
+    const clock = new FakeClock(new Date('2026-12-17T00:00:00.000Z'));
+    const runtime = new FakeRuntime(clock);
+    const controller = new AbortController();
+    const seen: string[] = [];
+    const collecting = (async () => {
+      for await (const event of runtime.events(controller.signal)) seen.push(event.action);
+    })();
+
+    await runtime.ensure(ID, spec());
+    runtime.setStartDelay(1000);
+    await runtime.start(ID);
+    clock.advance(1000);
+    runtime.setHealth(ID, 'unhealthy');
+    await runtime.stop(ID, 10);
+    await runtime.remove(ID, { volumes: false, volumeNames: [] });
+
+    await runtime.ensure(ID, spec());
+    await runtime.start(ID);
+    clock.advance(1000);
+    await runtime.remove(ID, { volumes: false, volumeNames: [] });
+
+    controller.abort();
+    await collecting;
+    expect(seen).toEqual([
+      'create',
+      'start',
+      'health_status: healthy',
+      'health_status: unhealthy',
+      'kill',
+      'die',
+      'stop',
+      'destroy',
+      'create',
+      'start',
+      'health_status: healthy',
+      'kill',
+      'die',
+      'destroy',
+    ]);
+  });
+
+  it('setStopBehaviour, exec unless running, kill no-op and foreign ports', async () => {
+    const clock = new FakeClock(new Date('2026-12-17T00:00:00.000Z'));
+    const runtime = new FakeRuntime(clock);
+    runtime.addForeignPort(2456, 'udp', 'other-program');
+    await runtime.ensure(ID, spec());
+    expect(await runtime.usedHostPorts()).toContainEqual({ port: 2456, protocol: 'udp', holder: 'other-program' });
+    await expect(runtime.exec(ID, ['true'], { timeoutSec: 10 })).rejects.toThrow();
+    await runtime.kill(ID);
+    expect((await runtime.list())[0]?.info.status).toBe('created');
+
+    runtime.setStopBehaviour(ID, { exitCode: 1 });
+    await runtime.start(ID);
+    clock.advance(0);
+    expect(await runtime.exec(ID, ['true'], { timeoutSec: 10 })).toEqual({ exitCode: 0, stdout: '', stderr: '' });
+    expect((await runtime.stop(ID, 10)).exitCode).toBe(1);
+
+    runtime.setStopBehaviour(ID, { hang: true });
+    await runtime.start(ID);
+    clock.advance(0);
+    const stopping = runtime.stop(ID, 5);
+    clock.advance(5000);
+    await expect(stopping).resolves.toMatchObject({ exitCode: 137 });
+    expect((await runtime.list())[0]?.info).toMatchObject({ status: 'exited', exitCode: 137 });
+  });
+
+  it('logs fails on the first iteration, not when called', async () => {
+    const runtime = new FakeRuntime(new FakeClock());
+    const controller = new AbortController();
+    const stream = runtime.logs('missing', { follow: false, signal: controller.signal });
+    await expect(stream[Symbol.asyncIterator]().next()).rejects.toThrow(/no such container/);
+  });
 });

@@ -36,6 +36,27 @@ function stripSlash(name: string): string {
   return name.startsWith('/') ? name.slice(1) : name;
 }
 
+const RFC3339_Z = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?Z$/;
+
+/**
+ * Docker's `logs?since` wants `<unix seconds>[.<nanos>]`, not RFC 3339 (which it rejects with 400). Convert a Docker
+ * log timestamp text exactly, keeping its nanoseconds as a string (no float rounding).
+ */
+export function toDockerSince(timestamp: string): string {
+  const match = RFC3339_Z.exec(timestamp);
+  if (!match) throw new Error(`invalid RFC 3339 log timestamp: ${timestamp}`);
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const nanos = (match[7] ?? '').padEnd(9, '0').slice(0, 9);
+  const seconds = Date.UTC(year, month - 1, day, hour, minute, second) / 1000;
+  if (!Number.isFinite(seconds)) throw new Error(`invalid RFC 3339 log timestamp: ${timestamp}`);
+  return `${seconds}.${nanos}`;
+}
+
 export class DockerRuntime implements NodeRuntime {
   private readonly client: DockerClient;
   private readonly coreId: string;
@@ -72,10 +93,10 @@ export class DockerRuntime implements NodeRuntime {
   async ensure(instanceId: string, spec: ContainerSpec): Promise<{ recreated: boolean }> {
     const name = this.containerName(instanceId);
     const hash = specHash(spec);
-    await this.ensureVolumes(instanceId, spec);
     const existing = await this.inspectOptional(name);
+    if (existing) this.assertOwned(name, existing);
+    await this.ensureVolumes(instanceId, spec);
     if (existing) {
-      this.assertOwned(name, existing);
       if (existing.Config.Labels[SPEC_HASH_LABEL] === hash) return { recreated: false };
       await this.client.removeContainer(existing.Id, { force: true });
     }
@@ -91,13 +112,15 @@ export class DockerRuntime implements NodeRuntime {
   async stop(instanceId: string, timeoutSec: number): Promise<{ exitCode: number | null; finishedAt: Date | null }> {
     const inspect = await this.inspectOwned(instanceId);
     await this.client.stopContainer(inspect.Id, timeoutSec);
-    const waited = await this.client.waitContainer(inspect.Id);
+    await this.client.waitContainer(inspect.Id);
     const after = await this.client.inspectContainer(inspect.Id);
-    return { exitCode: waited.exitCode, finishedAt: parseDockerDate(after.State.FinishedAt) };
+    const info = this.toInfo(after);
+    return { exitCode: info.exitCode, finishedAt: info.finishedAt };
   }
 
   async kill(instanceId: string): Promise<void> {
     const inspect = await this.inspectOwned(instanceId);
+    if (!inspect.State.Running) return;
     await this.client.killContainer(inspect.Id);
   }
 
@@ -108,13 +131,32 @@ export class DockerRuntime implements NodeRuntime {
       this.assertOwned(name, existing);
       await this.client.removeContainer(existing.Id, { force: true });
     }
-    if (!opts.volumes) return;
+    if (!opts.volumes || opts.volumeNames.length === 0) return;
+    const owned = await this.client.listVolumes({
+      [CORE_LABEL]: this.coreId,
+      [INSTANCE_LABEL]: instanceId,
+    });
+    const ownedNames = new Set(
+      owned.filter((volume) => this.isOwnedVolume(volume, instanceId)).map((volume) => volume.name),
+    );
+    const skipped: string[] = [];
     for (const volume of opts.volumeNames) {
+      const fullName = this.volumeName(instanceId, volume);
+      if (!ownedNames.has(fullName)) {
+        skipped.push(fullName);
+        continue;
+      }
       try {
-        await this.client.removeVolume(this.volumeName(instanceId, volume));
+        await this.client.removeVolume(fullName);
       } catch (error) {
         if (!isNotFound(error)) throw error;
+        skipped.push(fullName);
       }
+    }
+    if (skipped.length > 0) {
+      throw new Error(
+        `refusing: volume ${skipped.join(', ')} is not labelled for core ${this.coreId} instance ${instanceId}`,
+      );
     }
   }
 
@@ -135,7 +177,7 @@ export class DockerRuntime implements NodeRuntime {
     const logsOpts: LogsOptions = {
       follow: opts.follow,
       signal: opts.signal,
-      ...(opts.since !== undefined ? { since: opts.since } : {}),
+      ...(opts.since !== undefined ? { since: toDockerSince(opts.since) } : {}),
       ...(opts.tail !== undefined ? { tail: opts.tail } : {}),
     };
     yield* this.client.logs(inspect.Id, logsOpts);
@@ -190,17 +232,31 @@ export class DockerRuntime implements NodeRuntime {
     return `gw-${this.coreId}-${instanceId}-${volume}`;
   }
 
+  private isOwnedVolume(volume: { labels: Record<string, string> }, instanceId: string): boolean {
+    return volume.labels[CORE_LABEL] === this.coreId && volume.labels[INSTANCE_LABEL] === instanceId;
+  }
+
   private async ensureVolumes(instanceId: string, spec: ContainerSpec): Promise<void> {
     if (spec.volumes.length === 0) return;
-    const existing = await this.client.listVolumes({
-      [CORE_LABEL]: this.coreId,
-      [INSTANCE_LABEL]: instanceId,
-    });
-    const names = new Set(existing.map((volume) => volume.name));
+    const filter = { [CORE_LABEL]: this.coreId, [INSTANCE_LABEL]: instanceId };
+    const before = await this.client.listVolumes(filter);
+    const ownedNames = new Set(
+      before.filter((volume) => this.isOwnedVolume(volume, instanceId)).map((volume) => volume.name),
+    );
     const labels = this.volumeLabels(instanceId, spec);
     for (const volume of spec.volumes) {
       const name = this.volumeName(instanceId, volume.name);
-      if (!names.has(name)) await this.client.createVolume(name, labels);
+      if (!ownedNames.has(name)) await this.client.createVolume(name, labels);
+    }
+    const after = await this.client.listVolumes(filter);
+    const afterOwned = new Set(
+      after.filter((volume) => this.isOwnedVolume(volume, instanceId)).map((volume) => volume.name),
+    );
+    for (const volume of spec.volumes) {
+      const name = this.volumeName(instanceId, volume.name);
+      if (!afterOwned.has(name)) {
+        throw new Error(`refusing: volume ${name} is not labelled for core ${this.coreId} instance ${instanceId}`);
+      }
     }
   }
 
@@ -254,13 +310,13 @@ export class DockerRuntime implements NodeRuntime {
   }
 
   private toInfo(inspect: ContainerInspect): ContainerInfo {
-    const finishedAt = parseDockerDate(inspect.State.FinishedAt);
+    const status = parseStatus(inspect.State.Status);
     return {
-      status: parseStatus(inspect.State.Status),
+      status,
       health: parseHealth(inspect.State.Health?.Status),
       startedAt: parseDockerDate(inspect.State.StartedAt),
-      finishedAt,
-      exitCode: finishedAt === null ? null : inspect.State.ExitCode,
+      finishedAt: parseDockerDate(inspect.State.FinishedAt),
+      exitCode: status === 'exited' || status === 'dead' ? inspect.State.ExitCode : null,
       specHash: inspect.Config.Labels[SPEC_HASH_LABEL] ?? '',
     };
   }

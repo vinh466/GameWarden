@@ -14,6 +14,11 @@ export interface FakeRuntimeEvent {
   action: string;
 }
 
+export interface StopBehaviour {
+  exitCode?: number;
+  hang?: boolean;
+}
+
 interface FakeContainer {
   instanceId: string;
   containerId: string;
@@ -27,6 +32,7 @@ interface FakeContainer {
   logs: LogLine[];
   logWaiters: Set<() => void>;
   healthTimer: (() => void) | null;
+  stopBehaviour: StopBehaviour;
 }
 
 const cloneDate = (date: Date | null): Date | null => (date === null ? null : new Date(date.getTime()));
@@ -37,15 +43,22 @@ function timestamp(date: Date): string {
 }
 
 /**
- * In-memory NodeRuntime keeping one container per instance id. Uses `clock` for start times and health delays.
+ * In-memory NodeRuntime keeping one container per instance id. Uses `clock` for start times, health delays and
+ * hanging stop timeouts.
  *
  * Test controls:
  * - `crash(id, exitCode)`: the container exits with the code and emits a `die` event.
- * - `setHealth(id, health)`: sets health immediately, cancelling any pending health delay timer.
+ * - `setHealth(id, health)`: sets health immediately, cancelling any pending health delay timer; emits
+ *   `health_status: <health>` when it changes.
  * - `failNextStart(id)`: the next `start(id)` rejects.
- * - `setStartDelay(ms)`: after `start`, health is `starting` and becomes `healthy` `ms` later on the clock.
+ * - `setStartDelay(ms)`: after `start`, health is `starting` and becomes `healthy` `ms` later on the clock, emitting
+ *   `health_status: healthy`.
+ * - `setStopBehaviour(id, { exitCode?, hang? })`: next stops exit with `exitCode` (default 0); with `hang: true`, a
+ *   stop of a running container waits the stop timeout on the clock and then kills it with exit 137.
  * - `pushLog(id, text)`: appends a stdout log line and wakes log followers.
- * - `execResult(id, argv, result)`: the result for `exec(id, argv, …)`; default is exit 0, empty output.
+ * - `execResult(id, argv, result)`: the result for `exec(id, argv, …)`; default is exit 0, empty output. `exec`
+ *   rejects unless the container is running.
+ * - `addForeignPort(port, protocol, holder)`: adds a non-fake-container holder to `usedHostPorts()`.
  * - `setImageLabels(image, labels)`: labels returned by `imageLabels(image)`; default `null`.
  * - `calls`: every NodeRuntime method call, as `{ method, args }`.
  */
@@ -58,6 +71,7 @@ export class FakeRuntime implements NodeRuntime {
   private readonly execResults = new Map<string, ExecResult>();
   private readonly imageLabelMap = new Map<string, Record<string, string> | null>();
   private readonly eventListeners = new Set<(event: FakeRuntimeEvent) => void>();
+  private readonly foreignPorts: Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }> = [];
   private startDelayMs = 0;
   private nextContainerId = 1;
 
@@ -77,7 +91,7 @@ export class FakeRuntime implements NodeRuntime {
           health: container.health,
           startedAt: cloneDate(container.startedAt),
           finishedAt: cloneDate(container.finishedAt),
-          exitCode: container.exitCode,
+          exitCode: this.visibleExitCode(container),
           specHash: container.hash,
         },
       })),
@@ -105,6 +119,7 @@ export class FakeRuntime implements NodeRuntime {
       logs: [],
       logWaiters: new Set(),
       healthTimer: null,
+      stopBehaviour: {},
     };
     this.containers.set(instanceId, container);
     this.emit(instanceId, 'create');
@@ -119,8 +134,8 @@ export class FakeRuntime implements NodeRuntime {
       if (container.status === 'running') return;
       container.status = 'running';
       container.startedAt = this.clock.now();
-      container.finishedAt = null;
-      container.exitCode = null;
+      // Docker resets ExitCode to 0 on start and keeps the old FinishedAt; list hides exitCode while running.
+      container.exitCode = 0;
       container.health = 'starting';
       this.cancelHealthTimer(container);
       const delay = this.startDelayMs;
@@ -129,35 +144,46 @@ export class FakeRuntime implements NodeRuntime {
         if (this.containers.get(instanceId) !== container || container.status !== 'running') return;
         container.health = 'healthy';
         container.healthTimer = null;
+        this.emit(instanceId, 'health_status: healthy');
       });
       container.healthTimer = cancel;
       this.emit(instanceId, 'start');
     });
   }
 
-  stop(instanceId: string, timeoutSec: number): Promise<{ exitCode: number | null; finishedAt: Date | null }> {
+  async stop(instanceId: string, timeoutSec: number): Promise<{ exitCode: number | null; finishedAt: Date | null }> {
     this.record('stop', instanceId, timeoutSec);
-    return this.attempt(() => {
-      const container = this.requireContainer(instanceId);
-      if (container.status === 'running' || container.status === 'restarting') {
+    const container = this.requireContainer(instanceId);
+    if (container.status !== 'running' && container.status !== 'restarting') {
+      return { exitCode: this.visibleExitCode(container), finishedAt: cloneDate(container.finishedAt) };
+    }
+    if (container.stopBehaviour.hang) {
+      return await new Promise<{ exitCode: number | null; finishedAt: Date | null }>((resolve) => {
         this.cancelHealthTimer(container);
-        container.status = 'exited';
-        container.health = 'none';
-        container.exitCode = 0;
-        container.finishedAt = this.clock.now();
-        this.notifyLogWaiters(container);
-        this.emit(instanceId, 'stop');
-        this.emit(instanceId, 'die');
-      }
-      return { exitCode: container.exitCode, finishedAt: cloneDate(container.finishedAt) };
-    });
+        this.clock.setTimer(new Date(this.clock.now().getTime() + timeoutSec * 1000), () => {
+          if (
+            this.containers.get(instanceId) !== container ||
+            container.status === 'exited' ||
+            container.status === 'dead'
+          ) {
+            resolve({ exitCode: this.visibleExitCode(container), finishedAt: cloneDate(container.finishedAt) });
+            return;
+          }
+          this.finishStop(container, 137);
+          resolve({ exitCode: 137, finishedAt: cloneDate(container.finishedAt) });
+        });
+      });
+    }
+    const exitCode = container.stopBehaviour.exitCode ?? 0;
+    this.finishStop(container, exitCode);
+    return { exitCode: this.visibleExitCode(container), finishedAt: cloneDate(container.finishedAt) };
   }
 
   kill(instanceId: string): Promise<void> {
     this.record('kill', instanceId);
     return this.attempt(() => {
       const container = this.requireContainer(instanceId);
-      if (container.status === 'exited' || container.status === 'dead') return;
+      if (container.status !== 'running' && container.status !== 'restarting') return;
       this.cancelHealthTimer(container);
       container.status = 'exited';
       container.health = 'none';
@@ -194,8 +220,7 @@ export class FakeRuntime implements NodeRuntime {
     opts: { since?: string; tail?: number; follow: boolean; signal: AbortSignal },
   ): AsyncIterable<LogLine> {
     this.record('logs', instanceId, opts);
-    const container = this.requireContainer(instanceId);
-    return { [Symbol.asyncIterator]: () => this.logIterator(container, opts) };
+    return { [Symbol.asyncIterator]: () => this.logIterator(instanceId, opts) };
   }
 
   stdin(instanceId: string): Promise<{ write(line: string): Promise<void>; close(): void }> {
@@ -215,7 +240,8 @@ export class FakeRuntime implements NodeRuntime {
   exec(instanceId: string, argv: string[], opts: { timeoutSec: number; signal?: AbortSignal }): Promise<ExecResult> {
     this.record('exec', instanceId, argv, opts);
     return this.attempt(() => {
-      this.requireContainer(instanceId);
+      const container = this.requireContainer(instanceId);
+      if (container.status !== 'running') throw new Error(`container is not running: ${instanceId}`);
       const result = this.execResults.get(this.execKey(instanceId, argv));
       return result ? { ...result } : { exitCode: 0, stdout: '', stderr: '' };
     });
@@ -280,6 +306,7 @@ export class FakeRuntime implements NodeRuntime {
         ports.push({ port: port.host, protocol: port.protocol, holder: container.instanceId });
       }
     }
+    for (const port of this.foreignPorts) ports.push({ ...port });
     return Promise.resolve(ports);
   }
 
@@ -299,7 +326,9 @@ export class FakeRuntime implements NodeRuntime {
   setHealth(instanceId: string, health: Health): void {
     const container = this.requireContainer(instanceId);
     this.cancelHealthTimer(container);
+    if (container.health === health) return;
     container.health = health;
+    this.emit(instanceId, `health_status: ${health}`);
   }
 
   failNextStart(instanceId: string): void {
@@ -311,6 +340,11 @@ export class FakeRuntime implements NodeRuntime {
     this.startDelayMs = ms;
   }
 
+  setStopBehaviour(instanceId: string, opts: { exitCode?: number; hang?: boolean }): void {
+    const container = this.requireContainer(instanceId);
+    container.stopBehaviour = { ...opts };
+  }
+
   pushLog(instanceId: string, text: string): void {
     const container = this.requireContainer(instanceId);
     container.logs.push({ at: timestamp(this.clock.now()), stream: 'stdout', text });
@@ -319,6 +353,10 @@ export class FakeRuntime implements NodeRuntime {
 
   execResult(instanceId: string, argv: string[], result: ExecResult): void {
     this.execResults.set(this.execKey(instanceId, argv), { ...result });
+  }
+
+  addForeignPort(port: number, protocol: 'tcp' | 'udp', holder: string): void {
+    this.foreignPorts.push({ port, protocol, holder });
   }
 
   setImageLabels(image: string, labels: Record<string, string> | null): void {
@@ -345,12 +383,33 @@ export class FakeRuntime implements NodeRuntime {
     return container;
   }
 
+  private visibleExitCode(container: FakeContainer): number | null {
+    return container.status === 'exited' || container.status === 'dead' ? container.exitCode : null;
+  }
+
+  private finishStop(container: FakeContainer, exitCode: number): void {
+    this.cancelHealthTimer(container);
+    container.status = 'exited';
+    container.health = 'none';
+    container.exitCode = exitCode;
+    container.finishedAt = this.clock.now();
+    this.notifyLogWaiters(container);
+    this.emit(container.instanceId, 'kill');
+    this.emit(container.instanceId, 'die');
+    this.emit(container.instanceId, 'stop');
+  }
+
   private dropContainer(container: FakeContainer, action: string): void {
     this.cancelHealthTimer(container);
+    const wasRunning = container.status === 'running' || container.status === 'restarting';
     if (this.containers.get(container.instanceId) === container) {
       this.containers.delete(container.instanceId);
     }
     this.notifyLogWaiters(container);
+    if (wasRunning) {
+      this.emit(container.instanceId, 'kill');
+      this.emit(container.instanceId, 'die');
+    }
     this.emit(container.instanceId, action);
   }
 
@@ -374,10 +433,10 @@ export class FakeRuntime implements NodeRuntime {
   }
 
   private async *logIterator(
-    container: FakeContainer,
+    instanceId: string,
     opts: { since?: string; tail?: number; follow: boolean; signal: AbortSignal },
-    runtime: FakeRuntime = this,
   ): AsyncGenerator<LogLine> {
+    const container = this.requireContainer(instanceId);
     let history = container.logs.slice();
     if (opts.since !== undefined) {
       const since = opts.since;
@@ -396,7 +455,7 @@ export class FakeRuntime implements NodeRuntime {
         if (line) yield { ...line };
         continue;
       }
-      if (runtime.containers.get(container.instanceId) !== container) return;
+      if (this.containers.get(container.instanceId) !== container) return;
       if (container.status !== 'running' && container.status !== 'restarting') return;
       await new Promise<void>((resolve) => {
         let settled = false;
