@@ -26,13 +26,13 @@ function isMcpPath(url: string): boolean {
   return path === '/mcp' || path.startsWith('/mcp/');
 }
 
-export function registerStatic(app: FastifyInstance): void {
-  const hasDist = existsSync(join(PANEL_DIST, 'index.html'));
+export function registerStatic(app: FastifyInstance, panelDist: string = PANEL_DIST): void {
+  const hasDist = existsSync(join(panelDist, 'index.html'));
 
   if (hasDist) {
     // @fastify/static has no route config option; the access onRoute hook marks these non-/api, non-/mcp routes public.
     app.register(fastifyStatic, {
-      root: PANEL_DIST,
+      root: panelDist,
       prefix: '/',
       wildcard: true,
       allowedPath: (_pathName, _root, request) => !isApiPath(request.url) && !isMcpPath(request.url),
@@ -55,6 +55,9 @@ export function registerStatic(app: FastifyInstance): void {
       return sendError(reply, 404, 'not-found', 'Not found');
     }
     if (isMcpPath(request.url)) {
+      return reply.code(404).type('text/plain; charset=utf-8').send('Not found');
+    }
+    if (hasDist && pathname(request.url).startsWith('/assets/')) {
       return reply.code(404).type('text/plain; charset=utf-8').send('Not found');
     }
     if (hasDist && (request.method === 'GET' || request.method === 'HEAD')) {

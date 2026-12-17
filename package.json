@@ -7,17 +7,17 @@
     "node": ">=26.13"
   },
   "scripts": {
-    "typecheck": "tsc -p packages/contracts && tsc -p apps/core",
+    "typecheck": "tsc -p packages/contracts && tsc -p apps/core && tsc -p apps/panel",
     "lint": "eslint .",
-    "format:check": "prettier --check \"apps/**/*.{ts,js,json,md,yaml,yml}\" \"packages/**/*.{ts,js,json,md,yaml,yml}\" \"adapters/**/*.json\" \"*.json\" \"*.js\" \"*.ts\" \"*.yaml\" .prettierrc.json",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,json,md,yaml,yml}\" \"packages/**/*.{ts,js,json,md,yaml,yml}\" \"adapters/**/*.json\" \"*.json\" \"*.js\" \"*.ts\" \"*.yaml\" .prettierrc.json",
     "test": "vitest run --project unit",
     "test:docker": "vitest run --project docker --passWithNoTests",
-    "gen": "node apps/core/src/gen.ts",
-    "gen:check": "node apps/core/src/gen.ts --check",
+    "gen": "node apps/core/src/gen.ts && pnpm --filter @gamewarden/panel exec openapi-typescript ../../packages/contracts/generated/openapi.json -o src/api/schema.d.ts",
+    "gen:check": "node apps/core/src/gen.ts --check && pnpm --filter @gamewarden/panel exec openapi-typescript ../../packages/contracts/generated/openapi.json -o src/api/schema.d.ts --check",
     "build:fake-game": "docker build -t gamewarden-fake-game:test images/fake-game",
     "build:core": "docker build -f apps/core/Dockerfile -t gamewarden-core:dev .",
-    "dev": "GW_CORE_ID=local GW_DATA_DIR=./.data node --watch apps/core/src/main.ts",
-    "build": "node -e \"console.log('not yet')\"",
+    "dev": "node apps/panel/scripts/dev.mjs",
+    "build": "pnpm --filter @gamewarden/panel build",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm gen:check && node scripts/check-docs.ts"
   },
   "devDependencies": {
