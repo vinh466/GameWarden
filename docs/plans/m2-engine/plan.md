@@ -21,7 +21,7 @@ to REQ-VIS-004 (server side), REQ-OPS-007 (Core-id scoping), REQ-QUAL-005, REQ-Q
 | --- | --- | --- | --- | --- |
 | [M2-01](packets/M2-01-adapters.md) | Adapter schema, loader, fake-game and Palworld adapters | M1-03 | M | done (2026-12-17) |
 | [M2-02](packets/M2-02-domain.md) | State, crash policy, converge plan, spec hash | M1-01 | M | done (2026-12-17) |
-| [M2-03](packets/M2-03-docker-client.md) | Docker Engine API client | M1-01 | L | not started |
+| [M2-03](packets/M2-03-docker-client.md) | Docker Engine API client | M1-01 | L | done (2026-12-17) |
 | [M2-04](packets/M2-04-runtime.md) | NodeRuntime, DockerRuntime, FakeRuntime | M2-02, M2-03 | M | not started |
 | [M2-05](packets/M2-05-queue-jobs-events.md) | Queues, job runner, events, activity | M1-04, M2-04 | L | not started |
 | [M2-06](packets/M2-06-commands.md) | Commands, job kinds, converge execution | M2-01, M2-05 | L | not started |

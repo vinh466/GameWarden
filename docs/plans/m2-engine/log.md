@@ -15,3 +15,12 @@ follow-ups.
   groups, Core-only checks and loader rules. Review (Claude, opus): the "version or digest" rule was a `.refine` that
   `z.toJSONSchema` drops, so the published schema was looser than Core; now a union (`anyOf`). Worker: opencode
   `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 8 + 6 min).
+
+- **2026-12-17.** M2-03 done: the thin Docker Engine API client on `node:http` (`client.ts`, `streams.ts`, `types.ts`):
+  every call of the packet's table, responses parsed with zod at the boundary, frames to lines with per-stream UTF-8
+  decoding, abort signals on streams and unary calls, errors through `redact()`. Tests: unit tests against a fake
+  Engine on a temporary unix socket (pull progress and abort, error line, wait abort, schema rejection) and 11 Docker
+  tests with the fake game. Review (Claude, opus) found that the last log line without a newline was dropped (a
+  crashing server's final words), a racy events test, and type casts instead of zod parsing; all fixed. Worker: Claude
+  Code (`sonnet`), two rounds (about 4 + 3 min); the first fix run left ten of its own `gw-test-` volumes, which it
+  removed (cleanup now removes containers before volumes).
