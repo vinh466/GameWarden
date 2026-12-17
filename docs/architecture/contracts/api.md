@@ -18,7 +18,9 @@ the endpoints, rules and behaviour, and links to them.
 
 ## Rules
 
-- Prefix `/api/v1`. JSON bodies only (`content-type: application/json`); JSON property names in `camelCase`.
+- Prefix `/api/v1`. JSON bodies only (`content-type: application/json`); JSON property names in `camelCase`. An empty
+  body with `content-type: application/json` is treated as no body; routes that require a body answer `400 invalid`
+  with the missing fields' paths.
 - **Auth.** The Operator's session cookie `gw_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`), or
   `Authorization: Bearer gw_<token>` (REQ-ACC-004). In the MVP a token has scope `read`: it may call `GET` endpoints,
   the SSE streams and MCP read tools, nothing else. Endpoints marked "public" need neither.

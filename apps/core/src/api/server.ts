@@ -76,7 +76,21 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     });
   }
 
-  app.setValidatorCompiler(validatorCompiler);
+  const defaultJsonParser = app.getDefaultJsonParser('error', 'error');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    if (body.length === 0) {
+      done(null, undefined);
+      return;
+    }
+    void defaultJsonParser(request, body as string, done);
+  });
+
+  const zodValidator: typeof validatorCompiler = (options) => {
+    const validate = validatorCompiler(options);
+    if (options.httpPart !== 'body') return validate;
+    return (data: unknown) => validate(data === null ? {} : data);
+  };
+  app.setValidatorCompiler(zodValidator);
   app.setSerializerCompiler(serializerCompiler);
   app.register(fastifyCookie);
 

@@ -262,6 +262,41 @@ describe('instances API', () => {
     });
   });
 
+  it('treats an empty JSON body as no body on stop but rejects it on create, and malformed JSON stays invalid', async () => {
+    await create({ name: 'fake-one', adapterId: 'fake-game' });
+    await harness.drive();
+
+    const stopped = await harness.app.inject({
+      method: 'POST',
+      url: '/api/v1/instances/fake-one/actions/stop',
+      headers: { ...sessionHeaders(sessionToken), 'content-type': 'application/json' },
+    });
+    expect(stopped.statusCode).toBe(200);
+
+    const created = await harness.app.inject({
+      method: 'POST',
+      url: '/api/v1/instances',
+      headers: { ...sessionHeaders(sessionToken), 'content-type': 'application/json' },
+    });
+    expect(created.statusCode).toBe(400);
+    const createdError = created.json<{
+      error: { code: string; details?: { issues: Array<{ path: string; message: string }> } };
+    }>().error;
+    expect(createdError.code).toBe('invalid');
+    expect(createdError.details?.issues.map((issue) => issue.path)).toEqual(
+      expect.arrayContaining(['name', 'adapterId']),
+    );
+
+    const malformed = await harness.app.inject({
+      method: 'POST',
+      url: '/api/v1/instances',
+      headers: { ...sessionHeaders(sessionToken), 'content-type': 'application/json' },
+      payload: '{"name":',
+    });
+    expect(malformed.statusCode).toBe(400);
+    expect(malformed.json<ErrorBody>().error.code).toBe('invalid');
+  });
+
   it('DELETE with purge and a wrong confirmName answers 400 confirm-name', async () => {
     await create({ name: 'fake-one', adapterId: 'fake-game' });
     await harness.drive();
