@@ -1,0 +1,7 @@
+{
+  "name": "@gamewarden/core",
+  "type": "module",
+  "dependencies": {
+    "@gamewarden/contracts": "workspace:*"
+  }
+}

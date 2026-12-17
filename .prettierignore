@@ -1,0 +1,11 @@
+docs/
+archive/
+images/
+spikes/
+scripts/
+.claude/
+.worktrees/
+.orchestrator/
+node_modules/
+**/generated/**
+pnpm-lock.yaml

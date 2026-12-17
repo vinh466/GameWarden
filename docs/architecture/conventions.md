@@ -68,7 +68,8 @@ ESLint enforces the table with `no-restricted-imports` per folder; `pnpm lint` f
 ## TypeScript
 
 - `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`,
-  `allowImportingTsExtensions`, `noEmit`, `module` and `moduleResolution` `nodenext`, `target` `es2024`.
+  `allowImportingTsExtensions`, `noEmit`, `module` and `moduleResolution` `nodenext`, `target` `es2024`,
+  `types: ["node"]` (TypeScript 6 does not resolve `node:*` modules without it; M1-01).
 - Relative imports end in `.ts`. Named exports only; no default exports except where a tool requires one (Vite config,
   route files).
 - No `enum`, `namespace` or constructor parameter properties (Core runs with type stripping). Use string unions.
