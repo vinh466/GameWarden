@@ -41,6 +41,8 @@ the endpoints, rules and behaviour, and links to them.
 | `not-found` | 404 | No such instance, job, adapter or token |
 | `busy` | 409 | An exclusive job is queued or running; `details.jobId` |
 | `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done` | 409 | [Lifecycle §5](../lifecycle.md#5-commands) |
+| `payload-too-large` | 413 | Request body exceeds the size limit |
+| `unsupported-media-type` | 415 | Request body content type is not supported (JSON only) |
 | `too-many-attempts` | 429 | Login throttled; `details.retryAfterSec` |
 | `internal` | 500 | Unexpected; logged with the request id |
 

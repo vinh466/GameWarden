@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { resolveAuthMode } from './auth.ts';
+import { statusForCode } from './errors.ts';
+import { AppError } from '../app/errors.ts';
 import { createAccessHarness, type AccessHarness, type ErrorBody } from '../../test/access-harness.ts';
 
 describe('allow-list and Host API guard', () => {
@@ -8,6 +11,30 @@ describe('allow-list and Host API guard', () => {
   afterEach(async () => {
     await harness?.close();
     harness = undefined;
+  });
+
+  it('denies a missing auth mode under /api and /mcp in the guard resolution', () => {
+    for (const url of ['/api/v1/instances', '/api', '/mcp', '/mcp/tools']) {
+      let caught: unknown;
+      try {
+        resolveAuthMode(undefined, url);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(AppError);
+      expect((caught as AppError).code).toBe('unauthenticated');
+      expect(statusForCode((caught as AppError).code)).toBe(401);
+    }
+    expect(resolveAuthMode(undefined, '/')).toBe('public');
+    expect(resolveAuthMode(undefined, '/assets/app.js')).toBe('public');
+  });
+
+  it('fails server startup when a route under /api or /mcp omits config.auth, naming the route', async () => {
+    const active = await createAccessHarness();
+    harness = active;
+
+    expect(() => active.app.get('/api/v1/_test/no-auth', () => ({ ok: true }))).toThrow(/\/api\/v1\/_test\/no-auth/);
+    expect(() => active.app.get('/mcp/no-auth', () => ({ ok: true }))).toThrow(/\/mcp\/no-auth/);
   });
 
   it('rejects a client outside GW_ALLOW with 403 forbidden-address', async () => {

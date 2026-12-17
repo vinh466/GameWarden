@@ -88,6 +88,38 @@ describe('login, sessions and CSRF API', () => {
     expect((await login(harness, TEST_USERNAME, 'wrong-password')).statusCode).toBe(401);
   });
 
+  it('counts parallel wrong logins before verifying so at most five reach the password check', async () => {
+    let verifyCalls = 0;
+    harness = await createAccessHarness({
+      onVerify: () => {
+        verifyCalls += 1;
+      },
+    });
+    await setupOperator(harness);
+    verifyCalls = 0;
+
+    const responses = await Promise.all(
+      Array.from({ length: 30 }, () => login(harness!, TEST_USERNAME, 'wrong-password')),
+    );
+
+    const unauthorized = responses.filter((response) => response.statusCode === 401);
+    const throttled = responses.filter((response) => response.statusCode === 429);
+    expect(verifyCalls).toBeLessThanOrEqual(5);
+    expect(unauthorized).toHaveLength(5);
+    expect(throttled).toHaveLength(25);
+  });
+
+  it('keys IPv6 throttle entries by their /64 prefix', async () => {
+    harness = await createAccessHarness();
+    await setupOperator(harness);
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect((await login(harness, TEST_USERNAME, 'wrong-password', 'fc00:1:2:3::1')).statusCode).toBe(401);
+    }
+    expect((await login(harness, TEST_USERNAME, 'wrong-password', 'fc00:1:2:3:abcd::2')).statusCode).toBe(429);
+    expect((await login(harness, TEST_USERNAME, 'wrong-password', 'fc00:1:2:4::1')).statusCode).toBe(401);
+  });
+
   it('throttles per client address', async () => {
     harness = await createAccessHarness();
     await setupOperator(harness);
@@ -136,6 +168,7 @@ describe('login, sessions and CSRF API', () => {
       headers: { cookie: sessionCookie(sessionToken) },
     });
     expect(early.statusCode).toBe(200);
+    expect(early.headers['set-cookie']).toBeUndefined();
     expect((await readSession(harness, id))?.lastSeenAt.toISOString()).toBe('2026-01-01T00:00:00.000Z');
 
     harness.clock.advance(60 * 60 * 1000);
@@ -145,6 +178,10 @@ describe('login, sessions and CSRF API', () => {
       headers: { cookie: sessionCookie(sessionToken) },
     });
     expect(later.statusCode).toBe(200);
+    const refreshed = later.headers['set-cookie'];
+    const setCookie = Array.isArray(refreshed) ? refreshed.join('\n') : (refreshed ?? '');
+    expect(setCookie).toContain(`gw_session=${sessionToken}`);
+    expect(setCookie).toContain('Max-Age=1209600');
     const touched = await readSession(harness, id);
     expect(touched?.lastSeenAt.toISOString()).toBe('2026-01-01T01:30:00.000Z');
     expect(touched?.expiresAt.toISOString()).toBe('2026-01-15T01:30:00.000Z');

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -44,7 +44,7 @@ describe('error handling', () => {
 
   it('maps AppError busy to 409 in the error shape', async () => {
     const server = makeApp();
-    server.get('/api/v1/_test/busy', () => {
+    server.get('/api/v1/_test/busy', { config: { auth: 'public' } }, () => {
       throw new AppError('busy');
     });
 
@@ -56,7 +56,7 @@ describe('error handling', () => {
 
   it('includes AppError details when present', async () => {
     const server = makeApp();
-    server.get('/api/v1/_test/busy-job', () => {
+    server.get('/api/v1/_test/busy-job', { config: { auth: 'public' } }, () => {
       throw new AppError('busy', 'An exclusive job is running', { jobId: 'job-1' });
     });
 
@@ -75,7 +75,9 @@ describe('error handling', () => {
     });
     server
       .withTypeProvider<ZodTypeProvider>()
-      .post('/api/v1/_test/validate', { schema: { body: bodySchema } }, () => ({ ok: true }));
+      .post('/api/v1/_test/validate', { config: { auth: 'public' }, schema: { body: bodySchema } }, () => ({
+        ok: true,
+      }));
 
     const response = await server.inject({
       method: 'POST',
@@ -103,9 +105,79 @@ describe('error handling', () => {
     expect(typeof body.error.message).toBe('string');
   });
 
+  it('maps malformed JSON to 400 invalid without logging it as unhandled', async () => {
+    const server = makeApp();
+    server.post(
+      '/api/v1/_test/echo',
+      { config: { auth: 'public' }, schema: { body: z.object({ a: z.string() }) } },
+      () => ({ ok: true }),
+    );
+    const errorSpy = vi.spyOn(silentLogger, 'error');
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/_test/echo',
+      payload: '{"a":',
+      headers: { 'content-type': 'application/json' },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json<ErrorBody>().error.code).toBe('invalid');
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('maps a form-encoded body to 415 unsupported-media-type without logging it as unhandled', async () => {
+    const server = makeApp();
+    server.post(
+      '/api/v1/_test/echo',
+      { config: { auth: 'public' }, schema: { body: z.object({ a: z.string() }) } },
+      () => ({ ok: true }),
+    );
+    const errorSpy = vi.spyOn(silentLogger, 'error');
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/_test/echo',
+      payload: 'a=b',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
+
+    expect(response.statusCode).toBe(415);
+    expect(response.json<ErrorBody>().error.code).toBe('unsupported-media-type');
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('maps an oversize body to 413 payload-too-large without logging it as unhandled', async () => {
+    const server = makeApp();
+    server.post(
+      '/api/v1/_test/small',
+      {
+        config: { auth: 'public' },
+        bodyLimit: 100,
+        schema: { body: z.object({ a: z.string() }) },
+      },
+      () => ({ ok: true }),
+    );
+    const errorSpy = vi.spyOn(silentLogger, 'error');
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/_test/small',
+      payload: JSON.stringify({ a: 'x'.repeat(200) }),
+      headers: { 'content-type': 'application/json' },
+    });
+
+    expect(response.statusCode).toBe(413);
+    expect(response.json<ErrorBody>().error.code).toBe('payload-too-large');
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
   it('answers unexpected errors with 500 internal without the stack', async () => {
     const server = makeApp();
-    server.get('/api/v1/_test/boom', () => {
+    server.get('/api/v1/_test/boom', { config: { auth: 'public' } }, () => {
       throw new Error('secret stack detail');
     });
 

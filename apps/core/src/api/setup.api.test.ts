@@ -7,9 +7,11 @@ import {
   cookieValueFromSetCookie,
   createAccessHarness,
   initializeAndReadSetupToken,
+  operatorCount,
   passwordMatches,
   readOperator,
   readSetting,
+  sessionCount,
   type AccessHarness,
   type ErrorBody,
 } from '../../test/access-harness.ts';
@@ -98,6 +100,36 @@ describe('first-run setup API', () => {
     });
     expect(again.statusCode).toBe(409);
     expect(again.json<ErrorBody>().error.code).toBe('setup-done');
+  });
+
+  it('serializes parallel setup attempts so exactly one creates the Operator', async () => {
+    harness = await createAccessHarness();
+    const token = await initializeAndReadSetupToken(harness);
+
+    const responses = await Promise.all(
+      [0, 1, 2].map((index) =>
+        harness!.app.inject({
+          method: 'POST',
+          url: '/api/v1/setup',
+          payload: {
+            token,
+            username: index === 0 ? TEST_USERNAME : `operator-${index}`,
+            password: TEST_PASSWORD,
+          },
+        }),
+      ),
+    );
+
+    const statuses = responses.map((response) => response.statusCode).sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409, 409]);
+    for (const response of responses.filter((candidate) => candidate.statusCode !== 200)) {
+      expect(response.json<ErrorBody>().error.code).toBe('setup-done');
+    }
+    expect(await operatorCount(harness)).toBe(1);
+    expect(await sessionCount(harness)).toBe(1);
+    expect((await harness.app.inject({ method: 'GET', url: '/api/v1/setup' })).json()).toEqual({
+      needed: false,
+    });
   });
 
   it('validates username and password lengths with 400 invalid', async () => {

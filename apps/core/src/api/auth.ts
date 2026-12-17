@@ -167,11 +167,43 @@ export interface AccessHookOptions {
   getAccess: () => AccessService;
 }
 
-/** Root onRequest hook: allow-list and Host check on every route, CSRF check, then the route's auth mode. */
+export function isProtectedPath(url: string | undefined): boolean {
+  if (!url) return false;
+  const path = url.split('?')[0] ?? url;
+  return path === '/api' || path.startsWith('/api/') || path === '/mcp' || path.startsWith('/mcp/');
+}
+
+/**
+ * Resolves a route's auth mode. A missing declaration under /api or /mcp is denied with 401 unauthenticated; routes
+ * elsewhere default to public.
+ */
+export function resolveAuthMode(configured: AuthMode | undefined, url: string | undefined): AuthMode {
+  if (configured !== undefined) return configured;
+  if (isProtectedPath(url)) {
+    throw new AppError('unauthenticated', 'Authentication required');
+  }
+  return 'public';
+}
+
+/** Root hooks: startup check for declared auth, allow-list and Host check, CSRF check, then the route's auth mode. */
 export function registerAccessHooks(app: FastifyInstance, options: AccessHookOptions): void {
   const allowList = parseAllowList(options.config.allow);
 
-  app.addHook('onRequest', async (request) => {
+  app.addHook('onRoute', (route) => {
+    const url = route.url ?? route.path;
+    if (isProtectedPath(url)) {
+      if (route.config?.auth === undefined) {
+        const methods = Array.isArray(route.method) ? route.method.join(',') : route.method;
+        throw new Error(`Route ${methods} ${url} under /api or /mcp must declare config.auth`);
+      }
+      return;
+    }
+    if (route.config?.auth === undefined) {
+      route.config = { ...route.config, auth: 'public' };
+    }
+  });
+
+  app.addHook('onRequest', async (request, reply) => {
     if (!isAddressAllowed(request, allowList)) {
       throw new AppError('forbidden-address', 'Client address is not allowed');
     }
@@ -188,12 +220,15 @@ export function registerAccessHooks(app: FastifyInstance, options: AccessHookOpt
       }
     }
 
-    const mode: AuthMode = request.routeOptions.config.auth ?? 'public';
+    const mode = resolveAuthMode(request.routeOptions.config.auth, request.routeOptions.url ?? request.url);
     if (mode === 'public') return;
 
     const access = options.getAccess();
     const sessionIdentity = await access.authenticateSession(sessionToken);
     if (sessionIdentity) {
+      if (sessionIdentity.renewed && sessionToken !== undefined) {
+        setSessionCookie(reply, sessionToken);
+      }
       request.auth = {
         kind: 'operator',
         operatorId: sessionIdentity.operatorId,

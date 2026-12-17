@@ -61,6 +61,7 @@ export async function createAccessHarness(
   options: {
     env?: Record<string, string>;
     startAt?: Date;
+    onVerify?: () => void;
   } = {},
 ): Promise<AccessHarness> {
   const dir = mkdtempSync(path.join(tmpdir(), 'gw-test-access-'));
@@ -91,7 +92,10 @@ export async function createAccessHarness(
     activity,
     crypto: {
       hashPassword,
-      verifyPassword,
+      verifyPassword: async (password, hash) => {
+        options.onVerify?.();
+        return verifyPassword(password, hash);
+      },
       sha256Hex,
       generateSetupToken,
       generateApiToken,
@@ -200,4 +204,14 @@ export function passwordMatches(password: string, hash: string): Promise<boolean
 
 export function sessionIdFor(sessionToken: string): string {
   return sha256Hex(sessionToken);
+}
+
+export async function operatorCount(harness: AccessHarness): Promise<number> {
+  const rows = await harness.db.selectFrom('operator').select('id').execute();
+  return rows.length;
+}
+
+export async function sessionCount(harness: AccessHarness): Promise<number> {
+  const rows = await harness.db.selectFrom('session').select('id').execute();
+  return rows.length;
 }

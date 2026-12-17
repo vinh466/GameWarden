@@ -36,6 +36,11 @@ Core reads only these, once at start, validated with zod; a bad value stops Core
 
 `GW_VERSION` and `GW_REVISION` are baked into the image at build time and shown by `/api/v1/health`.
 
+## Limits
+
+Over plain HTTP the `gw_session` cookie is sent to any other HTTP service on the same host address: cookies are not
+isolated by port. A `__Host-` cookie prefix needs HTTPS and is part of REQ-ACC-006 (`LATER`).
+
 ## Container
 
 - Image `ghcr.io/vinh466/gamewarden/core:<version>`: Node 26, `tini` as PID 1, user `1000:1000`
