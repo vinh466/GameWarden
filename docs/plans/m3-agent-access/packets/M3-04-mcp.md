@@ -48,6 +48,32 @@ An agent with a read token connects to `/mcp` and reads everything the debug API
 - `pnpm check` passes. On the dev stack after release, the owner's agent connects and lists instances (recorded in the
   [M3 log](../log.md)).
 
+## Preflight additions (2026-12-17)
+
+Decided by the orchestrator after a spec review against the merged code and SDK 1.32.2; they override the Spec above
+where they differ.
+
+- New auth mode `token` in `api/auth.ts`: a bearer token only, any method; a session cookie is ignored even when
+  valid. `POST`, `GET` and `DELETE /mcp` all use it, so a request without a token gets `401` before the `405`.
+  Mutation check: with mode `any`, the cookie-only test fails. The cookie-only test sends a same-origin `Origin`
+  header (the CSRF check runs first and would answer `403 csrf` otherwise) and expects `401`.
+- Per `POST /mcp`: `new McpServer(...)`, `new StreamableHTTPServerTransport({ sessionIdGenerator: undefined,
+  enableJsonResponse: true })`, `await server.connect(transport)`, `reply.hijack()`,
+  `await transport.handleRequest(request.raw, reply.raw, request.body)`. On `reply.raw` `close`, call
+  `transport.close()` and `server.close()`. Raw-HTTP tests send `Accept: application/json, text/event-stream` (the SDK
+  answers `406` without it).
+- `hijack()` skips `onSend` and the error handler, and the SDK puts a raw `error.message` in tool errors. So results
+  use `redactSecrets()` (not `redact()`), and every tool handler catches everything: an `AppError` becomes
+  `isError: true` with its code and the `redactSecrets`-ed message; anything else becomes code `internal` with no
+  message, logged with the `reqId`.
+- `tail_console` must not subscribe: add `ConsoleService.tail(instanceId, lines)` returning a copy of the ring's last
+  lines (Paths add `apps/core/src/app/console.ts` or wherever the ring lives today).
+- `mcp.call` activity is written for every `tools/call`, failures included; not for `initialize` or `tools/list`.
+- `/.well-known/*` answers `404` (Claude Code probes `/.well-known/oauth-*` after a 401, and the panel's SPA fallback
+  would answer `200` HTML). Paths add `apps/core/src/api/static.ts`.
+- Positive control in the secrets test: after sending the secret as a console line, `tail_console` contains
+  `Unknown command: ••••`.
+
 ## Out of scope
 
 - Dev-mode tools (REQ-AG-005).

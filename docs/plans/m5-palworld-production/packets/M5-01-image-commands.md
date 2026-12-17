@@ -57,6 +57,30 @@ Core can check for updates, count players and announce restarts with `exec`.
 - CI green. Owner: tag `images/palworld/v0.2.0` and `images/fake-game/v0.2.0`, then the adapters' versions are bumped in
   this PR or a follow-up.
 
+## Preflight additions (2026-12-17)
+
+Decided by the orchestrator after a spec review against the merged code; they override the Spec above where they
+differ.
+
+- Contradiction with merged code: the install job's `build-id` step (`apps/core/src/app/jobs/install.ts`) execs
+  `updateCheck` with a 60 s timeout, accepts only exit 0 and stores the first stdout line. This PR changes it: parse
+  `installed` from the command's JSON line, accept exit 0 and 10, timeout 180 s, and a failed or timed-out check never
+  fails the install (log at warn, keep the old build id). Paths add that file and its test. The adapters get
+  `commands` only in a follow-up, after the image tags exist.
+- Docker cannot kill an exec, so Core's timeout only drops the stream. Each command bounds itself with
+  `timeout -k 10 170`. Stdout is exactly one line; SteamCMD output goes to stderr. Keep `curl -K -` so a password is
+  never on a command line.
+- Fake game: at start, if `/data/.available-build` exists, copy it to `/data/.build`; otherwise write `FAKE_BUILD`
+  only when `.build` is missing (today it rewrites `.build` on every start, so an update would stay "available" forever).
+- Palworld: `gw-update-check` exits 1 (unknown) when `UPDATE_ON_START` is off, because a restart would not update and
+  the update job would loop.
+- Contract label: Core refuses an image whose `io.github.vinh466.gamewarden.contract` label has a major version other
+  than 1 (no label counts as 1 until M5 ships). Install and image update check it after the pull and before creating a
+  container; the job fails with code `image-contract` and a message naming the label value. Add the code to the API
+  page's error list. Paths add `apps/core/src/app/jobs/install.ts` (already above) and `docs/architecture/contracts/api.md`.
+- Docker test through `DockerRuntime.exec` on the fake game: `gw-update-check` exits 0, then 10 after writing
+  `.available-build`; `gw-players` prints `0`; `gw-announce x` shows up in `logs()`.
+
 ## Out of scope
 
 - Core using the commands (M5-02, M5-03).
