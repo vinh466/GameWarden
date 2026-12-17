@@ -36,7 +36,8 @@ Docker, use `--remove-orphans`, read `.env` files, browse the web or ask questio
 | Review of Size L, Risk medium or high, or anything touching access or secrets | Claude reviewer | orchestrator's model |
 
 At most three workers at once, never two whose packets' **Paths** overlap, and only packets whose **Depends on** are
-merged.
+merged. Before a parallel dispatch, compare the two **Paths** lists file by file; a shared file such as `main.ts`
+counts (it was missed once, 2026-12-17).
 
 ## The loop, per packet
 
