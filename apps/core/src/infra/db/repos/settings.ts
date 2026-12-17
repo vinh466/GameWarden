@@ -20,3 +20,8 @@ export async function setSetting<T>(db: Kysely<DB>, key: string, value: T): Prom
     .onConflict((oc) => oc.column('key').doUpdateSet({ value: json }))
     .execute();
 }
+
+/** Deletes one setting; absent keys are ignored. */
+export async function deleteSetting(db: Kysely<DB>, key: string): Promise<void> {
+  await db.deleteFrom('setting').where('key', '=', key).execute();
+}

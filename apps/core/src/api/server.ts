@@ -1,4 +1,5 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyRequest } from 'fastify';
+import fastifyCookie from '@fastify/cookie';
 import fastifySwagger from '@fastify/swagger';
 import {
   jsonSchemaTransform,
@@ -7,15 +8,21 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod';
 
+import type { AccessService } from '../app/access.ts';
 import type { Config } from '../config.ts';
 import { redact } from '../shared/redact.ts';
+import { registerAccessHooks } from './auth.ts';
 import { registerErrorHandler } from './errors.ts';
+import { registerAuthRoutes } from './routes/auth.ts';
 import { registerHealthRoutes } from './routes/health.ts';
+import { registerSetupRoutes } from './routes/setup.ts';
+import { registerTokenRoutes } from './routes/tokens.ts';
 import { registerStatic } from './static.ts';
 
 export interface ServerDeps {
   config: Config;
   logger?: FastifyBaseLogger;
+  access?: AccessService | (() => AccessService | undefined);
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -50,6 +57,14 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  app.register(fastifyCookie);
+
+  const getAccess = (): AccessService => {
+    const access = typeof deps.access === 'function' ? deps.access() : deps.access;
+    if (!access) throw new Error('Access service is not configured');
+    return access;
+  };
+  registerAccessHooks(app, { config, getAccess });
 
   app.register(fastifySwagger, {
     openapi: {
@@ -66,7 +81,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   app.register(
     (api) => {
       registerHealthRoutes(api, config);
-      api.get('/openapi.json', { schema: { hide: true } }, () => app.swagger());
+      registerSetupRoutes(api, getAccess);
+      registerAuthRoutes(api, getAccess);
+      registerTokenRoutes(api, getAccess);
+      api.get('/openapi.json', { config: { auth: 'public' }, schema: { hide: true } }, () => app.swagger());
     },
     { prefix: '/api/v1' },
   );

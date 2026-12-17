@@ -25,7 +25,7 @@ the endpoints, rules and behaviour, and links to them.
 - **CSRF.** A request with the session cookie and a method other than `GET`/`HEAD` must carry an `Origin` header equal
   to the panel's own origin; otherwise `403 csrf` (REQ-ACC-002).
 - **Allow-list.** A client address outside `GW_ALLOW` gets `403 forbidden-address` before anything else; `Host` must
-  be one of Core's bind addresses or `GW_PUBLIC_HOST` (REQ-ACC-003).
+  be an IP literal, `localhost` or `GW_PUBLIC_HOST` (port ignored), otherwise `403 forbidden-address` (REQ-ACC-003).
 - **Commands** answer `202 { "jobId" }` when they queued work, `200` with the instance when nothing was needed.
 
 ## Errors
