@@ -23,10 +23,10 @@ REQ-IMG-002, REQ-IMG-006, REQ-QUAL-001.
 | [M5-01](packets/M5-01-image-commands.md) | Image commands and contract label | M2-11 | M | not started |
 | [M5-02](packets/M5-02-scheduler.md) | Scheduled restarts and update checks | M5-01, M4-05 | L | not started |
 | [M5-03](packets/M5-03-image-update.md) | Image update with rollback | M5-01, M4-05 | M | not started |
-| [M5-04](packets/M5-04-dev-stack-guards.md) | Dev stack memory limit and auto-stop | M2-11 | S | not started |
+| [M5-04](packets/M5-04-dev-stack-guards.md) | Dev stack guards: Core id, orphans, memory limit, auto-stop | M2-11, M4-05 | M | not started |
 | [M5-05](packets/M5-05-runbooks.md) | Host runbooks and the MVP walk-through | M5-02, M5-03, M5-04 | M | not started |
 
-M5-01 and M5-04 can start right after M2. M5-02 and M5-03 in parallel after M5-01 and M4-05.
+M5-01 can start right after M2; M5-04 after M4-05. M5-02 and M5-03 in parallel after M5-01 and M4-05.
 
 ## Release
 

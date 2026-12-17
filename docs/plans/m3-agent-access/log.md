@@ -10,3 +10,9 @@ follow-ups.
   on, as the S4 spike found. Review (orchestrator, risk low): it ran before `listen` without a timeout, so a hung
   Docker socket could have kept Core from serving; now it runs after `listen`, never awaited, and every Docker call
   has 5 s. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 15 + 6 min).
+
+- **2026-12-17.** Spec preflight for M3-01, M3-03 and M3-04: a Claude reviewer read the packets against the merged
+  code and SDK 1.32.2. Main finds: the response redaction hook skips any reply that sets `cache-control: no-store`
+  (fail-open; M3-03 replaces it with an explicit route flag), the setup token would reach a read token through the log
+  ring, MCP had no auth mode that accepts a token POST, and `hijack()` bypasses the redaction hook and error handler.
+  The orchestrator decided each ("Preflight additions" in the packets); M3-03 risk raised to medium.
