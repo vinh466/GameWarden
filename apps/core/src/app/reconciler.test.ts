@@ -206,8 +206,11 @@ describe('reconciler', () => {
     const core = h.newCore();
     expect(core.reconciler.lastPlan(ID)).toBeUndefined();
     await core.start();
-    await elapse(2);
-    expect(core.reconciler.lastPlan(ID)?.action.kind).toBeDefined();
+    for (let k = 0; k < 3; k += 1) await settle();
+    expect(core.reconciler.lastPlan(ID)?.action).toEqual({ kind: 'start', recreate: false });
+    await elapse(3);
+    expect(core.reconciler.lastPlan(ID)?.action).toEqual({ kind: 'none' });
+    expect(core.reconciler.lastPlan(ID)?.at.getTime()).toBeGreaterThan(START.getTime() - 1);
   });
 
   it('stop() cancels the sweep and per-instance timers and never touches the game', async () => {
@@ -268,5 +271,88 @@ describe('reconciler', () => {
     });
     await h.newCore().start();
     expect((await jobs.get('old-job'))?.errorCode).toBe('core-restarted');
+  });
+
+  it('shutdown while a converge is in flight starts, stops and counts nothing', async () => {
+    await h.insertRunning();
+    const first = h.newCore();
+    await first.start();
+    await elapse(2);
+    await first.stop();
+    const second = h.newCore();
+    h.runtime.crash(ID, 137);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const list = h.runtime.list.bind(h.runtime);
+    h.runtime.list = async () => {
+      await gate;
+      return list();
+    };
+    const before = calls('start') + calls('stop') + calls('kill');
+    await second.start();
+    for (let k = 0; k < 3; k += 1) await settle();
+    second.beginShutdown();
+    release();
+    await elapse(40);
+    expect(calls('start') + calls('stop') + calls('kill')).toBe(before);
+    expect((await instance())?.crashCount).toBe(0);
+    expect(await actions()).not.toContain('instance.crashed');
+  });
+
+  it('an Operator stop then a Core restart then an Operator start is not a recovery', async () => {
+    await h.insertRunning();
+    const first = h.newCore();
+    await first.start();
+    await elapse(3);
+    await first.commands.stop(ID, 'operator');
+    await elapse(5);
+    expect((await instance())?.state).toBe('stopped');
+    await first.stop();
+    await elapse(30);
+
+    const second = h.newCore();
+    await second.start();
+    await elapse(3);
+    await second.commands.start(ID, 'operator');
+    await elapse(5);
+    expect((await instance())?.state).toBe('running');
+    expect(await actions()).not.toContain('instance.recovered');
+  });
+
+  it('instance.recovered is written once per Core run', async () => {
+    await h.insertRunning();
+    const first = h.newCore();
+    await first.start();
+    await elapse(3);
+    await first.stop();
+    h.runtime.crash(ID, 0);
+    await elapse(30);
+    const second = h.newCore();
+    await second.start();
+    await elapse(5);
+    h.runtime.crash(ID, 137);
+    await elapse(15);
+    expect(calls('start')).toBe(3);
+    expect((await actions()).filter((action) => action === 'instance.recovered')).toHaveLength(1);
+  });
+
+  it('the event stream reconnects after 1, 2, 5, 10, 30, 30 s and a 60 s stream resets the delay', async () => {
+    await h.newCore().start();
+    await elapse(1);
+    let opened = calls('events');
+    for (const delay of [1, 2, 5, 10, 30, 30]) {
+      h.runtime.endEvents();
+      await elapse(delay - 1);
+      expect(calls('events')).toBe(opened);
+      await elapse(1);
+      expect(calls('events')).toBe(opened + 1);
+      opened += 1;
+    }
+    await elapse(61);
+    h.runtime.endEvents();
+    await elapse(1);
+    expect(calls('events')).toBe(opened + 1);
   });
 });

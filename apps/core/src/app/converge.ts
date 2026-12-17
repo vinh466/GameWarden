@@ -29,6 +29,7 @@ export function attachConverge(ctx: AppContext): void {
 
 /** Sets the per-instance timer that queues a `converge` at `at`; a newer timer replaces the old one. */
 export function scheduleConverge(ctx: AppContext, instanceId: string, at: Date): void {
+  if (ctx.queues.closed) return;
   ctx.timers.get(instanceId)?.();
   const cancel = ctx.clock.setTimer(at, () => {
     ctx.timers.delete(instanceId);
@@ -82,6 +83,8 @@ async function convergeOnce(ctx: AppContext, instanceId: string): Promise<void> 
   });
 
   ctx.onPlan?.(instanceId, action, ctx.clock.now());
+  // Shutdown never acts on a game: the plan is recorded, the action skipped (REQ-LC-008).
+  if (ctx.queues.closed) return;
 
   switch (action.kind) {
     case 'none':

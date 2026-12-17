@@ -47,7 +47,9 @@ export interface Core {
   coreStartedAt: Date;
   /** Core start: interrupted jobs, secrets, then the reconciler. */
   start(): Promise<void>;
-  /** Shutdown: stops the reconciler and the queues, waits up to 10 s for running items. Never stops a game. */
+  /** Shutdown step 1: stops the reconciler and closes the queues, so nothing new starts. Idempotent. */
+  beginShutdown(): void;
+  /** Shutdown step 2: `beginShutdown()`, then waits up to 10 s for running items. Never stops a game. */
   stop(): Promise<void>;
 }
 
@@ -101,6 +103,10 @@ export function createCore(deps: CoreDeps): Core {
     ctx,
     coreStartedAt: deps.coreStartedAt,
     start: () => runStartup({ ctx, reconciler: created }),
+    beginShutdown() {
+      created.stop();
+      queues.close();
+    },
     async stop() {
       created.stop();
       queues.close();

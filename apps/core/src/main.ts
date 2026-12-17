@@ -48,8 +48,10 @@ async function main(): Promise<void> {
       return;
     }
     closing = true;
+    // Nothing may act on a game from here on: stop the reconciler and close the queues before HTTP drains.
+    core?.beginShutdown();
     await app.close();
-    // Stops the reconciler, refuses new queue items, waits up to 10 s; never stops a game (REQ-LC-008).
+    // Waits up to 10 s for running queue items; never stops a game (REQ-LC-008).
     await core?.stop();
     await db?.destroy();
     process.exit(0);
@@ -86,10 +88,13 @@ async function main(): Promise<void> {
       warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message),
       error: (fields: Record<string, unknown>, message: string) => app.log.error(fields, message),
     };
-    const { adapters } = await loadAdapters({
+    const { adapters, errors: adapterErrors } = await loadAdapters({
       builtinDir: config.adaptersDir,
       localDir: path.join(config.dataDir, 'adapters'),
     });
+    for (const error of adapterErrors) {
+      app.log.warn({ file: error.file, issues: error.issues }, 'Adapter not loaded');
+    }
     const runtime = new DockerRuntime(createDockerClient({ socketPath: config.dockerSocket }), {
       coreId: config.coreId,
     });
@@ -148,7 +153,16 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  await app.listen({ host: config.bind, port: config.port });
+  try {
+    await app.listen({ host: config.bind, port: config.port });
+  } catch (error) {
+    // The sweep timer and the Docker event socket would keep the process alive without an API.
+    app.log.error({ err: error }, 'Listen failed');
+    core?.beginShutdown();
+    await core?.stop();
+    await db?.destroy();
+    process.exit(1);
+  }
   app.log.info(
     `GameWarden Core ${config.version} (${config.coreId}) listening on http://${config.bind}:${config.port}`,
   );

@@ -83,6 +83,7 @@ export function createReconciler(ctx: AppContext): Reconciler {
 
   async function watchEvents(): Promise<void> {
     let attempt = 0;
+    let reconnected = false;
     while (running) {
       const controller = new AbortController();
       abort = controller;
@@ -90,8 +91,15 @@ export function createReconciler(ctx: AppContext): Reconciler {
         attempt = 0;
       });
       try {
-        for await (const event of ctx.runtime.events(controller.signal)) {
-          if (isTrigger(event.action)) ctx.queues.enqueueConverge(event.instanceId);
+        const stream = ctx.runtime.events(controller.signal)[Symbol.asyncIterator]();
+        let next = stream.next();
+        // The full reconcile after a reconnect is queued once the new stream is open (no event can be missed).
+        if (reconnected) void reconcileAll();
+        for (;;) {
+          const result = await next;
+          if (result.done) break;
+          if (isTrigger(result.value.action)) ctx.queues.enqueueConverge(result.value.instanceId);
+          next = stream.next();
         }
       } catch (error) {
         if (running) ctx.logger?.warn({ error: String(error) }, 'Docker event stream failed; reconnecting');
@@ -101,8 +109,7 @@ export function createReconciler(ctx: AppContext): Reconciler {
       const wait = RECONNECT_SECONDS[Math.min(attempt, RECONNECT_SECONDS.length - 1)] ?? 30;
       attempt += 1;
       await sleep(wait * 1000);
-      if (!running) return;
-      await reconcileAll();
+      reconnected = true;
     }
   }
 
