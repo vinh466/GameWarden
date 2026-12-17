@@ -64,9 +64,10 @@ counts (it was missed once, 2026-12-17).
    problem and expected behaviour) and back to step 3.
 6. **Ship**: merge `origin/main` into the branch; add one commit that sets the packet's state to `done (date)` in the
    milestone `plan.md` and appends the report's log entry (with worker, model and rounds) to `log.md`; push; open
-   the PR with the report as body (PR template fields); wait for CI; squash-merge when it is safe (below) with
-   `gh pr merge --squash --delete-branch`, which also removes the local branch and its worktree (seen with gh 2.106,
-   2026-12-17); update the ledger. Ship one packet at a time, so the plan and log never
+   the PR with the report as body (PR template fields); then `scripts/orchestrator/ship.sh <pr>`, which waits for
+   the checks and squash-merges only when every check passed (it also removes the local branch and its worktree).
+   Never chain a merge after a pipe: on 2026-12-17 `gh pr checks … | awk … && gh pr merge` merged PR #36 with a
+   failed check, because the pipe's exit code was awk's. Update the ledger. Ship one packet at a time, so the plan and log never
    conflict.
 7. **Blocked** report: read the blocker. If the spec answers it, write the ruling into `{{EXTRA}}` and re-dispatch; if
    it needs the owner (a contract, a dependency, a requirement), stop that packet and ask; others continue.
