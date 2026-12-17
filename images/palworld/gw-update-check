@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# gw-update-check: compare the installed Palworld build id with the latest public build. See README.md.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+
+readonly APP_ID=2394010
+readonly MANIFEST="/opt/palworld/steamapps/appmanifest_${APP_ID}.acf"
+readonly STEAMCMD="/opt/palworld/steamcmd/steamcmd.sh"
+# SteamCMD's Steam root is $HOME/Steam in the container (S6 note); its app-info cache lives there.
+readonly APPINFO_CACHE="${HOME:-/home/steam}/Steam/appcache/appinfo.vdf"
+readonly TIMEOUT_SEC="${GW_UPDATE_CHECK_TIMEOUT:-170}"
+
+err() { printf 'gw-update-check: %s\n' "$*" >&2; }
+
+is_true() { [[ "${1,,}" =~ ^(1|true|yes|on)$ ]]; }
+
+installed_build() {
+  local build
+  [[ -f "${MANIFEST}" ]] || { err "app manifest ${MANIFEST} not found"; return 1; }
+  build=$(sed -n 's/^[[:space:]]*"buildid"[[:space:]]*"\([0-9]*\)".*/\1/p' "${MANIFEST}" | head -n 1)
+  if [[ ! "${build}" =~ ^[0-9]+$ ]]; then
+    err "cannot read the installed buildid from ${MANIFEST}"
+    return 1
+  fi
+  printf '%s\n' "${build}"
+}
+
+# The public branch's buildid from `app_info_print`: the first "buildid" inside "branches" -> "public".
+parse_public_build() {
+  awk '
+    /^[[:space:]]*"branches"[[:space:]]*$/ { inb = 1; next }
+    inb && /^[[:space:]]*"public"[[:space:]]*$/ { inp = 1; next }
+    inp && /^[[:space:]]*"buildid"/ { gsub(/[^0-9]/, "", $2); print $2; exit }
+  '
+}
+
+latest_build() {
+  local out build rc=0
+  [[ -x "${STEAMCMD}" ]] || { err "SteamCMD not found at ${STEAMCMD}"; return 1; }
+  # Remove the app-info cache first: app_info_print can show a stale cached build even after app_info_update.
+  rm -f "${APPINFO_CACHE}"
+  # SteamCMD's output goes to stderr; stdout stays one JSON line. Kill hard: steamcmd.sh is a wrapper whose child can
+  # ignore TERM and keep the pipe open if only the wrapper is stopped.
+  out=$(timeout -s KILL "${TIMEOUT_SEC}" "${STEAMCMD}" +login anonymous +app_info_update 1 +app_info_print "${APP_ID}" \
+    +quit 2>&1 | tee /dev/stderr) || rc=$?
+  if ((rc != 0)); then
+    err "SteamCMD failed or ran over ${TIMEOUT_SEC} s (exit ${rc})"
+    return 1
+  fi
+  build=$(parse_public_build <<<"${out}")
+  if [[ ! "${build}" =~ ^[0-9]+$ ]]; then
+    err "no public buildid in SteamCMD's app_info_print output"
+    return 1
+  fi
+  printf '%s\n' "${build}"
+}
+
+main() {
+  local update_on_start="${UPDATE_ON_START:-1}" installed available
+  if ! is_true "${update_on_start}"; then
+    # A restart would not update the server with UPDATE_ON_START=0, so the update job would loop.
+    err "UPDATE_ON_START=${update_on_start} is off; a restart would not update, so the update state is unknown"
+    exit 1
+  fi
+  installed=$(installed_build) || exit 1
+  available=$(latest_build) || exit 1
+  printf '{"installed":"%s","available":"%s"}\n' "${installed}" "${available}"
+  if [[ "${installed}" == "${available}" ]]; then
+    exit 0
+  fi
+  exit 10
+}
+
+main "$@"

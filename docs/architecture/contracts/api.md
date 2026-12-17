@@ -50,6 +50,7 @@ the endpoints, rules and behaviour, and links to them.
 | `adapter-missing` | 409 | Instance's adapter is not loaded (purge, install, restart or PATCH) |
 | `not-cancellable` | 409 | Job is finished, or is a running job other than `install` or `update-image` |
 | `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done` | 409 | [Lifecycle §5](../lifecycle.md#5-commands) |
+| `image-contract` | — | Job `errorCode` only, never an HTTP response: install or image update pulled an image whose contract label major version is not 1 |
 | `payload-too-large` | 413 | Request body exceeds the size limit |
 | `unsupported-media-type` | 415 | Request body content type is not supported (JSON only) |
 | `too-many-attempts` | 429 | Login throttled; `details.retryAfterSec` |
@@ -67,7 +68,7 @@ the endpoints, rules and behaviour, and links to them.
 | `GET /tokens`, `POST /tokens`, `DELETE /tokens/{id}` | session | List, create (`{ name, scope }` → the token, shown once, `cache-control: no-store`), revoke | REQ-ACC-004 |
 | `GET /adapters`, `GET /adapters/{id}` | any | Adapters with `source` (`builtin`/`local`), validity and errors; list summaries, detail adds `manifest` | REQ-AD-001, -002 |
 | `GET /instances` | any | Summaries: id, name, adapter, state, desired, flags, active job, ports, connect address (no Docker call) | REQ-VIS-001 |
-| `POST /instances` | session | Create (`{ name, adapterId, ports?, settings?, secrets?, memoryLimit?, startAfterInstall? }`, `settings` and `startAfterInstall` optional; unknown keys → `400 invalid`) → `201 { instance, jobId }` | REQ-LC-001 |
+| `POST /instances` | session | Create (`{ name, adapterId, ports?, settings?, secrets?, memoryLimit?, startAfterInstall? }`, `settings` and `startAfterInstall` optional; `name` must match `^[a-z0-9][a-z0-9-]{2,31}$` and must not be the reserved `new`; unknown keys → `400 invalid`) → `201 { instance, jobId }` | REQ-LC-001 |
 | `GET /instances/{id}` | any | Detail: summary plus settings, `secretKeys` (`[{ key, env }]`, never values; `env` is `null` when the adapter no longer declares a stored key), crash record (`count`, `nextRestartAt`, `lastExitCode`, `lastExitAt`), `faultedReason`, `installedAt`, `buildId`, `memoryLimit`, `imageUpdateAvailable` (false until M5-03), `console: { stdin }`; no Docker call (container id via `debug/runtime`) | REQ-LC-003 |
 | `PATCH /instances/{id}` | session | Change settings, ports or `memoryLimit` (unknown keys or `{}` → `400 invalid`); applied at the next start → `200 { instance }` | REQ-AD-003 |
 | `POST /instances/{id}/actions/{start,stop,restart,install}` | session | Commands of [lifecycle §5](../lifecycle.md#5-commands); `start`/`stop` → `200 { instance }`, `restart`/`install` → `202 { jobId }` | REQ-LC-004 |
