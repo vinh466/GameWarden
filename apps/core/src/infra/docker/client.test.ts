@@ -108,4 +108,35 @@ describe('errors and parsing', () => {
     setTimeout(() => controller.abort(), 50);
     await expect(pending).rejects.toThrow();
   });
+
+  it('inspectContainerFull URL-encodes the id and masks every Config.Env value while keeping keys', async () => {
+    handler = (req, res) => {
+      expect(req.url).toBe('/v1.47/containers/gw-core-a%2Fweird/json');
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+        JSON.stringify({
+          Id: 'c1',
+          Name: '/gw-core-a-weird',
+          Config: {
+            Image: 'img',
+            Labels: { a: 'b' },
+            Env: ['FAKE_WORLD=world', 'NO_EQUALS', 'FAKE_ADMIN_PASSWORD=super-secret'],
+          },
+          State: { Status: 'running' },
+        }),
+      );
+    };
+
+    const inspect = await client().inspectContainerFull('gw-core-a/weird');
+    const config = inspect.Config as { Env?: unknown };
+    expect(config.Env).toEqual(['FAKE_WORLD=••••', 'NO_EQUALS=••••', 'FAKE_ADMIN_PASSWORD=••••']);
+    expect(JSON.stringify(inspect)).not.toContain('world');
+    expect(JSON.stringify(inspect)).not.toContain('super-secret');
+  });
+
+  it('inspectContainerFull rejects a non-object answer', async () => {
+    handler = (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end('[]');
+    };
+    await expect(client().inspectContainerFull('x')).rejects.toThrow();
+  });
 });

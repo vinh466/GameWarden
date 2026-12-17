@@ -76,6 +76,21 @@ function splitImageRef(ref: string): { fromImage: string; tag?: string } {
   return { fromImage: ref, tag: 'latest' };
 }
 
+/** `Config.Env` values never leave infra; keys stay visible so an agent can see what is set. */
+function maskInspectEnv(inspect: Record<string, unknown>): Record<string, unknown> {
+  const configValue = inspect.Config;
+  if (configValue === null || typeof configValue !== 'object' || Array.isArray(configValue)) return inspect;
+  const config = configValue as Record<string, unknown>;
+  const envValue = config.Env;
+  if (!Array.isArray(envValue)) return inspect;
+  const env = envValue.map((entry) => {
+    if (typeof entry !== 'string') return '••••';
+    const equals = entry.indexOf('=');
+    return equals < 0 ? `${entry}=••••` : `${entry.slice(0, equals)}=••••`;
+  });
+  return { ...inspect, Config: { ...config, Env: env } };
+}
+
 export function createDockerClient(options: DockerClientOptions): DockerClient {
   const { socketPath, apiVersion = '1.47' } = options;
 
@@ -197,6 +212,17 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
         Config: { Image: r.Config.Image, Labels: r.Config.Labels ?? {} },
         HostConfig: { Memory: r.HostConfig.Memory, PortBindings: r.HostConfig.PortBindings },
       };
+    },
+
+    async inspectContainerFull(id) {
+      const r = await request('GET', `/containers/${encodeURIComponent(id)}/json`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      const raw = r.json;
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+        throw new Error('unexpected Docker inspect response');
+      }
+      return maskInspectEnv(raw as Record<string, unknown>);
     },
 
     async createContainer(name, body) {

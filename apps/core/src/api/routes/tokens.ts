@@ -44,7 +44,7 @@ export function registerTokenRoutes(app: FastifyInstance, getAccess: () => Acces
   server.post(
     '/tokens',
     {
-      config: { auth: 'session' },
+      config: { auth: 'session', revealsSecret: true },
       schema: {
         body: CreateTokenRequestSchema,
         response: {

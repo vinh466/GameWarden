@@ -31,6 +31,7 @@ export const vi: Dictionary = {
   'error.not-running': 'Máy chủ không đang chạy.',
   'error.payload-too-large': 'Yêu cầu quá lớn.',
   'error.port-conflict': 'Cổng đó đang được sử dụng.',
+  'error.runtime-unavailable': 'Môi trường chạy container không khả dụng.',
   'error.setup-done': 'Thiết lập đã hoàn tất.',
   'error.too-many-attempts': 'Quá nhiều lần thử. Hãy thử lại sau.',
   'error.unauthenticated': 'Vui lòng đăng nhập.',

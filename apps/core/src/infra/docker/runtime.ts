@@ -115,6 +115,24 @@ export class DockerRuntime implements NodeRuntime {
     return instances;
   }
 
+  async inspect(instanceId: string): Promise<Record<string, unknown> | null> {
+    const name = this.containerName(instanceId);
+    let inspect: Record<string, unknown>;
+    try {
+      inspect = await this.client.inspectContainerFull(name);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+    const config = inspect.Config;
+    if (config === null || typeof config !== 'object' || Array.isArray(config)) return null;
+    const labels = (config as Record<string, unknown>).Labels;
+    if (labels === null || typeof labels !== 'object' || Array.isArray(labels)) return null;
+    const owned = labels as Record<string, unknown>;
+    if (owned[CORE_LABEL] !== this.coreId || owned[INSTANCE_LABEL] !== instanceId) return null;
+    return inspect;
+  }
+
   async ensure(instanceId: string, spec: ContainerSpec): Promise<{ recreated: boolean }> {
     const name = this.containerName(instanceId);
     const hash = specHash(spec);

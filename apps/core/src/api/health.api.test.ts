@@ -35,8 +35,8 @@ describe('health API', () => {
     });
   });
 
-  it('refuses to build production without access, core and catalog', () => {
-    expect(() => buildServer({ config: testConfig() })).toThrow(/requires access, core, catalog/);
+  it('refuses to build production without access, core, catalog, logRing and doctor', () => {
+    expect(() => buildServer({ config: testConfig() })).toThrow(/requires access, core, catalog, logRing, doctor/);
   });
 
   it('GET /api/v1/openapi.json serves the generated OpenAPI 3.1 document', async () => {

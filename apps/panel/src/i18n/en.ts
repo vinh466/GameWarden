@@ -29,6 +29,7 @@ export const en = {
   'error.not-running': 'The server is not running.',
   'error.payload-too-large': 'The request is too large.',
   'error.port-conflict': 'That port is already in use.',
+  'error.runtime-unavailable': 'The container runtime is not available.',
   'error.setup-done': 'Setup has already been completed.',
   'error.too-many-attempts': 'Too many attempts. Try again later.',
   'error.unauthenticated': 'Please sign in.',

@@ -15,12 +15,14 @@ import {
 
 import type { AccessService } from '../app/access.ts';
 import type { Core } from '../app/core.ts';
+import type { Doctor, LogRingReader } from '../app/ports.ts';
 import type { AdapterCatalog } from '../app/reads.ts';
 import type { Config } from '../config.ts';
 import { redact, redactSecrets } from '../shared/redact.ts';
 import { registerAccessHooks } from './auth.ts';
 import { registerErrorHandler } from './errors.ts';
 import { registerConsoleRoutes } from './routes/console.ts';
+import { registerDebugRoutes } from './routes/debug.ts';
 import { registerEventRoutes } from './routes/events.ts';
 import { registerAdapterRoutes } from './routes/adapters.ts';
 import { registerActivityRoutes } from './routes/activity.ts';
@@ -33,6 +35,13 @@ import { registerTokenRoutes } from './routes/tokens.ts';
 import { registerSseLifecycle } from './sse.ts';
 import { registerStatic } from './static.ts';
 
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** Only reveal (secret) and token creation carry a secret on purpose; every other response is redacted. */
+    revealsSecret?: boolean;
+  }
+}
+
 export interface ServerDeps {
   config: Config;
   logger?: FastifyBaseLogger;
@@ -41,7 +50,9 @@ export interface ServerDeps {
   access?: AccessService | (() => AccessService | undefined);
   core?: Core | (() => Core | undefined);
   catalog?: AdapterCatalog | (() => AdapterCatalog | undefined);
-  /** Tests and `gen.ts` only: production must wire access, core and catalog or fail at startup. */
+  logRing?: LogRingReader | (() => LogRingReader | undefined);
+  doctor?: Doctor | (() => Doctor | undefined);
+  /** Tests and `gen.ts` only: production must wire access, core, catalog, logRing and doctor or fail at startup. */
   allowUnconfigured?: boolean;
   /** The built panel directory; tests pass their own so the result does not depend on a local build. */
   panelDist?: string;
@@ -53,6 +64,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (deps.access === undefined) missing.push('access');
     if (deps.core === undefined) missing.push('core');
     if (deps.catalog === undefined) missing.push('catalog');
+    if (deps.logRing === undefined) missing.push('logRing');
+    if (deps.doctor === undefined) missing.push('doctor');
     if (missing.length > 0) {
       throw new Error(
         `buildServer requires ${missing.join(', ')} in production; pass allowUnconfigured only for gen.ts and tests`,
@@ -123,18 +136,24 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (!catalog) throw new Error('Adapter catalog is not configured');
     return catalog;
   };
+  const getLogRing = (): LogRingReader => {
+    const logRing = typeof deps.logRing === 'function' ? deps.logRing() : deps.logRing;
+    if (!logRing) throw new Error('Log ring is not configured');
+    return logRing;
+  };
+  const getDoctor = (): Doctor => {
+    const doctor = typeof deps.doctor === 'function' ? deps.doctor() : deps.doctor;
+    if (!doctor) throw new Error('Doctor is not configured');
+    return doctor;
+  };
   registerAccessHooks(app, { config, getAccess });
   registerSseLifecycle(app);
 
-  // Every response passes redactSecrets(), except the two that carry a secret on purpose (reveal, token creation),
-  // which set `cache-control: no-store`.
-  app.addHook('onSend', async (_request, reply, payload) => {
-    if (
-      String(reply.getHeader('cache-control') ?? '')
-        .toLowerCase()
-        .includes('no-store')
-    )
-      return payload;
+  // Every response passes redactSecrets(), except the two that carry a secret on purpose (reveal, token creation).
+  // Those routes set `config: { revealsSecret: true }` and `cache-control: no-store`; the header alone never skips
+  // redaction (a fail-closed rule).
+  app.addHook('onSend', async (request, reply, payload) => {
+    if (request.routeOptions.config.revealsSecret === true) return payload;
     if (typeof payload !== 'string' || payload.length === 0) return payload;
     const contentType = String(reply.getHeader('content-type') ?? '');
     if (contentType.includes('json')) {
@@ -169,6 +188,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       registerInstanceRoutes(api, getCore);
       registerJobRoutes(api, getCore);
       registerActivityRoutes(api, getCore);
+      registerDebugRoutes(api, { config, getCore, getCatalog, getLogRing, getDoctor });
       registerEventRoutes(api, config, getCore, getAccess);
       registerConsoleRoutes(api, getCore, getAccess);
       api.get('/openapi.json', { config: { auth: 'public' }, schema: { hide: true } }, () => app.swagger());
