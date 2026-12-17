@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# verify.sh: the orchestrator's verify step for one packet worktree, as one command that fails loudly.
+# Part of the orchestration flow in docs/guides/orchestrating.md (loop step 4). Run from anywhere in the repository.
+#
+#   scripts/orchestrator/verify.sh <packet-id> [--docker]
+#
+# Checks, in order, and stops at the first failure (exit 1):
+#   1. the worker's report says "Status: done";
+#   2. the branch is not behind origin/main (else: merge or rebase first, then run `pnpm gen` and verify again);
+#   3. pnpm install --frozen-lockfile, pnpm check, and with --docker pnpm test:docker;
+#   4. nothing left by the tests: no container or volume whose Core-id label starts with "test-";
+#   5. the worktree is clean afterwards (generated files unchanged).
+# Prints the diff stat and any package.json / lockfile change for the Paths and dependency review, which stay manual.
+set -euo pipefail
+
+[[ $# -ge 1 ]] || { echo "usage: $0 <packet-id> [--docker]" >&2; exit 2; }
+id="$1"; docker_tier="${2:-}"
+root="$(git rev-parse --show-toplevel)"
+root="$(git -C "$root" worktree list --porcelain | awk 'NR==1 {print $2}')"
+wt="$root/.worktrees/$id"
+[[ -d "$wt" ]] || { echo "no worktree: $wt" >&2; exit 2; }
+cd "$wt"
+
+node26="$(ls -d "$HOME"/.nvm/versions/node/v26.* 2>/dev/null | sort -V | tail -1 || true)"
+[[ -n "$node26" ]] && export PATH="$node26/bin:$PATH"
+logs="$root/.orchestrator/runs"; mkdir -p "$logs"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+
+fail() { echo "✗ $*" >&2; exit 1; }
+step() { echo "→ $*"; }
+
+step "report"
+grep -q '^Status: done' .orchestrator/report.md 2>/dev/null || fail "report missing or not 'Status: done'"
+
+step "behind origin/main?"
+git fetch -q origin main
+behind="$(git rev-list --count HEAD..origin/main)"
+[[ "$behind" == 0 ]] || fail "branch is $behind commit(s) behind origin/main: merge or rebase, run pnpm gen, verify again"
+
+step "install"
+pnpm install --frozen-lockfile >"$logs/$id-$stamp-install.log" 2>&1 || fail "frozen install (log: $logs/$id-$stamp-install.log)"
+
+step "pnpm check"
+pnpm check >"$logs/$id-$stamp-check.log" 2>&1 || { tail -30 "$logs/$id-$stamp-check.log" >&2; fail "pnpm check"; }
+grep -E '^\s+Tests ' "$logs/$id-$stamp-check.log" | tail -1
+
+if [[ "$docker_tier" == "--docker" ]]; then
+  step "pnpm test:docker"
+  pnpm test:docker >"$logs/$id-$stamp-docker.log" 2>&1 || { tail -30 "$logs/$id-$stamp-docker.log" >&2; fail "pnpm test:docker"; }
+  grep -E '^\s+Tests ' "$logs/$id-$stamp-docker.log" | tail -1
+  step "leftovers"
+  label=io.github.vinh466.gamewarden.core
+  left="$(docker ps -a --filter "label=$label" --format "{{.Label \"$label\"}} {{.Names}}" | awk '$1 ~ /^test-/' || true)"
+  left+="$(docker volume ls --filter "label=$label" --format "{{.Label \"$label\"}} {{.Name}}" | awk '$1 ~ /^test-/' || true)"
+  [[ -z "$left" ]] || { echo "$left" >&2; fail "test resources left behind"; }
+fi
+
+step "clean worktree"
+[[ -z "$(git status --porcelain -- . ':!.orchestrator')" ]] || { git status --short >&2; fail "worktree changed by the checks (stale generated file?)"; }
+
+echo; git diff --stat origin/main...HEAD | tail -25
+deps="$(git diff origin/main...HEAD -- '**/package.json' package.json pnpm-lock.yaml | grep -E '^[+-]\s+"[@a-z]' || true)"
+[[ -z "$deps" ]] || { echo; echo "package.json changes (check against ADR-0012):"; echo "$deps"; }
+echo; echo "✓ verify $id passed"

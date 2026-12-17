@@ -46,6 +46,13 @@ counts (it was missed once, 2026-12-17).
 
 ## The loop, per packet
 
+0. **Preflight**, once per batch of packets about to start: a Claude reviewer (read-only) reads those packets against
+   the merged code, the architecture pages and the pinned versions, and lists gaps an implementer would fill wrongly
+   (fail-open defaults, auth per endpoint, secrets per channel, Docker 28 vs 29, leaks, contradictions with merged
+   code, tests that pass without proving anything). The orchestrator decides each item, writes a "Preflight
+   additions" section into the packets (raising Risk where the rule above says so) and merges it as a docs PR before
+   dispatch. In M2 most blockers were spec gaps, and the preflights of 2026-12-17 found three fail-open defaults
+   before any code was written.
 1. **Pick**: the next packets whose dependencies are merged (milestone `plan.md` order). Add a ledger line.
 2. **Brief**: `node scripts/orchestrator/make-brief.ts <id> [--claude] [--rulings <file>]` fills
    `worker-brief.md` from the packet header into `.orchestrator/briefs/<id>.md`; `--claude` adds the worktree path,
@@ -56,15 +63,26 @@ counts (it was missed once, 2026-12-17).
    - Claude Code: the Agent tool with the brief as prompt plus "Work only in `<repo>/.worktrees/<id>`" (create the
      worktree first with `git worktree add -b <branch> .worktrees/<id> origin/main`), model `sonnet`, in the
      background.
-4. **Verify** in the worktree, never trusting the report alone: `.orchestrator/report.md` says `done`;
-   `pnpm install --frozen-lockfile && pnpm check` (and `pnpm test:docker` when the packet says so) pass; the diff
-   (`git diff --stat origin/main...HEAD`) stays inside the packet's **Paths**; no new dependency outside ADR-0012.
+4. **Verify** in the worktree, never trusting the report alone: `scripts/orchestrator/verify.sh <id> [--docker]`
+   checks the report says `done`, the branch is not behind `origin/main`, the frozen install, `pnpm check` (and
+   `pnpm test:docker` with no test resources left), and a clean worktree afterwards; it stops at the first failure.
+   Then read its diff stat and package changes: the diff stays inside the packet's **Paths**; no new dependency
+   outside ADR-0012. Never hand-chain checks with `;`: on 2026-12-18 a PR was opened after a red check that way.
 5. **Fail first**: for a fix round of a bug, put the old file back for a moment and see the new test fail, then
-   restore it (the M2-05 queue race test was checked this way).
+   restore it (the M2-05 queue race test was checked this way). A mutated run of code that spawns processes can
+   leave one behind (it did on 2026-12-18): afterwards check `pgrep -af apps/core/src/main.ts` and Docker by the test
+   Core id.
 6. **Review** per Routing, against the packet's Spec and Tests and the [reviewing](implementing.md#reviewing-a-packet)
-   checklist. Findings go into a fix brief (`.orchestrator/briefs/<id>-fix<n>.md`: only the findings, each with file,
+   checklist. A test of a guard (auth, redaction, ownership, fail-closed defaults) counts only if it fails with the
+   guard turned off; the reviewer checks this (the M2-09 redaction test passed with redaction removed). For packets
+   that wire a runtime path end to end (API, reconciler, streams), the orchestrator also runs Core against real
+   Docker; since M2-11 the e2e suite in `pnpm test:docker` does this. For panel packets the orchestrator runs the
+   packet's manual steps in headless Chrome against a real Core (test Core id, temporary data folder), with
+   `playwright-core` installed outside the repository, until M4-07 brings Playwright into it; on M4-02 this checked
+   the flow but missed the wording of an error, so assert visible text too. Findings go into a fix brief (`.orchestrator/briefs/<id>-fix<n>.md`: only the findings, each with file,
    problem and expected behaviour) and back to step 3.
-7. **Ship**: merge `origin/main` into the branch; add one commit that sets the packet's state to `done (date)` in the
+7. **Ship**: merge `origin/main` into the branch, run `pnpm gen` and `verify.sh` again (a rebase over a contract
+   change left the panel's generated types stale on 2026-12-18); add one commit that sets the packet's state to `done (date)` in the
    milestone `plan.md` and appends the report's log entry (with worker, model and rounds) to `log.md`; push; open
    the PR with the report as body (PR template fields); then `scripts/orchestrator/ship.sh <pr>`, which waits for
    the checks and squash-merges only when every check passed (it also removes the local branch and its worktree).
@@ -102,3 +120,4 @@ so, and writes a lesson in [lessons](../lessons.md) when one generalises to othe
 | Milestone | Packets (opencode / Claude) | First-pass rate | Avg rounds | Caught by review | Changes made |
 | --- | --- | --- | --- | --- | --- |
 | M1 (2026-12-17) | 7 (6 packets + R-01) / 0 | 4 of 7 | 1.4 | 3 should-fix bugs, all by the Claude reviewer on medium-risk packets (non-transactional SQLite migrations, a Docker `ARG` cache bust worth ~250 MB per `edge` build, release asset names GitHub renames); CI never failed | `check-docs` skips worktrees; the dispatch script prints durations; Paths compared file by file before parallel dispatch; a `shared` layer for redaction; worker time ~63 min total |
+| M2 (2026-12-18) | 12 (11 packets + FIX-1): 7 / 5 | 1 of 12 | 2.2 | 5 blockers, all by Claude reviewers: volumes matched by name (could purge a foreign volume), an access guard failing open, console lines lost on resume, an unhandled rejection crashing Core, an e2e helper leaking a live Core on failure; plus a redaction test that passed with redaction removed. The orchestrator's real-Docker smoke found an empty-body 400. CI caught Docker 28 vs 29 once, after a bad merge | `ship.sh` (merge gate as a script), spec preflight before each batch, the guard-off rule for security tests, `verify.sh`, Claude workers briefed by file; Claude workers took 4–13 min a round, opencode 8–33, and both needed a fix round about as often, so routing by risk buys speed and depth of reasoning, not a first pass |

@@ -32,3 +32,10 @@ follow-ups.
   and in with `next`, open redirect refused, throttling after five wrong passwords, banner on Core restart, `lang`)
   and added `aria-invalid` to password inputs, which Mantine 9.9 `PasswordInput` does not set. Worker: opencode
   `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 11 + 6 min).
+
+- **2026-12-18.** Second spec preflight, for M4-04 to M4-07, against the merged M4-01/M4-02 code and Core. Main
+  finds: Mantine 9.9's default colours fail AA contrast on every page (a theme fix lands in M4-04), pre-filled port
+  defaults would make a second create fail with `port-conflict` (inputs now start empty, Core proposes), a reveal
+  done as a query would re-send on every `hello` and log a reveal each time, a new console stream replays the ring
+  without a reset, and the e2e runner needs the setup token without Core's helper using it. The orchestrator decided
+  each ("Preflight additions" in the packets), including a confirmation before cancelling a running install.

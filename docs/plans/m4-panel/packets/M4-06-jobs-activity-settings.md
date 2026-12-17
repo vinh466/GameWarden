@@ -40,6 +40,20 @@ host doctor.
 
 - Started and duration come from `createdAt`, `startedAt` and `finishedAt` on `JobSummary` (added in M2-09).
 
+Added 2026-12-18 after a second spec review against the merged M4-01/M4-02 code and Core:
+
+- Contradiction resolved: the job drawer reads `queryKeys.job(id)` in the `{ job, log }` shape and never refetches on
+  `job.log` (merged `events.ts` appends lines by `seq`). The drawer opens from `/jobs?job=<id>`.
+- Pure, tested `canCancel(job)`: `queued`, or `running` with kind `install` or `update-image`. Cancelling a running
+  `install` or `update-image` asks for confirmation (it stops that job's container, REQ-QUAL-004); a queued job cancels
+  without asking. `409 not-cancellable` shows as a notification.
+- Tokens have no live events: invalidate `queryKeys.tokens` after create and revoke; the new token lives only in
+  modal state (mutation `gcTime: 0`, `reset()` on close) and is shown once; revoked tokens have no Revoke button.
+- Doctor: regenerate `schema.d.ts` after M3-03 merges (`debug/doctor` is not in it yet). Check titles are i18n keys
+  `doctor.<id>`; `detail` and `fix` come from Core in English.
+- Activity: map actors (`operator`, `system`, `scheduler`, `token:<name>`); for every action, a test renders a sample
+  with Core's real `details` and asserts no `{…}` placeholder is left; an unknown action falls back to the raw text.
+
 ## Out of scope
 
 - Dev mode switch (REQ-AG-005, `NEXT`).

@@ -47,6 +47,33 @@ passwords on request, and a safe delete.
 - `pnpm check` passes; in the PR, a fake-game run: console shows the ready line, `save` typed and echoed, settings
   changed and applied after restart, a delete with purge.
 
+## Preflight additions (2026-12-18)
+
+Decided by the orchestrator after a spec review against the merged M4-01/M4-02 code and Core; they override the Spec
+above where they differ.
+
+- Reveal is never a `useQuery`: every `hello` invalidates all queries, which would send the reveal POST again and
+  write another `secret.revealed` activity row. Call the client directly; keep the value only in component state;
+  clear it after 30 s and on unmount; the mutation uses `gcTime: 0`.
+- `PATCH`, start and stop return the summary only: never write it over the `queryKeys.instance(id)` cache (the detail
+  shape is larger); merge the summary fields or invalidate.
+- Settings: the detail has no manifest; load `GET /adapters/{adapterId}` (`queryKeys.adapter(id)`). When `manifest` is
+  null or the answer is 404, show "adapter not loaded" and disable the form. Save sends only the changed keys and is
+  disabled while the form is unchanged or an exclusive job runs (`409 busy` still handled).
+- Console stream: clear the ring before each new `EventSource` (a new stream replays the ring with no `reset`
+  first); an EventSource closed for good (401, 404, or 502 from the Vite proxy while Core restarts) reopens after 3 s
+  as M4-02 does, unless the instance is gone; the console tab uses `keepMounted={false}` and the stream closes on
+  unmount. Test that a fresh connection clears the ring.
+- Console input: visible only when `console.stdin`; enabled only in `running`/`starting`; `maxLength` 1000, no line
+  breaks, Enter on an empty line does nothing; lines render as plain text (never HTML).
+- Delete: send the typed value as `confirmName` exactly; the enable rule is a pure, tested `canDelete()`; a purge
+  refused with `adapter-missing` says to delete without purging.
+- When the instance leaves the list (`instance.removed`) or its detail answers 404, show "Server deleted" with a link
+  to the dashboard.
+- The active-job link is `/jobs?job=<id>` (M4-06 reads that search parameter); "health" means the `unhealthy` flag;
+  `faultedReason` maps to keys `faulted.<reason>`, falling back to the raw text.
+- Copy buttons reuse `src/lib/clipboard.ts` from M4-03; the theme and `queryKeys` from M4-04.
+
 ## Out of scope
 
 - Schedules and image update UI (M5-02, M5-03).
