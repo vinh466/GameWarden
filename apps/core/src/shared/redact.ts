@@ -23,20 +23,30 @@ function isPlainObject(value: object): boolean {
   return prototype === Object.prototype || prototype === null;
 }
 
-export function redact<T>(value: T): T {
+function transform<T>(value: T, maskKeys: boolean): T {
   if (typeof value === 'string') {
     return replaceSecrets(value) as T;
   }
   if (Array.isArray(value)) {
     const items = value as unknown[];
-    return items.map((item) => redact(item)) as T;
+    return items.map((item) => transform(item, maskKeys)) as T;
   }
   if (value !== null && typeof value === 'object' && isPlainObject(value)) {
     const result: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value)) {
-      result[key] = SENSITIVE_KEY.test(key) ? MASK : redact(entry);
+      result[key] = maskKeys && SENSITIVE_KEY.test(key) ? MASK : transform(entry, maskKeys);
     }
     return result as T;
   }
   return value;
+}
+
+/** Logs and stored detail values: registered secret values plus values under password/secret/token keys. */
+export function redact<T>(value: T): T {
+  return transform(value, true);
+}
+
+/** API responses, events and MCP results: registered secret values only; field names are left alone. */
+export function redactSecrets<T>(value: T): T {
+  return transform(value, false);
 }

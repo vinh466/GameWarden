@@ -138,7 +138,7 @@ refused with `409 busy` and the job's id (REQ-VIS-003).
 | `stop` | installed | Desired `stopped`; queue `converge` | busy |
 | `restart` | `running` or `starting` | Desired `running`; queue `restart` | `409 not-running`; busy |
 | `update` (settings, ports) | not busy | Save; applied by recreating the container at the next start | `409 port-conflict`; busy |
-| `delete` | always | Cancel queued work; queue `delete` (purge only with the instance's name typed) | `400 confirm-name` |
+| `delete` | always | Cancel queued work; queue `delete` (purge only with the instance's name typed, and only when the adapter is loaded) | `400 confirm-name`; `409 adapter-missing` when purging with the adapter not loaded (before anything is queued; the job level stays as a second guard) |
 
 Two quick clicks, start then stop, leave the instance stopped: `converge` reads the desired state when it runs, not
 when it was queued (REQ-LC-006).
@@ -165,7 +165,8 @@ it.
 
 A job is a row (`job`) with log lines (`job_log`), created when its work starts or is queued. States: `queued`,
 `running`, `succeeded`, `failed`, `cancelled`. Each job has an `AbortSignal`; steps check it between steps and pass it
-to Docker calls. Cancel works on `queued` jobs and on `install` and `update-image` while they pull or wait for health.
+to Docker calls. Cancel works on `queued` jobs and on `install` and `update-image` while they pull or wait for health;
+any other job, or a finished one, answers `409 not-cancellable`.
 
 | Kind | Steps | Failure handling |
 | --- | --- | --- |

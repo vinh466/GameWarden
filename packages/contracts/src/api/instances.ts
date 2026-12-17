@@ -1,0 +1,104 @@
+import { z } from 'zod';
+
+import { InstanceSummarySchema } from '../events.ts';
+
+export const SettingValueSchema = z.union([z.string(), z.number(), z.boolean()]);
+export type SettingValue = z.infer<typeof SettingValueSchema>;
+
+export const MemoryLimitSchema = z.string().regex(/^\d+[mg]$/, 'must match ^\\d+[mg]$');
+
+export const InstanceIdParamsSchema = z.object({
+  id: z.string().min(1),
+});
+export type InstanceIdParams = z.infer<typeof InstanceIdParamsSchema>;
+
+export const InstanceActionParamsSchema = z.object({
+  id: z.string().min(1),
+  action: z.enum(['start', 'stop', 'restart', 'install']),
+});
+export type InstanceActionParams = z.infer<typeof InstanceActionParamsSchema>;
+
+export const CreateInstanceRequestSchema = z.object({
+  name: z.string().min(1),
+  adapterId: z.string().min(1),
+  ports: z.record(z.string(), z.number().int().min(1).max(65535)).optional(),
+  settings: z.record(z.string(), SettingValueSchema).optional(),
+  secrets: z.record(z.string(), z.string()).optional(),
+  startAfterInstall: z.boolean().optional(),
+  memoryLimit: MemoryLimitSchema.optional(),
+});
+export type CreateInstanceRequest = z.infer<typeof CreateInstanceRequestSchema>;
+
+export const UpdateInstanceRequestSchema = z.object({
+  settings: z.record(z.string(), SettingValueSchema).optional(),
+  ports: z.record(z.string(), z.number().int().min(1).max(65535)).optional(),
+  memoryLimit: MemoryLimitSchema.nullable().optional(),
+});
+export type UpdateInstanceRequest = z.infer<typeof UpdateInstanceRequestSchema>;
+
+export const DeleteInstanceRequestSchema = z.object({
+  purge: z.boolean(),
+  confirmName: z.string().optional(),
+});
+export type DeleteInstanceRequest = z.infer<typeof DeleteInstanceRequestSchema>;
+
+export const InstanceListResponseSchema = z.object({
+  instances: z.array(InstanceSummarySchema),
+});
+export type InstanceListResponse = z.infer<typeof InstanceListResponseSchema>;
+
+export const InstanceResponseSchema = z.object({
+  instance: InstanceSummarySchema,
+});
+export type InstanceResponse = z.infer<typeof InstanceResponseSchema>;
+
+export const CreateInstanceResponseSchema = z.object({
+  instance: InstanceSummarySchema,
+  jobId: z.string(),
+});
+export type CreateInstanceResponse = z.infer<typeof CreateInstanceResponseSchema>;
+
+export const SecretKeySchema = z.object({
+  key: z.string(),
+  env: z.string(),
+});
+export type SecretKey = z.infer<typeof SecretKeySchema>;
+
+export const InstanceDetailSchema = InstanceSummarySchema.extend({
+  settings: z.record(z.string(), SettingValueSchema),
+  secretKeys: z.array(SecretKeySchema),
+  crash: z.object({
+    count: z.number().int(),
+    nextRestartAt: z.string().nullable(),
+    lastExitCode: z.number().int().nullable(),
+    lastExitAt: z.string().nullable(),
+  }),
+  faultedReason: z.string().nullable(),
+  installedAt: z.string().nullable(),
+  buildId: z.string().nullable(),
+  memoryLimit: z.string().nullable(),
+  imageUpdateAvailable: z.boolean(),
+  console: z.object({ stdin: z.boolean() }),
+});
+export type InstanceDetail = z.infer<typeof InstanceDetailSchema>;
+
+export const InstanceDetailResponseSchema = z.object({
+  instance: InstanceDetailSchema,
+});
+export type InstanceDetailResponse = z.infer<typeof InstanceDetailResponseSchema>;
+
+export const RevealSecretParamsSchema = z.object({
+  id: z.string().min(1),
+  key: z.string().min(1),
+});
+export type RevealSecretParams = z.infer<typeof RevealSecretParamsSchema>;
+
+export const RevealSecretResponseSchema = z.object({
+  value: z.string(),
+});
+export type RevealSecretResponse = z.infer<typeof RevealSecretResponseSchema>;
+
+export const JobIdResponseSchema = z.object({
+  jobId: z.string(),
+});
+export type JobIdResponse = z.infer<typeof JobIdResponseSchema>;

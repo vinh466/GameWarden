@@ -9,12 +9,18 @@ import {
 } from 'fastify-type-provider-zod';
 
 import type { AccessService } from '../app/access.ts';
+import type { Core } from '../app/core.ts';
+import type { AdapterCatalog } from '../app/reads.ts';
 import type { Config } from '../config.ts';
-import { redact } from '../shared/redact.ts';
+import { redact, redactSecrets } from '../shared/redact.ts';
 import { registerAccessHooks } from './auth.ts';
 import { registerErrorHandler } from './errors.ts';
+import { registerAdapterRoutes } from './routes/adapters.ts';
+import { registerActivityRoutes } from './routes/activity.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerHealthRoutes } from './routes/health.ts';
+import { registerInstanceRoutes } from './routes/instances.ts';
+import { registerJobRoutes } from './routes/jobs.ts';
 import { registerSetupRoutes } from './routes/setup.ts';
 import { registerTokenRoutes } from './routes/tokens.ts';
 import { registerStatic } from './static.ts';
@@ -23,6 +29,8 @@ export interface ServerDeps {
   config: Config;
   logger?: FastifyBaseLogger;
   access?: AccessService | (() => AccessService | undefined);
+  core?: Core | (() => Core | undefined);
+  catalog?: AdapterCatalog | (() => AdapterCatalog | undefined);
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -64,7 +72,38 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (!access) throw new Error('Access service is not configured');
     return access;
   };
+  const getCore = (): Core => {
+    const core = typeof deps.core === 'function' ? deps.core() : deps.core;
+    if (!core) throw new Error('Core is not configured');
+    return core;
+  };
+  const getCatalog = (): AdapterCatalog => {
+    const catalog = typeof deps.catalog === 'function' ? deps.catalog() : deps.catalog;
+    if (!catalog) throw new Error('Adapter catalog is not configured');
+    return catalog;
+  };
   registerAccessHooks(app, { config, getAccess });
+
+  // Every response passes redactSecrets(), except the two that carry a secret on purpose (reveal, token creation),
+  // which set `cache-control: no-store`.
+  app.addHook('onSend', async (_request, reply, payload) => {
+    if (
+      String(reply.getHeader('cache-control') ?? '')
+        .toLowerCase()
+        .includes('no-store')
+    )
+      return payload;
+    if (typeof payload !== 'string' || payload.length === 0) return payload;
+    const contentType = String(reply.getHeader('content-type') ?? '');
+    if (contentType.includes('json')) {
+      try {
+        return JSON.stringify(redactSecrets(JSON.parse(payload) as unknown));
+      } catch {
+        return redactSecrets(payload);
+      }
+    }
+    return redactSecrets(payload);
+  });
 
   app.register(fastifySwagger, {
     openapi: {
@@ -84,6 +123,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       registerSetupRoutes(api, getAccess);
       registerAuthRoutes(api, getAccess);
       registerTokenRoutes(api, getAccess);
+      registerAdapterRoutes(api, getCatalog);
+      registerInstanceRoutes(api, getCore);
+      registerJobRoutes(api, getCore);
+      registerActivityRoutes(api, getCore);
       api.get('/openapi.json', { config: { auth: 'public' }, schema: { hide: true } }, () => app.swagger());
     },
     { prefix: '/api/v1' },

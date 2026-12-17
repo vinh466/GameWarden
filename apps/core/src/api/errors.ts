@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 
 import { AppError } from '../app/errors.ts';
-import { redact } from '../shared/redact.ts';
+import { redactSecrets } from '../shared/redact.ts';
 
 export const ERROR_STATUS = {
   invalid: 400,
@@ -13,6 +13,8 @@ export const ERROR_STATUS = {
   csrf: 403,
   'not-found': 404,
   busy: 409,
+  'adapter-missing': 409,
+  'not-cancellable': 409,
   'port-conflict': 409,
   'name-taken': 409,
   'not-installed': 409,
@@ -39,7 +41,7 @@ export function sendError(
   details?: unknown,
 ): FastifyReply {
   const error = details === undefined ? { code, message } : { code, message, details };
-  return reply.code(status).send(redact({ error }));
+  return reply.code(status).send(redactSecrets({ error }));
 }
 
 function issuePath(instancePath: string): string {

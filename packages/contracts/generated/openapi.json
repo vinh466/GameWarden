@@ -8,6 +8,860 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/activity": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instanceId",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "activity": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          },
+                          "actor": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "details": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": {},
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "instanceId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "jobId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "result": {
+                            "enum": [
+                              "ok",
+                              "failed"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "actor",
+                          "action",
+                          "instanceId",
+                          "jobId",
+                          "result",
+                          "details"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "activity"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/adapters": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "adapters": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "errors": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "message": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "path",
+                                "message"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "enum": [
+                              "builtin",
+                              "local"
+                            ],
+                            "type": "string"
+                          },
+                          "supportLevel": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "L0",
+                                  "L1",
+                                  "L2",
+                                  "L3"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "valid": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "supportLevel",
+                          "source",
+                          "valid",
+                          "errors"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "adapters"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/adapters/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "adapter": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "errors": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "message": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "message"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "manifest": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "description": "GameWarden adapter manifest.",
+                              "properties": {
+                                "backups": {
+                                  "additionalProperties": false,
+                                  "description": "Where the game stores backups and saves.",
+                                  "properties": {
+                                    "gameBackupPaths": {
+                                      "description": "Paths of backups the game makes, relative to the data volume.",
+                                      "items": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "type": "array"
+                                    },
+                                    "savePaths": {
+                                      "description": "Paths of world saves, relative to the data volume.",
+                                      "items": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "type": "array"
+                                    }
+                                  },
+                                  "required": [
+                                    "gameBackupPaths",
+                                    "savePaths"
+                                  ],
+                                  "type": "object"
+                                },
+                                "commands": {
+                                  "additionalProperties": false,
+                                  "description": "Image commands Core may run with exec.",
+                                  "properties": {
+                                    "announce": {
+                                      "description": "Command to announce a message.",
+                                      "items": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "minItems": 1,
+                                      "type": "array"
+                                    },
+                                    "players": {
+                                      "description": "Command to list online players.",
+                                      "items": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "minItems": 1,
+                                      "type": "array"
+                                    },
+                                    "updateCheck": {
+                                      "description": "Command to check for an update.",
+                                      "items": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "minItems": 1,
+                                      "type": "array"
+                                    }
+                                  },
+                                  "type": "object"
+                                },
+                                "console": {
+                                  "additionalProperties": false,
+                                  "description": "Console behavior of the game server.",
+                                  "properties": {
+                                    "stdin": {
+                                      "description": "Whether the game reads commands from stdin.",
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "stdin"
+                                  ],
+                                  "type": "object"
+                                },
+                                "env": {
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  },
+                                  "description": "Constant environment variables set on every instance.",
+                                  "propertyNames": {
+                                    "pattern": "^[A-Z][A-Z0-9_]*$",
+                                    "type": "string"
+                                  },
+                                  "type": "object"
+                                },
+                                "id": {
+                                  "description": "Game id, matching its folder or local file name.",
+                                  "pattern": "^[a-z][a-z0-9-]{1,30}$",
+                                  "type": "string"
+                                },
+                                "image": {
+                                  "anyOf": [
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "repository": {
+                                          "description": "Image repository.",
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "version": {
+                                          "description": "Pinned image version.",
+                                          "minLength": 1,
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "repository",
+                                        "version"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "digest": {
+                                          "description": "Pinned image digest.",
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "repository": {
+                                          "description": "Image repository.",
+                                          "minLength": 1,
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "repository",
+                                        "digest"
+                                      ],
+                                      "type": "object"
+                                    }
+                                  ],
+                                  "description": "Container image repository and pinned version or digest."
+                                },
+                                "name": {
+                                  "description": "Display name shown to users.",
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "ports": {
+                                  "description": "Ports the game server exposes.",
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "description": "A port the game server exposes.",
+                                    "properties": {
+                                      "container": {
+                                        "description": "Port inside the container.",
+                                        "maximum": 65535,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "default": {
+                                        "description": "Default host port.",
+                                        "maximum": 65535,
+                                        "minimum": 1024,
+                                        "type": "integer"
+                                      },
+                                      "name": {
+                                        "description": "Port name used by instance settings.",
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "protocol": {
+                                        "description": "Transport protocol of the port.",
+                                        "enum": [
+                                          "tcp",
+                                          "udp"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "publish": {
+                                        "description": "Whether the host port is published.",
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "container",
+                                      "protocol",
+                                      "default",
+                                      "publish"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "readiness": {
+                                  "additionalProperties": false,
+                                  "description": "How long starting may last before it fails.",
+                                  "properties": {
+                                    "timeoutSeconds": {
+                                      "description": "Time allowed to become ready.",
+                                      "maximum": 3600,
+                                      "minimum": 10,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "timeoutSeconds"
+                                  ],
+                                  "type": "object"
+                                },
+                                "resources": {
+                                  "additionalProperties": false,
+                                  "description": "Memory guidance and default limit.",
+                                  "properties": {
+                                    "memoryLimit": {
+                                      "description": "Default container memory limit.",
+                                      "pattern": "^\\d+[mg]$",
+                                      "type": "string"
+                                    },
+                                    "minMemoryMb": {
+                                      "description": "Minimum memory for the game to run.",
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "recommendedMemoryMb": {
+                                      "description": "Memory recommended for a good experience.",
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "type": "object"
+                                },
+                                "schedules": {
+                                  "additionalProperties": false,
+                                  "description": "Recommended schedules for the instance.",
+                                  "properties": {
+                                    "restart": {
+                                      "additionalProperties": false,
+                                      "description": "Recommended daily restart.",
+                                      "properties": {
+                                        "recommendedTime": {
+                                          "description": "Suggested daily restart time.",
+                                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "recommendedTime"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "updateCheck": {
+                                      "additionalProperties": false,
+                                      "description": "Recommended update check interval.",
+                                      "properties": {
+                                        "intervalMinutes": {
+                                          "description": "Suggested minutes between update checks.",
+                                          "maximum": 1440,
+                                          "minimum": 15,
+                                          "type": "integer"
+                                        }
+                                      },
+                                      "required": [
+                                        "intervalMinutes"
+                                      ],
+                                      "type": "object"
+                                    }
+                                  },
+                                  "type": "object"
+                                },
+                                "schemaVersion": {
+                                  "description": "Manifest format version.",
+                                  "enum": [
+                                    2
+                                  ],
+                                  "type": "number"
+                                },
+                                "secrets": {
+                                  "description": "Secrets generated or entered for an instance.",
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "description": "A secret generated or entered for an instance.",
+                                    "properties": {
+                                      "env": {
+                                        "description": "Environment variable the secret sets.",
+                                        "pattern": "^[A-Z][A-Z0-9_]*$",
+                                        "type": "string"
+                                      },
+                                      "generate": {
+                                        "additionalProperties": false,
+                                        "description": "How Core generates the secret.",
+                                        "properties": {
+                                          "length": {
+                                            "description": "Length of the generated secret.",
+                                            "maximum": 64,
+                                            "minimum": 8,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "length"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "key": {
+                                        "description": "Stable secret key.",
+                                        "minLength": 1,
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "key",
+                                      "env"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "settings": {
+                                  "description": "Settings the Operator can change for an instance.",
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "description": "A setting the Operator can change for an instance.",
+                                    "properties": {
+                                      "default": {
+                                        "description": "Value when the setting is not set.",
+                                        "type": [
+                                          "string",
+                                          "number",
+                                          "boolean"
+                                        ]
+                                      },
+                                      "env": {
+                                        "description": "Environment variable the setting sets.",
+                                        "pattern": "^[A-Z][A-Z0-9_]*$",
+                                        "type": "string"
+                                      },
+                                      "help": {
+                                        "additionalProperties": false,
+                                        "description": "Help text shown to users.",
+                                        "properties": {
+                                          "en": {
+                                            "description": "English text.",
+                                            "minLength": 1,
+                                            "type": "string"
+                                          },
+                                          "vi": {
+                                            "description": "Vietnamese text.",
+                                            "minLength": 1,
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "en",
+                                          "vi"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "key": {
+                                        "description": "Stable setting key.",
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "additionalProperties": false,
+                                        "description": "Setting label shown to users.",
+                                        "properties": {
+                                          "en": {
+                                            "description": "English text.",
+                                            "minLength": 1,
+                                            "type": "string"
+                                          },
+                                          "vi": {
+                                            "description": "Vietnamese text.",
+                                            "minLength": 1,
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "en",
+                                          "vi"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "max": {
+                                        "description": "Highest allowed value.",
+                                        "type": "number"
+                                      },
+                                      "maxLength": {
+                                        "description": "Longest allowed text.",
+                                        "maximum": 9007199254740991,
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "min": {
+                                        "description": "Lowest allowed value.",
+                                        "type": "number"
+                                      },
+                                      "options": {
+                                        "description": "Choices of an enum setting.",
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "description": "A choice of an enum setting.",
+                                          "properties": {
+                                            "label": {
+                                              "additionalProperties": false,
+                                              "description": "Option label shown to users.",
+                                              "properties": {
+                                                "en": {
+                                                  "description": "English text.",
+                                                  "minLength": 1,
+                                                  "type": "string"
+                                                },
+                                                "vi": {
+                                                  "description": "Vietnamese text.",
+                                                  "minLength": 1,
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "en",
+                                                "vi"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "value": {
+                                              "description": "Stored value of the option.",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "value",
+                                            "label"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "type": "array"
+                                      },
+                                      "required": {
+                                        "description": "Whether the setting must be set.",
+                                        "type": "boolean"
+                                      },
+                                      "type": {
+                                        "description": "Kind of value the setting accepts.",
+                                        "enum": [
+                                          "string",
+                                          "integer",
+                                          "number",
+                                          "boolean",
+                                          "enum"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "key",
+                                      "type",
+                                      "env",
+                                      "label"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "stop": {
+                                  "additionalProperties": false,
+                                  "description": "How long the container may take to stop.",
+                                  "properties": {
+                                    "timeoutSeconds": {
+                                      "description": "Grace period before Core kills the container.",
+                                      "maximum": 600,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "timeoutSeconds"
+                                  ],
+                                  "type": "object"
+                                },
+                                "supportLevel": {
+                                  "description": "How far GameWarden supports the game.",
+                                  "enum": [
+                                    "L0",
+                                    "L1",
+                                    "L2",
+                                    "L3"
+                                  ],
+                                  "type": "string"
+                                },
+                                "volumes": {
+                                  "description": "Volumes mounted into the game container.",
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "description": "A volume mounted into the game container.",
+                                    "properties": {
+                                      "mountPath": {
+                                        "description": "Path inside the container where the volume is mounted.",
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "description": "Volume name.",
+                                        "pattern": "^[a-z][a-z0-9-]*$",
+                                        "type": "string"
+                                      },
+                                      "purpose": {
+                                        "description": "What the volume holds.",
+                                        "enum": [
+                                          "server",
+                                          "data"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "mountPath",
+                                      "purpose"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                }
+                              },
+                              "required": [
+                                "schemaVersion",
+                                "id",
+                                "name",
+                                "supportLevel",
+                                "image",
+                                "ports",
+                                "volumes",
+                                "settings",
+                                "secrets",
+                                "stop",
+                                "readiness",
+                                "console"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "enum": [
+                            "builtin",
+                            "local"
+                          ],
+                          "type": "string"
+                        },
+                        "supportLevel": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "L0",
+                                "L1",
+                                "L2",
+                                "L3"
+                              ],
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "valid": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "supportLevel",
+                        "source",
+                        "valid",
+                        "errors",
+                        "manifest"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "adapter"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "requestBody": {
@@ -158,6 +1012,1666 @@
                     "version",
                     "revision",
                     "coreId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/instances": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "instances": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "activeJob": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "install",
+                                      "start",
+                                      "stop",
+                                      "restart",
+                                      "delete",
+                                      "update-image",
+                                      "update-check"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "progress": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "step": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "step",
+                                  "progress"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "adapterId": {
+                            "type": "string"
+                          },
+                          "adapterName": {
+                            "type": "string"
+                          },
+                          "connectAddress": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "desired": {
+                            "enum": [
+                              "running",
+                              "stopped"
+                            ],
+                            "type": "string"
+                          },
+                          "flags": {
+                            "items": {
+                              "enum": [
+                                "unhealthy"
+                              ],
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "image": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "ports": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "container": {
+                                  "type": "number"
+                                },
+                                "host": {
+                                  "type": "number"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "protocol": {
+                                  "enum": [
+                                    "tcp",
+                                    "udp"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "host",
+                                "container",
+                                "protocol"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "state": {
+                            "enum": [
+                              "not-installed",
+                              "installing",
+                              "stopped",
+                              "starting",
+                              "running",
+                              "stopping",
+                              "updating",
+                              "faulted"
+                            ],
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "adapterId",
+                          "adapterName",
+                          "state",
+                          "desired",
+                          "flags",
+                          "activeJob",
+                          "ports",
+                          "connectAddress",
+                          "image",
+                          "updatedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "instances"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "adapterId": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "memoryLimit": {
+                    "pattern": "^\\d+[mg]$",
+                    "type": "string"
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "ports": {
+                    "additionalProperties": {
+                      "maximum": 65535,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "secrets": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "settings": {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "startAfterInstall": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "adapterId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "instance": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "activeJob": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "install",
+                                    "start",
+                                    "stop",
+                                    "restart",
+                                    "delete",
+                                    "update-image",
+                                    "update-check"
+                                  ],
+                                  "type": "string"
+                                },
+                                "progress": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "step": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "kind",
+                                "step",
+                                "progress"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "adapterId": {
+                          "type": "string"
+                        },
+                        "adapterName": {
+                          "type": "string"
+                        },
+                        "connectAddress": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "desired": {
+                          "enum": [
+                            "running",
+                            "stopped"
+                          ],
+                          "type": "string"
+                        },
+                        "flags": {
+                          "items": {
+                            "enum": [
+                              "unhealthy"
+                            ],
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "image": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "ports": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "container": {
+                                "type": "number"
+                              },
+                              "host": {
+                                "type": "number"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "protocol": {
+                                "enum": [
+                                  "tcp",
+                                  "udp"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "host",
+                              "container",
+                              "protocol"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "state": {
+                          "enum": [
+                            "not-installed",
+                            "installing",
+                            "stopped",
+                            "starting",
+                            "running",
+                            "stopping",
+                            "updating",
+                            "faulted"
+                          ],
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "adapterId",
+                        "adapterName",
+                        "state",
+                        "desired",
+                        "flags",
+                        "activeJob",
+                        "ports",
+                        "connectAddress",
+                        "image",
+                        "updatedAt"
+                      ],
+                      "type": "object"
+                    },
+                    "jobId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "instance",
+                    "jobId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/instances/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "confirmName": {
+                    "type": "string"
+                  },
+                  "purge": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "purge"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "jobId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "jobId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "instance": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "activeJob": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "install",
+                                    "start",
+                                    "stop",
+                                    "restart",
+                                    "delete",
+                                    "update-image",
+                                    "update-check"
+                                  ],
+                                  "type": "string"
+                                },
+                                "progress": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "step": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "kind",
+                                "step",
+                                "progress"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "adapterId": {
+                          "type": "string"
+                        },
+                        "adapterName": {
+                          "type": "string"
+                        },
+                        "buildId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "connectAddress": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "console": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "stdin": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "stdin"
+                          ],
+                          "type": "object"
+                        },
+                        "crash": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "count": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "lastExitAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lastExitCode": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": -9007199254740991,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "nextRestartAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "nextRestartAt",
+                            "lastExitCode",
+                            "lastExitAt"
+                          ],
+                          "type": "object"
+                        },
+                        "desired": {
+                          "enum": [
+                            "running",
+                            "stopped"
+                          ],
+                          "type": "string"
+                        },
+                        "faultedReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "flags": {
+                          "items": {
+                            "enum": [
+                              "unhealthy"
+                            ],
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "image": {
+                          "type": "string"
+                        },
+                        "imageUpdateAvailable": {
+                          "type": "boolean"
+                        },
+                        "installedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "memoryLimit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "ports": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "container": {
+                                "type": "number"
+                              },
+                              "host": {
+                                "type": "number"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "protocol": {
+                                "enum": [
+                                  "tcp",
+                                  "udp"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "host",
+                              "container",
+                              "protocol"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "secretKeys": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "env": {
+                                "type": "string"
+                              },
+                              "key": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "env"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "settings": {
+                          "additionalProperties": {
+                            "type": [
+                              "string",
+                              "number",
+                              "boolean"
+                            ]
+                          },
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "type": "object"
+                        },
+                        "state": {
+                          "enum": [
+                            "not-installed",
+                            "installing",
+                            "stopped",
+                            "starting",
+                            "running",
+                            "stopping",
+                            "updating",
+                            "faulted"
+                          ],
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "adapterId",
+                        "adapterName",
+                        "state",
+                        "desired",
+                        "flags",
+                        "activeJob",
+                        "ports",
+                        "connectAddress",
+                        "image",
+                        "updatedAt",
+                        "settings",
+                        "secretKeys",
+                        "crash",
+                        "faultedReason",
+                        "installedAt",
+                        "buildId",
+                        "memoryLimit",
+                        "imageUpdateAvailable",
+                        "console"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "instance"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "memoryLimit": {
+                    "anyOf": [
+                      {
+                        "pattern": "^\\d+[mg]$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ports": {
+                    "additionalProperties": {
+                      "maximum": 65535,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "settings": {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "instance": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "activeJob": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "install",
+                                    "start",
+                                    "stop",
+                                    "restart",
+                                    "delete",
+                                    "update-image",
+                                    "update-check"
+                                  ],
+                                  "type": "string"
+                                },
+                                "progress": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "step": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "kind",
+                                "step",
+                                "progress"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "adapterId": {
+                          "type": "string"
+                        },
+                        "adapterName": {
+                          "type": "string"
+                        },
+                        "connectAddress": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "desired": {
+                          "enum": [
+                            "running",
+                            "stopped"
+                          ],
+                          "type": "string"
+                        },
+                        "flags": {
+                          "items": {
+                            "enum": [
+                              "unhealthy"
+                            ],
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "image": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "ports": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "container": {
+                                "type": "number"
+                              },
+                              "host": {
+                                "type": "number"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "protocol": {
+                                "enum": [
+                                  "tcp",
+                                  "udp"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "host",
+                              "container",
+                              "protocol"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "state": {
+                          "enum": [
+                            "not-installed",
+                            "installing",
+                            "stopped",
+                            "starting",
+                            "running",
+                            "stopping",
+                            "updating",
+                            "faulted"
+                          ],
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "adapterId",
+                        "adapterName",
+                        "state",
+                        "desired",
+                        "flags",
+                        "activeJob",
+                        "ports",
+                        "connectAddress",
+                        "image",
+                        "updatedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "instance"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/instances/{id}/actions/{action}": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "start",
+                "stop",
+                "restart",
+                "install"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "instance": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "activeJob": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "install",
+                                    "start",
+                                    "stop",
+                                    "restart",
+                                    "delete",
+                                    "update-image",
+                                    "update-check"
+                                  ],
+                                  "type": "string"
+                                },
+                                "progress": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "step": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "kind",
+                                "step",
+                                "progress"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "adapterId": {
+                          "type": "string"
+                        },
+                        "adapterName": {
+                          "type": "string"
+                        },
+                        "connectAddress": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "desired": {
+                          "enum": [
+                            "running",
+                            "stopped"
+                          ],
+                          "type": "string"
+                        },
+                        "flags": {
+                          "items": {
+                            "enum": [
+                              "unhealthy"
+                            ],
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "image": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "ports": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "container": {
+                                "type": "number"
+                              },
+                              "host": {
+                                "type": "number"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "protocol": {
+                                "enum": [
+                                  "tcp",
+                                  "udp"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "host",
+                              "container",
+                              "protocol"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "state": {
+                          "enum": [
+                            "not-installed",
+                            "installing",
+                            "stopped",
+                            "starting",
+                            "running",
+                            "stopping",
+                            "updating",
+                            "faulted"
+                          ],
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "adapterId",
+                        "adapterName",
+                        "state",
+                        "desired",
+                        "flags",
+                        "activeJob",
+                        "ports",
+                        "connectAddress",
+                        "image",
+                        "updatedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "instance"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "jobId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "jobId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/instances/{id}/secrets/{key}/reveal": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instanceId",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "enum": [
+                "queued",
+                "running",
+                "succeeded",
+                "failed",
+                "cancelled"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "jobs": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "error": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "instanceId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "kind": {
+                            "enum": [
+                              "install",
+                              "start",
+                              "stop",
+                              "restart",
+                              "delete",
+                              "update-image",
+                              "update-check"
+                            ],
+                            "type": "string"
+                          },
+                          "progress": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "enum": [
+                              "queued",
+                              "running",
+                              "succeeded",
+                              "failed",
+                              "cancelled"
+                            ],
+                            "type": "string"
+                          },
+                          "step": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "instanceId",
+                          "kind",
+                          "state",
+                          "step",
+                          "progress",
+                          "error"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "jobs"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "job": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "error": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "message"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "instanceId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
+                          "enum": [
+                            "install",
+                            "start",
+                            "stop",
+                            "restart",
+                            "delete",
+                            "update-image",
+                            "update-check"
+                          ],
+                          "type": "string"
+                        },
+                        "progress": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "enum": [
+                            "queued",
+                            "running",
+                            "succeeded",
+                            "failed",
+                            "cancelled"
+                          ],
+                          "type": "string"
+                        },
+                        "step": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "instanceId",
+                        "kind",
+                        "state",
+                        "step",
+                        "progress",
+                        "error"
+                      ],
+                      "type": "object"
+                    },
+                    "log": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "jobId": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "string"
+                          },
+                          "seq": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "jobId",
+                          "seq",
+                          "at",
+                          "line"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "job",
+                    "log"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "job": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "error": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "message"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "instanceId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
+                          "enum": [
+                            "install",
+                            "start",
+                            "stop",
+                            "restart",
+                            "delete",
+                            "update-image",
+                            "update-check"
+                          ],
+                          "type": "string"
+                        },
+                        "progress": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "enum": [
+                            "queued",
+                            "running",
+                            "succeeded",
+                            "failed",
+                            "cancelled"
+                          ],
+                          "type": "string"
+                        },
+                        "step": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "instanceId",
+                        "kind",
+                        "state",
+                        "step",
+                        "progress",
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "job"
                   ],
                   "type": "object"
                 }

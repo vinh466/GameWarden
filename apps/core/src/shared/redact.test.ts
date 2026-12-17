@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { redact, registerSecret } from './redact.ts';
+import { redact, redactSecrets, registerSecret } from './redact.ts';
 
 describe('redact', () => {
   it('replaces a registered secret inside a nested string and deep-copies', () => {
@@ -51,5 +51,22 @@ describe('redact', () => {
     registerSecret(secret);
 
     expect(redact(`${secret} / ${secret}`)).toBe('•••• / ••••');
+  });
+
+  it('redactSecrets masks registered values but leaves token and secretKeys fields visible', () => {
+    const secret = 'api-secret-7c2b';
+    registerSecret(secret);
+    const input = {
+      token: 'visible-token',
+      secretKeys: [{ key: 'adminPassword', env: `FAKE_${secret}` }],
+      nested: `value ${secret}`,
+    };
+
+    expect(redactSecrets(input)).toEqual({
+      token: 'visible-token',
+      secretKeys: [{ key: 'adminPassword', env: 'FAKE_••••' }],
+      nested: 'value ••••',
+    });
+    expect(input.nested).toBe(`value ${secret}`);
   });
 });
