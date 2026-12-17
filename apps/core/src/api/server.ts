@@ -149,11 +149,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   registerAccessHooks(app, { config, getAccess });
   registerSseLifecycle(app);
 
-  // Every response passes redactSecrets(), except the two that carry a secret on purpose (reveal, token creation).
-  // Those routes set `config: { revealsSecret: true }` and `cache-control: no-store`; the header alone never skips
-  // redaction (a fail-closed rule).
+  // Every response passes redactSecrets(), except successful responses from the two routes that carry a secret on
+  // purpose (reveal, token creation). Those routes set `config: { revealsSecret: true }` and `cache-control:
+  // no-store`; an error reply from them is still redacted (status >= 400 never skips).
   app.addHook('onSend', async (request, reply, payload) => {
-    if (request.routeOptions.config.revealsSecret === true) return payload;
+    if (request.routeOptions.config.revealsSecret === true && reply.statusCode < 400) return payload;
     if (typeof payload !== 'string' || payload.length === 0) return payload;
     const contentType = String(reply.getHeader('content-type') ?? '');
     if (contentType.includes('json')) {

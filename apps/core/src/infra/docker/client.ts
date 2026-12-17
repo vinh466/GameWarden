@@ -76,19 +76,38 @@ function splitImageRef(ref: string): { fromImage: string; tag?: string } {
   return { fromImage: ref, tag: 'latest' };
 }
 
-/** `Config.Env` values never leave infra; keys stay visible so an agent can see what is set. */
-function maskInspectEnv(inspect: Record<string, unknown>): Record<string, unknown> {
+const KEPT_INSPECT_LABELS = new Set([
+  'io.github.vinh466.gamewarden.core',
+  'io.github.vinh466.gamewarden.instance',
+  'io.github.vinh466.gamewarden.managed',
+]);
+
+/** `Config.Env` values and non-Core label values never leave infra; keys stay visible. */
+function maskInspectSecrets(inspect: Record<string, unknown>): Record<string, unknown> {
   const configValue = inspect.Config;
   if (configValue === null || typeof configValue !== 'object' || Array.isArray(configValue)) return inspect;
   const config = configValue as Record<string, unknown>;
+  const next: Record<string, unknown> = { ...config };
+
   const envValue = config.Env;
-  if (!Array.isArray(envValue)) return inspect;
-  const env = envValue.map((entry) => {
-    if (typeof entry !== 'string') return '••••';
-    const equals = entry.indexOf('=');
-    return equals < 0 ? `${entry}=••••` : `${entry.slice(0, equals)}=••••`;
-  });
-  return { ...inspect, Config: { ...config, Env: env } };
+  if (Array.isArray(envValue)) {
+    next.Env = envValue.map((entry) => {
+      if (typeof entry !== 'string') return '••••';
+      const equals = entry.indexOf('=');
+      return equals < 0 ? `${entry}=••••` : `${entry.slice(0, equals)}=••••`;
+    });
+  }
+
+  const labelsValue = config.Labels;
+  if (labelsValue !== null && typeof labelsValue === 'object' && !Array.isArray(labelsValue)) {
+    const labels: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(labelsValue as Record<string, unknown>)) {
+      labels[key] = KEPT_INSPECT_LABELS.has(key) && typeof value === 'string' ? value : '••••';
+    }
+    next.Labels = labels;
+  }
+
+  return { ...inspect, Config: next };
 }
 
 export function createDockerClient(options: DockerClientOptions): DockerClient {
@@ -222,7 +241,7 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
       if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
         throw new Error('unexpected Docker inspect response');
       }
-      return maskInspectEnv(raw as Record<string, unknown>);
+      return maskInspectSecrets(raw as Record<string, unknown>);
     },
 
     async createContainer(name, body) {

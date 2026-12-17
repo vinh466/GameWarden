@@ -5,6 +5,7 @@ import type {
   AdapterSummary,
   DebugConfigResponse,
   DebugConvergeAction,
+  DebugCoreConfig,
   DebugDoctorResponse,
   DebugLogLevel,
   DebugLogsQuery,
@@ -19,7 +20,6 @@ import type {
   SettingValue,
 } from '@gamewarden/contracts';
 
-import type { Config } from '../config.ts';
 import type { ConvergeAction } from '../domain/converge.ts';
 import { redact } from '../shared/redact.ts';
 import { toActivityRow } from './activity.ts';
@@ -283,7 +283,7 @@ export async function debugRuntimeInspect(ctx: AppContext, id: string): Promise<
   return inspect;
 }
 
-export function debugConfig(config: Config, catalog: AdapterCatalog): DebugConfigResponse {
+export function debugConfig(config: DebugCoreConfig, catalog: AdapterCatalog): DebugConfigResponse {
   return { config: { ...config }, adapters: listAdapters(catalog) };
 }
 

@@ -109,7 +109,7 @@ describe('errors and parsing', () => {
     await expect(pending).rejects.toThrow();
   });
 
-  it('inspectContainerFull URL-encodes the id and masks every Config.Env value while keeping keys', async () => {
+  it('inspectContainerFull URL-encodes the id, masks every Config.Env value and masks non-Core labels', async () => {
     handler = (req, res) => {
       expect(req.url).toBe('/v1.47/containers/gw-core-a%2Fweird/json');
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(
@@ -118,7 +118,13 @@ describe('errors and parsing', () => {
           Name: '/gw-core-a-weird',
           Config: {
             Image: 'img',
-            Labels: { a: 'b' },
+            Labels: {
+              'io.github.vinh466.gamewarden.core': 'core-a',
+              'io.github.vinh466.gamewarden.instance': 'weird',
+              'io.github.vinh466.gamewarden.managed': 'true',
+              'io.github.vinh466.gamewarden.spec-hash': 'spec-hash-fnv-value',
+              'com.example.other': 'other-label-value',
+            },
             Env: ['FAKE_WORLD=world', 'NO_EQUALS', 'FAKE_ADMIN_PASSWORD=super-secret'],
           },
           State: { Status: 'running' },
@@ -127,10 +133,19 @@ describe('errors and parsing', () => {
     };
 
     const inspect = await client().inspectContainerFull('gw-core-a/weird');
-    const config = inspect.Config as { Env?: unknown };
+    const config = inspect.Config as { Env?: unknown; Labels?: unknown };
     expect(config.Env).toEqual(['FAKE_WORLD=••••', 'NO_EQUALS=••••', 'FAKE_ADMIN_PASSWORD=••••']);
+    expect(config.Labels).toEqual({
+      'io.github.vinh466.gamewarden.core': 'core-a',
+      'io.github.vinh466.gamewarden.instance': 'weird',
+      'io.github.vinh466.gamewarden.managed': 'true',
+      'io.github.vinh466.gamewarden.spec-hash': '••••',
+      'com.example.other': '••••',
+    });
     expect(JSON.stringify(inspect)).not.toContain('world');
     expect(JSON.stringify(inspect)).not.toContain('super-secret');
+    expect(JSON.stringify(inspect)).not.toContain('spec-hash-fnv-value');
+    expect(JSON.stringify(inspect)).not.toContain('other-label-value');
   });
 
   it('inspectContainerFull rejects a non-object answer', async () => {

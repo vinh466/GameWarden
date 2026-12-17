@@ -38,16 +38,26 @@ describe('debug API against real Docker', { timeout: 90_000 }, () => {
       60_000,
     );
 
+    const containerName = `gw-${core.coreId}-${id}`;
+    const rawInspect = await docker.inspectContainer(containerName);
+    const rawSpecHash = rawInspect.Config.Labels['io.github.vinh466.gamewarden.spec-hash'];
+    expect(rawSpecHash).toBeTruthy();
+
     const inspect = await core.get<DebugRuntimeResponse>(`/api/v1/debug/runtime/${id}`);
-    const config = inspect.Config as { Env?: unknown };
+    const config = inspect.Config as { Env?: unknown; Labels?: unknown };
     expect(Array.isArray(config.Env)).toBe(true);
     const env = config.Env as string[];
     expect(env.find((entry) => entry.startsWith('FAKE_WORLD='))).toBe('FAKE_WORLD=••••');
     expect(env.join('\n')).not.toContain('FAKE_WORLD=world');
     expect(env.join('\n')).not.toContain('world');
+    const labels = config.Labels as Record<string, unknown>;
+    expect(labels['io.github.vinh466.gamewarden.core']).toBe(core.coreId);
+    expect(labels['io.github.vinh466.gamewarden.instance']).toBe(id);
+    expect(labels['io.github.vinh466.gamewarden.managed']).toBe('true');
+    expect(labels['io.github.vinh466.gamewarden.spec-hash']).toBe('••••');
+    if (rawSpecHash) expect(JSON.stringify(inspect)).not.toContain(rawSpecHash);
 
     // The same Docker Engine API call as `docker stop`, made outside Core.
-    const containerName = `gw-${core.coreId}-${id}`;
     await docker.stopContainer(containerName, 10);
 
     const row = await until(

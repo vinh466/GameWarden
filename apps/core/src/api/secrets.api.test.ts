@@ -185,6 +185,14 @@ describe('secrets in API responses', () => {
         return { value: secret };
       },
     );
+    harness.app.register((plugin) => {
+      plugin.setErrorHandler((error, _request, reply) =>
+        reply.code(500).send({ message: error instanceof Error ? error.message : String(error) }),
+      );
+      plugin.get('/api/v1/_test/reveals-error', { config: { auth: 'session', revealsSecret: true } }, () => {
+        throw new Error(`flagged route failed with ${secret}`);
+      });
+    });
 
     const hidden = await harness.app.inject({
       method: 'GET',
@@ -202,5 +210,14 @@ describe('secrets in API responses', () => {
     });
     expect(revealed.statusCode).toBe(200);
     expect(revealed.body).toContain(secret);
+
+    const failed = await harness.app.inject({
+      method: 'GET',
+      url: '/api/v1/_test/reveals-error',
+      headers: sessionHeaders(sessionToken),
+    });
+    expect(failed.statusCode).toBe(500);
+    expect(failed.body).not.toContain(secret);
+    expect(failed.body).toContain('••••');
   });
 });

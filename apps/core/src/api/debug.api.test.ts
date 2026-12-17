@@ -93,6 +93,8 @@ describe('debug API', () => {
     const config = runtime.Config as { Env?: unknown };
     expect(runtime).toHaveProperty('State');
     expect(runtime).toHaveProperty('Config');
+    // FakeRuntime.inspect masks Env (and has no real spec-hash label) itself; the real guard is in
+    // client.test.ts and test/e2e/debug.docker.test.ts.
     expect(config.Env).toEqual(expect.arrayContaining(['FAKE_WORLD=••••', 'FAKE_ADMIN_PASSWORD=••••']));
     expect(JSON.stringify(runtime)).not.toContain(SECRET);
     expect(JSON.stringify(runtime)).not.toContain('FAKE_WORLD=world');
