@@ -21,7 +21,7 @@ env:
   IMAGE_PREFIX: ghcr.io/vinh466/gamewarden
   # Publish opt-in: only the images named here (space-separated) may be published. valheim must never be added while
   # its image installs SteamCMD at build time (docs/questions.md, Q-010); the parse step refuses it in any case.
-  PUBLISHABLE: "palworld"
+  PUBLISHABLE: "palworld fake-game"
 
 jobs:
   publish:

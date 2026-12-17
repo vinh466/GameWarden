@@ -1,0 +1,196 @@
+name: core-release
+
+# Publishes Core to GHCR from a tag vX.Y.Z or vX.Y.Z-rc.N, then publishes its GitHub Release with the deploy files.
+# Rules: docs/guides/versioning-and-release.md (Versions, Cutting a release).
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+# One release per tag at a time; a second push of the same tag waits instead of racing the "already published" check.
+concurrency:
+  group: core-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE: ghcr.io/vinh466/gamewarden/core
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      # Strict vX.Y.Z or vX.Y.Z-rc.N; leading zeros are refused, as semver does. A release candidate never moves latest.
+      - name: Parse the tag
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          re='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.(0|[1-9][0-9]*))?$'
+          if [[ ! "$TAG" =~ $re ]]; then
+            echo "::error::Tag '$TAG' is not vX.Y.Z or vX.Y.Z-rc.N."
+            exit 1
+          fi
+          version="${TAG#v}"
+          if [[ -n "${BASH_REMATCH[4]}" ]]; then
+            rc=true
+          else
+            rc=false
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          echo "Tag $TAG: version $version, release candidate $rc"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # The tagged commit is on main and carries a release notes file whose first line names the data contract.
+      - name: Check the tagged commit
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag points at $GITHUB_SHA, which is not on main."
+            exit 1
+          fi
+          notes="deploy/release-notes/$TAG.md"
+          if [[ ! -f "$notes" ]]; then
+            echo "::error::$notes does not exist at this commit."
+            exit 1
+          fi
+          contract=$(head -n 1 "$notes" | tr -d '\r')
+          case "$contract" in
+            "Update in place"|"Needs a step"|"Clean start") ;;
+            *)
+              echo "::error::$notes: first line must be Update in place, Needs a step or Clean start (got: $contract)."
+              exit 1
+              ;;
+          esac
+          echo "$notes: data contract '$contract'"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: pnpm
+        run: npm i -g pnpm@12.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # A published version is never overwritten. Fails closed: only a clear "not found" lets the release go on.
+      - name: Refuse a version that is already published
+        env:
+          IMAGE_VERSION: ${{ env.IMAGE }}:${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          if out=$(docker buildx imagetools inspect "$IMAGE_VERSION" 2>&1); then
+            echo "::error::$IMAGE_VERSION is already published; pick a new version."
+            exit 1
+          fi
+          if grep -qiE 'not found|manifest unknown|name unknown' <<<"$out"; then
+            echo "$IMAGE_VERSION is not published yet."
+          else
+            echo "$out"
+            echo "::error::Could not tell whether $IMAGE_VERSION exists (output above); refusing to push."
+            exit 1
+          fi
+
+      - name: Metadata
+        id: meta
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+          RC: ${{ steps.tag.outputs.rc }}
+        run: |
+          set -euo pipefail
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          {
+            echo "tags<<EOF"
+            echo "$IMAGE:$VERSION"
+            if [[ "$RC" == "false" ]]; then
+              echo "$IMAGE:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/core/Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: mode=min
+          sbom: false
+          build-args: |
+            GW_VERSION=${{ steps.tag.outputs.version }}
+            GW_REVISION=${{ github.sha }}
+            GW_CREATED=${{ steps.meta.outputs.created }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.tag.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+          tags: ${{ steps.meta.outputs.tags }}
+
+  release:
+    # Published, not a draft: the notes file in the tagged commit is the body.
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Release asset names cannot hold a path, so the dev Compose and env files are flattened with a .dev suffix;
+      # the systemd unit names are already unique. SHA256SUMS lists every attached file.
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -euo pipefail
+          assets=release-assets
+          mkdir -p "$assets"
+          sources=(deploy/compose.yaml deploy/.env.example deploy/dev/compose.yaml deploy/dev/.env.example)
+          names=(compose.yaml .env.example compose.dev.yaml .env.dev.example)
+          for unit in deploy/dev/systemd/*; do
+            sources+=("$unit")
+            names+=("$(basename "$unit")")
+          done
+          for i in "${!sources[@]}"; do
+            cp "${sources[$i]}" "$assets/${names[$i]}"
+          done
+          (cd "$assets" && sha256sum "${names[@]}" > SHA256SUMS)
+          asset_paths=()
+          for name in "${names[@]}"; do
+            asset_paths+=("$assets/$name")
+          done
+          asset_paths+=("$assets/SHA256SUMS")
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "GameWarden $VERSION" --notes-file "deploy/release-notes/$TAG.md" "${asset_paths[@]}"

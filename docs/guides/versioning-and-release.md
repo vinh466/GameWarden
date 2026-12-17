@@ -98,21 +98,57 @@ Rules from v1 docs/10 (lines 68–74) that still apply:
 
 ## Cutting a release
 
-A checklist. Game images have workflows (below); the product's release workflow comes with the code CI.
+A checklist. Core and the game images each have release workflows (below).
 
 1. `main` is green and up to date; the tag will point at a commit on `main`.
 2. Pick the version from the rules above; for an image, check Q-010's change is in it.
-3. Write the release notes with the data contract (and for an image, the tested game build id).
+3. Write the release notes with the data contract (and for an image, the tested game build id). For Core, add
+   `deploy/release-notes/vX.Y.Z.md` (or `vX.Y.Z-rc.N.md` for a candidate) in the format of
+   [release notes](../../deploy/release-notes/README.md).
 4. No walk-through gates the release (ADR-0011). If `edge` of this commit has run on the dev stack, say what was seen
    in the notes.
-5. Open the release pull request (version bump, notes draft); merge it when CI is green.
+5. Open the release pull request (version bump, notes draft, and for Core the release notes file); merge it when CI is
+   green.
 6. Push the tag. The release workflow re-runs the CI gate on the tagged commit, builds, pushes the image by tag,
-   attests it once REQ-OPS-004 is built, and creates the GitHub Release with the notes and any checksums (for an
-   image, a draft the release manager completes and publishes; below).
+   attests it once REQ-OPS-004 is built, and creates the GitHub Release with the notes and any checksums. For Core
+   that is a published release with the deploy files; for an image it is a draft the release manager completes and
+   publishes (below).
 7. Deliver and watch: the Operator pins the new version on the host and runs `docker compose pull && docker compose
    up -d` (REQ-OPS-002, -003); the owner and the agent watch it through the panel and MCP, run the
    [walk-through](testing.md#walk-throughs-with-a-real-game) steps it touches, and fix forward with the next release.
 8. Log the release in the active plan's log.
+
+### Core workflows
+
+Two workflows, both on `ubuntu-24.04` with actions pinned by commit SHA:
+
+- [`core-release.yml`](../../.github/workflows/core-release.yml), on a pushed tag `v*`. It:
+  1. parses `vX.Y.Z` or `vX.Y.Z-rc.N` and refuses anything else; a release candidate never moves `latest`;
+  2. checks that the tagged commit is on `main`, that `deploy/release-notes/vX.Y.Z.md` exists and its first line is
+     one of the three data contract words, and that `ghcr.io/vinh466/gamewarden/core:X.Y.Z` does not exist yet
+     (fails closed: anything but a clear "not found" from the registry stops it);
+  3. re-runs the CI gate (`pnpm install --frozen-lockfile` and `pnpm check`) on the tagged commit;
+  4. builds `apps/core/Dockerfile` for `linux/amd64` with `GW_VERSION`, `GW_REVISION`, `GW_CREATED` and the OCI
+     labels, and pushes the version and, unless it is an rc, `latest` (`packages: write`);
+  5. publishes the GitHub Release (not a draft, `contents: write`) with the notes file as body, the deploy files and
+     `SHA256SUMS` of them. Release asset names cannot hold a path, so the dev Compose and env files are attached as
+     `compose.dev.yaml` and `.env.dev.example`; the prod files keep `compose.yaml` and `.env.example`.
+- [`edge.yml`](../../.github/workflows/edge.yml), on every push to `main` touching `apps/**`, `packages/**`,
+  `adapters/**`, `images/**`, `deploy/**` or `pnpm-lock.yaml`, in concurrency group `edge` with cancel-in-progress.
+  Job `core` builds and pushes `core:edge` with `GW_VERSION=edge-<short sha>`; job `images` builds and pushes
+  `<game>:edge` for each name in the `PUBLISHABLE` list of `images-release.yml`, read from that file so the list has
+  one home. Both carry the same labels and build args as their release.
+
+**Cutting Core `vX.Y.Z`**, after steps 1 to 5 above, from an up-to-date `main` (use `vX.Y.Z-rc.N` for a candidate):
+
+```sh
+git switch main && git pull --ff-only
+git tag -a vX.Y.Z -m "GameWarden X.Y.Z"
+git push origin vX.Y.Z
+gh run watch "$(gh run list --workflow core-release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+Then deliver it with step 7 above; the owner creates tags.
 
 ### Game image workflows
 
@@ -142,9 +178,9 @@ Two workflows, both on the `ubuntu-24.04` runner with actions pinned by commit S
 `latest` moves to whatever was released last, so release an image's versions in order.
 
 **Publish opt-in.** Only the images listed in `PUBLISHABLE` at the top of `images-release.yml` may be published;
-today that is `palworld`. Adding a name is a reviewed change to that file. `valheim` must not be added while its image
-installs SteamCMD at build time ([Q-010](../questions.md#q-010-may-a-published-image-contain-steamcmd)); the workflow
-refuses it even if it is listed.
+today that is `palworld` and `fake-game`. Adding a name is a reviewed change to that file; `edge.yml` reads the same
+list for its `edge` builds. `valheim` must not be added while its image installs SteamCMD at build time
+([Q-010](../questions.md#q-010-may-a-published-image-contain-steamcmd)); the workflow refuses it even if it is listed.
 
 **Cutting `images/palworld/v0.1.0`**, after steps 1 to 5 above, from an up-to-date `main`:
 
