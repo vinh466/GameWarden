@@ -1,0 +1,448 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "backups": {
+      "additionalProperties": false,
+      "properties": {
+        "gameBackupPaths": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "savePaths": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "gameBackupPaths",
+        "savePaths"
+      ],
+      "type": "object"
+    },
+    "commands": {
+      "additionalProperties": false,
+      "properties": {
+        "announce": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "players": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "updateCheck": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "console": {
+      "additionalProperties": false,
+      "properties": {
+        "stdin": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "stdin"
+      ],
+      "type": "object"
+    },
+    "env": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "pattern": "^[A-Z][A-Z0-9_]*$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "id": {
+      "pattern": "^[a-z][a-z0-9-]{1,30}$",
+      "type": "string"
+    },
+    "image": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "repository": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository"
+      ],
+      "type": "object"
+    },
+    "name": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "ports": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "container": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "default": {
+            "maximum": 65535,
+            "minimum": 1024,
+            "type": "integer"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "protocol": {
+            "enum": [
+              "tcp",
+              "udp"
+            ],
+            "type": "string"
+          },
+          "publish": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "container",
+          "protocol",
+          "default",
+          "publish"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "readiness": {
+      "additionalProperties": false,
+      "properties": {
+        "timeoutSeconds": {
+          "maximum": 3600,
+          "minimum": 10,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "timeoutSeconds"
+      ],
+      "type": "object"
+    },
+    "resources": {
+      "additionalProperties": false,
+      "properties": {
+        "memoryLimit": {
+          "pattern": "^\\d+[mg]$",
+          "type": "string"
+        },
+        "minMemoryMb": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "recommendedMemoryMb": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "schedules": {
+      "additionalProperties": false,
+      "properties": {
+        "restart": {
+          "additionalProperties": false,
+          "properties": {
+            "recommendedTime": {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "recommendedTime"
+          ],
+          "type": "object"
+        },
+        "updateCheck": {
+          "additionalProperties": false,
+          "properties": {
+            "intervalMinutes": {
+              "maximum": 1440,
+              "minimum": 15,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "intervalMinutes"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "schemaVersion": {
+      "const": 2,
+      "type": "number"
+    },
+    "secrets": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "env": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "generate": {
+            "additionalProperties": false,
+            "properties": {
+              "length": {
+                "maximum": 64,
+                "minimum": 8,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "length"
+            ],
+            "type": "object"
+          },
+          "key": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "env"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "settings": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "env": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "help": {
+            "additionalProperties": false,
+            "properties": {
+              "en": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "vi": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "en",
+              "vi"
+            ],
+            "type": "object"
+          },
+          "key": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "label": {
+            "additionalProperties": false,
+            "properties": {
+              "en": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "vi": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "en",
+              "vi"
+            ],
+            "type": "object"
+          },
+          "max": {
+            "type": "number"
+          },
+          "maxLength": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min": {
+            "type": "number"
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "en": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "vi": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "en",
+                    "vi"
+                  ],
+                  "type": "object"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "label"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "string",
+              "integer",
+              "number",
+              "boolean",
+              "enum"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "env",
+          "label"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "stop": {
+      "additionalProperties": false,
+      "properties": {
+        "timeoutSeconds": {
+          "maximum": 600,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "timeoutSeconds"
+      ],
+      "type": "object"
+    },
+    "supportLevel": {
+      "enum": [
+        "L0",
+        "L1",
+        "L2",
+        "L3"
+      ],
+      "type": "string"
+    },
+    "volumes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "mountPath": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "server",
+              "data"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "mountPath",
+          "purpose"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "supportLevel",
+    "image",
+    "ports",
+    "volumes",
+    "settings",
+    "secrets",
+    "stop",
+    "readiness",
+    "console"
+  ],
+  "type": "object"
+}

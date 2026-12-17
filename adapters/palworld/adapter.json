@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 2,
+  "id": "palworld",
+  "name": "Palworld",
+  "supportLevel": "L2",
+  "image": {
+    "repository": "ghcr.io/vinh466/gamewarden/palworld",
+    "version": "0.1.0"
+  },
+  "env": {
+    "UPDATE_ON_START": "1"
+  },
+  "ports": [
+    {
+      "name": "game",
+      "container": 8211,
+      "protocol": "udp",
+      "default": 8211,
+      "publish": true
+    }
+  ],
+  "volumes": [
+    {
+      "name": "server",
+      "mountPath": "/opt/palworld",
+      "purpose": "server"
+    },
+    {
+      "name": "data",
+      "mountPath": "/data",
+      "purpose": "data"
+    }
+  ],
+  "settings": [
+    {
+      "key": "serverName",
+      "type": "string",
+      "env": "SERVER_NAME",
+      "default": "GameWarden Palworld",
+      "maxLength": 64,
+      "label": {
+        "en": "Server name",
+        "vi": "Tên server"
+      }
+    },
+    {
+      "key": "serverDescription",
+      "type": "string",
+      "env": "SERVER_DESCRIPTION",
+      "default": "",
+      "label": {
+        "en": "Server description",
+        "vi": "Mô tả server"
+      }
+    },
+    {
+      "key": "maxPlayers",
+      "type": "integer",
+      "env": "MAX_PLAYERS",
+      "default": 8,
+      "min": 1,
+      "max": 32,
+      "label": {
+        "en": "Maximum players",
+        "vi": "Số người chơi tối đa"
+      }
+    },
+    {
+      "key": "crossplayPlatforms",
+      "type": "string",
+      "env": "CROSSPLAY_PLATFORMS",
+      "default": "(Steam)",
+      "label": {
+        "en": "Crossplay platforms",
+        "vi": "Nền tảng chơi chéo"
+      }
+    },
+    {
+      "key": "backupSaveData",
+      "type": "boolean",
+      "env": "BACKUP_SAVE_DATA",
+      "default": true,
+      "label": {
+        "en": "Backup save data",
+        "vi": "Sao lưu dữ liệu lưu"
+      }
+    }
+  ],
+  "secrets": [
+    {
+      "key": "adminPassword",
+      "env": "ADMIN_PASSWORD",
+      "generate": {
+        "length": 24
+      }
+    },
+    {
+      "key": "serverPassword",
+      "env": "SERVER_PASSWORD",
+      "generate": {
+        "length": 10
+      }
+    }
+  ],
+  "stop": {
+    "timeoutSeconds": 150
+  },
+  "readiness": {
+    "timeoutSeconds": 900
+  },
+  "console": {
+    "stdin": false
+  },
+  "resources": {
+    "minMemoryMb": 4096,
+    "recommendedMemoryMb": 16384
+  },
+  "backups": {
+    "gameBackupPaths": ["SaveGames/0/*/backup/world"],
+    "savePaths": ["SaveGames/0"]
+  },
+  "schedules": {
+    "restart": {
+      "recommendedTime": "05:00"
+    },
+    "updateCheck": {
+      "intervalMinutes": 60
+    }
+  }
+}

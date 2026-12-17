@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "id": "fake-game",
+  "name": "Fake game",
+  "supportLevel": "L1",
+  "image": {
+    "repository": "ghcr.io/vinh466/gamewarden/fake-game",
+    "version": "0.1.0"
+  },
+  "ports": [
+    {
+      "name": "game",
+      "container": 27900,
+      "protocol": "udp",
+      "default": 27900,
+      "publish": true
+    }
+  ],
+  "volumes": [
+    {
+      "name": "data",
+      "mountPath": "/data",
+      "purpose": "data"
+    }
+  ],
+  "settings": [
+    {
+      "key": "world",
+      "type": "string",
+      "env": "FAKE_WORLD",
+      "default": "world",
+      "label": {
+        "en": "World name",
+        "vi": "Tên thế giới"
+      }
+    },
+    {
+      "key": "readyDelay",
+      "type": "integer",
+      "env": "FAKE_READY_DELAY",
+      "default": 2,
+      "min": 0,
+      "max": 600,
+      "label": {
+        "en": "Ready delay (seconds)",
+        "vi": "Độ trễ sẵn sàng (giây)"
+      }
+    },
+    {
+      "key": "saveDelay",
+      "type": "integer",
+      "env": "FAKE_SAVE_DELAY",
+      "default": 0,
+      "min": 0,
+      "max": 600,
+      "label": {
+        "en": "Save delay (seconds)",
+        "vi": "Độ trễ lưu (giây)"
+      }
+    },
+    {
+      "key": "tick",
+      "type": "integer",
+      "env": "FAKE_TICK",
+      "default": 10,
+      "min": 1,
+      "max": 3600,
+      "label": {
+        "en": "Tick interval (seconds)",
+        "vi": "Chu kỳ tick (giây)"
+      }
+    }
+  ],
+  "secrets": [
+    {
+      "key": "adminPassword",
+      "env": "FAKE_ADMIN_PASSWORD",
+      "generate": {
+        "length": 16
+      }
+    }
+  ],
+  "stop": {
+    "timeoutSeconds": 10
+  },
+  "readiness": {
+    "timeoutSeconds": 60
+  },
+  "console": {
+    "stdin": true
+  }
+}
