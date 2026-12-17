@@ -9,8 +9,20 @@ The only source of status (ADR-0001). Updated in the same change that moves a ph
 | P0 | Knowledge base: ADR-0001, `AGENTS.md`, skeleton, v1 archive, doc checks | done (2026-12-07) | [p0-knowledge-base](p0-knowledge-base/plan.md) |
 | P1 | Product reframe: triage the PRD and v1 docs, resolve open questions, vision, glossary, requirements, game files | done (2026-12-07) | [p1-product-reframe](p1-product-reframe/plan.md) |
 | P2 | Architecture and stack: research S5, spikes S1–S4 and S6 (Palworld image), Node/TS stack ADRs, architecture overview, adapter contract v2 | done (2026-12-16) | [p2-architecture](p2-architecture/plan.md) |
-| P3 | MVP plan: milestones with requirement IDs and packets | next | — |
-| Build | Milestones from P3 | not started | — |
+| P3 | MVP plan: milestones with requirement IDs and packets | active (ADR-0012 awaits the owner) | [p3-mvp-plan](p3-mvp-plan/plan.md) |
+| Build | Milestones from P3 | not started | below |
+
+## Build milestones
+
+| Milestone | Goal | State | Plan |
+| --- | --- | --- | --- |
+| M1 | Foundation: workspace, CI, Core skeleton, image, release and `edge`, dev stack | not started | [m1-foundation](m1-foundation/plan.md) |
+| M2 | Engine: lifecycle, Docker, jobs, reconcile, access, REST, live console | not started | [m2-engine](m2-engine/plan.md) |
+| M3 | Agent access: redaction, doctor, introspection, MCP | not started | [m3-agent-access](m3-agent-access/plan.md) |
+| M4 | Panel | not started | [m4-panel](m4-panel/plan.md) |
+| M5 | Palworld in production: schedules, image update, runbooks, cutover (MVP) | not started | [m5-palworld-production](m5-palworld-production/plan.md) |
+
+Packet states live in each milestone's plan.
 
 States: `not started`, `next`, `active`, `blocked (reason)`, `done (date)`.
 

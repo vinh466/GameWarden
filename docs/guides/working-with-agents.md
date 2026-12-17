@@ -13,6 +13,8 @@ typecheck, tests, screenshots) are added once P2 picks the stack. It follows the
 - **builder:** one change per packet, in its own worktree.
 - **chore:** mechanical changes.
 - **reviewer:** read-only review of a diff, ADR, spec or plan.
+- **implementer:** an agent in its own session (for example opencode) that builds one packet of a build milestone,
+  following [implementing](implementing.md). It opens the pull request; the owner or a reviewer the owner names merges.
 
 Workers never commit, push, deploy or decide design. At most four at a time, never two on the same files.
 

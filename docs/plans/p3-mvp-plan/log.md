@@ -1,0 +1,19 @@
+# P3 log
+
+Append-only. Newest last.
+
+- **2026-12-17.** Owner, on the architecture PR: "ok kế hoạc ổn, bạn hãy sắp xếp và thiết kế kế hoạc 1 cách chuẩn
+  mực, tôi sẽ cho opencode agent deepseak flash impl ở session khác, giờ tôi cần bạn có thể lên đủ kế hoạch, các spec
+  requirment đủ đẻ Agent đó làm tốt, bạn nghĩ sao có thể k" ("ok, the plan is fine; arrange and design the plan
+  properly; I will have an opencode agent (DeepSeek Flash) implement it in another session; I need a full plan and
+  specs good enough for that agent to do well; do you think that is possible?"). PR #19 merged on that approval; P3
+  opened.
+- **2026-12-17.** Agent: the plan is written for a smaller implementing model: behaviour as tables that become tests
+  ([lifecycle](../../architecture/lifecycle.md)), every interface and number in the packet that needs it, one packet per
+  pull request with its own paths and checks, every dependency and version decided in
+  [ADR-0012](../../decisions/0012-mvp-toolchain-and-dependencies.md) (proposed). Checked on the dev machine: current
+  npm versions and licences; typescript-eslint 8.76.0 needs TypeScript below 6.1, so TypeScript 6.0.3; Node 26.13.1
+  runs a `.ts` entry importing a symlinked workspace package with type stripping; Node 26 ships no corepack; the
+  `node:26-trixie-slim` digest. Agent proposals marked `[A]` in the specs: Core port 8380 (dev 8381), host networking
+  for Core, crash and install timings, ring sizes, the Palworld adapter's default player count and join password
+  length, the doctor's thresholds, the dev stack's pull interval and auto-stop. Written by the master, no worker.
