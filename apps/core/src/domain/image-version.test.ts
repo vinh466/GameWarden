@@ -14,7 +14,9 @@ describe('imageUpdateStatus', () => {
     [`${REPO}:0.2.0`, `${REPO}:0.1.0`, 'older'],
     [`${REPO}:0.2.0`, `${REPO}:v0.2.0+build5`, 'none'],
     [`${REPO}:0.2.0`, `${REPO}:0.2.0@sha256:abc`, 'available'],
-    [`${REPO}:0.1.0`, `other/palworld:0.2.0`, 'available'],
+    [`${REPO}:0.1.0`, `other/palworld:0.2.0`, 'none'],
+    [`${REPO}:0.1.0`, `evil.example/palworld@sha256:abc`, 'none'],
+    [`${REPO}:0.2.0`, `${REPO}:v0.2.0`, 'none'],
     ['gamewarden-fake-game:test', 'gamewarden-fake-game:test-broken', 'available'],
     [`${REPO}@sha256:aaa`, `${REPO}@sha256:bbb`, 'available'],
   ] as const)('%s -> %s is %s', (current, adapter, expected) => {

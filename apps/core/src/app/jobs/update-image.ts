@@ -10,7 +10,7 @@ import { CONTRACT_LABEL, checkImageContract } from './install.ts';
 import { acknowledgeExit } from './stop.ts';
 import type { JobStep } from './types.ts';
 
-/** The steps in which a cancel is accepted (lifecycle §7); `switch` shows them as `stop`, `replace`, `start`, `wait-healthy`. */
+/** The steps in which a cancel is accepted (lifecycle §7); `switch` shows `stop`, `replace`, `start`, `wait-healthy`, `rollback`. */
 export const CANCELLABLE_STEPS: readonly string[] = ['pull', 'check-contract', 'wait-healthy'];
 
 async function requireInstance(ctx: AppContext, instanceId: string): Promise<InstanceRecord> {
@@ -125,6 +125,8 @@ function switchStep(ctx: AppContext, instanceId: string, adapter: AdapterManifes
         const cancelled = step.signal.aborted;
         const cause = error instanceof Error ? error.message : String(error);
         step.log(cancelled ? 'cancelled: rolling back' : `failed: ${cause}`);
+        // `rollback` is not cancellable (lifecycle §7): a cancel can no longer hide the rollback's outcome.
+        await step.setStep('rollback');
         await rollback(ctx, instanceId, adapter, previous, wasRunning, (line) => step.log(line));
         if (cancelled) throw error;
         throw new AppError('rolled-back', `Rolled back to ${previous}: ${cause}`, { previous, image: newImage });

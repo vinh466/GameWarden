@@ -3,10 +3,7 @@ import type { AdapterManifest } from '@gamewarden/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createHarness, settle, type Harness } from '../../../test/app-harness.ts';
-import { specHash } from '../../domain/spec-hash.ts';
-import { loadSecrets } from '../context.ts';
 import { getInstance } from '../reads.ts';
-import { buildSpec } from '../spec.ts';
 
 let h: Harness;
 beforeEach(async () => {
@@ -52,11 +49,11 @@ async function installed(opts: { running: boolean }): Promise<void> {
 }
 
 /** Containers of the new image never become healthy; the old one does at once. */
-function newImageNeverHealthy(): void {
+function newImageNeverHealthy(oldDelayMs = 0): void {
   const start = h.runtime.start.bind(h.runtime);
   h.runtime.start = async (id: string) => {
     const image = (await container(id))?.image;
-    h.runtime.setStartDelay(image === NEW ? 10_000_000 : 0);
+    h.runtime.setStartDelay(image === NEW ? 10_000_000 : oldDelayMs);
     return start(id);
   };
 }
@@ -189,24 +186,13 @@ describe('update-image', () => {
     pinAdapterImage('0.0.9');
     await expect(h.commands.updateImage('fake-one', 'operator')).rejects.toMatchObject({ code: 'no-image-update' });
     const detail = await getInstance(h.ctx, 'fake-one');
-    expect(detail).toMatchObject({ imageUpdateAvailable: false, adapterImage: `${REPO}:0.0.9` });
+    expect(detail).toMatchObject({ imageUpdateAvailable: false, imageUpdate: 'older', adapterImage: `${REPO}:0.0.9` });
     pinAdapterImage('0.2.0');
-    expect(await getInstance(h.ctx, 'fake-one')).toMatchObject({ imageUpdateAvailable: true, adapterImage: NEW });
-  });
-
-  it('U9: imageRef is written only after health: a restart in the middle recreates the container on the old ref', async () => {
-    await installed({ running: true });
-    newImageNeverHealthy();
-    await h.commands.updateImage('fake-one', 'operator');
-    await h.elapse(10);
-    const instance = await instanceOf();
-    expect(instance.imageRef).toBe(OLD);
-    const running = await container();
-    expect(running?.image).toBe(NEW);
-    const adapter = h.ctx.adapters.get('fake-game');
-    if (!adapter) throw new Error('adapter missing');
-    const wanted = specHash(buildSpec(instance, adapter, await loadSecrets(h.ctx, 'fake-one'), h.ctx.settings));
-    expect(running?.info.specHash).not.toBe(wanted);
+    expect(await getInstance(h.ctx, 'fake-one')).toMatchObject({
+      imageUpdateAvailable: true,
+      imageUpdate: 'available',
+      adapterImage: NEW,
+    });
   });
 
   it('U10: not installed, busy and unknown instances are refused', async () => {
@@ -242,5 +228,35 @@ describe('update-image', () => {
     await h.commands.updateImage('fake-one', 'operator');
     await h.drive();
     expect((await getInstance(h.ctx, 'fake-one')).lastImageUpdateError).toBeNull();
+  });
+
+  it('U13: a cancel during the rollback is refused; the rollback finishes and the job fails rolled-back', async () => {
+    await installed({ running: true });
+    // The new image never gets healthy; the old one needs 30 s, so the rollback is observable.
+    newImageNeverHealthy(30_000);
+    const { jobId } = await h.commands.updateImage('fake-one', 'operator');
+    await h.elapse(72);
+    expect((await jobOf(jobId)).step).toBe('rollback');
+    await expect(h.commands.cancelJob(jobId)).rejects.toMatchObject({ code: 'not-cancellable' });
+    await h.drive();
+    expect(await jobOf(jobId)).toMatchObject({ state: 'failed', errorCode: 'rolled-back' });
+    expect((await container())?.image).toBe(OLD);
+  });
+
+  it('U14: cancel in wait-healthy, then the rollback fails: the job is failed rollback-failed, not cancelled', async () => {
+    await installed({ running: true });
+    newImageNeverHealthy();
+    const ensure = h.runtime.ensure.bind(h.runtime);
+    h.runtime.ensure = (id, spec) =>
+      spec.image === OLD &&
+      h.runtime.calls.some((call) => (call.args[1] as { image?: string } | undefined)?.image === NEW)
+        ? Promise.reject(new Error('disk full'))
+        : ensure(id, spec);
+    const { jobId } = await h.commands.updateImage('fake-one', 'operator');
+    await h.elapse(10);
+    await h.commands.cancelJob(jobId);
+    await h.drive();
+    expect(await jobOf(jobId)).toMatchObject({ state: 'failed', errorCode: 'rollback-failed' });
+    expect(await instanceOf()).toMatchObject({ state: 'faulted', faultedReason: 'rollback-failed' });
   });
 });

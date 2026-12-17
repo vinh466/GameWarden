@@ -81,6 +81,8 @@ export const InstanceDetailSchema = InstanceSummarySchema.extend({
   memoryLimit: z.string().nullable(),
   /** The adapter pins a newer image than the instance runs (forward only, by semver). */
   imageUpdateAvailable: z.boolean(),
+  /** `available`: a newer pin; `older`: the adapter pins an older image; `none`: same, another repository, or no adapter. */
+  imageUpdate: z.enum(['available', 'older', 'none']),
   /** The image the adapter pins now; null when the adapter is not loaded. */
   adapterImage: z.string().nullable(),
   /** The newest `update-image` job's failure (`rolled-back`, `rollback-failed`, …); null after a successful update. */

@@ -3,11 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { canUpdateImage, imageUpdateView } from './image-update.ts';
 
 describe('imageUpdateView', () => {
-  it('shows an update, the older-image note, or nothing', () => {
-    expect(imageUpdateView({ image: 'a:1', adapterImage: 'a:2', imageUpdateAvailable: true })).toBe('available');
-    expect(imageUpdateView({ image: 'a:2', adapterImage: 'a:1', imageUpdateAvailable: false })).toBe('older');
-    expect(imageUpdateView({ image: 'a:1', adapterImage: 'a:1', imageUpdateAvailable: false })).toBe('none');
-    expect(imageUpdateView({ image: 'a:1', adapterImage: null, imageUpdateAvailable: false })).toBe('none');
+  it('passes Core status through', () => {
+    for (const imageUpdate of ['available', 'older', 'none'] as const) {
+      expect(imageUpdateView({ imageUpdate })).toBe(imageUpdate);
+    }
   });
 });
 

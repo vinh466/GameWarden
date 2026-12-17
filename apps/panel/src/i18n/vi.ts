@@ -94,7 +94,7 @@ export const vi: Dictionary = {
   'imageUpdate.cancel': 'Hủy',
   'imageUpdate.confirm': 'Cập nhật image',
   'imageUpdate.failed': 'Không thể bắt đầu cập nhật image',
-  'imageUpdate.lastError': 'Lần cập nhật image gần nhất lỗi ({code}): {message}',
+  'imageUpdate.lastError': 'Lần cập nhật image gần nhất lỗi: {code}. {message}',
   'imageUpdate.noAnnouncement': 'Không có thông báo nào được gửi: người chơi bị ngắt kết nối khi máy chủ dừng.',
   'imageUpdate.older': 'Adapter ghim image cũ hơn ({image}). Không cập nhật.',
   'imageUpdate.open': 'Cập nhật image',

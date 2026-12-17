@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { ApiError, client } from '../api/client.ts';
 import { queryKeys } from '../api/queryKeys.ts';
-import { useT } from '../i18n/index.ts';
+import { errorKey, useT, type TranslationKey } from '../i18n/index.ts';
 import { actionErrorText } from '../lib/actions.ts';
 import { canUpdateImage, imageUpdateView } from '../lib/image-update.ts';
 
@@ -68,7 +68,11 @@ export function ImageUpdate({ instance }: { instance: InstanceDetail }) {
       ) : null}
       {lastError === null ? null : (
         <Alert color="red" p="xs" role="alert">
-          {t('imageUpdate.lastError', { code: lastError.code, message: lastError.message })}
+          {t('imageUpdate.lastError', {
+            code:
+              errorKey(lastError.code) === undefined ? lastError.code : t(errorKey(lastError.code) as TranslationKey),
+            message: lastError.message,
+          })}
         </Alert>
       )}
 
@@ -84,6 +88,7 @@ export function ImageUpdate({ instance }: { instance: InstanceDetail }) {
           <Text size="sm" ff="monospace">
             {t('imageUpdate.available', { from: instance.image, to: instance.adapterImage ?? '' })}
           </Text>
+          {/* Players online: deferred. There is no players read API yet (adapters get `commands.players` in M5-06). */}
           <Text size="sm">{t('imageUpdate.body')}</Text>
           <Text size="sm" c="dimmed">
             {t('imageUpdate.noAnnouncement')}

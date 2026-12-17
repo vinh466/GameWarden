@@ -92,7 +92,7 @@ export const en = {
   'imageUpdate.cancel': 'Cancel',
   'imageUpdate.confirm': 'Update image',
   'imageUpdate.failed': 'Could not start the image update',
-  'imageUpdate.lastError': 'The last image update failed ({code}): {message}',
+  'imageUpdate.lastError': 'The last image update failed: {code}. {message}',
   'imageUpdate.noAnnouncement': 'No announcement is sent: players are disconnected when the server stops.',
   'imageUpdate.older': 'The adapter pins an older image ({image}). No update.',
   'imageUpdate.open': 'Update image',

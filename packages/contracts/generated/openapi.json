@@ -2453,6 +2453,14 @@
                         "image": {
                           "type": "string"
                         },
+                        "imageUpdate": {
+                          "enum": [
+                            "available",
+                            "older",
+                            "none"
+                          ],
+                          "type": "string"
+                        },
                         "imageUpdateAvailable": {
                           "type": "boolean"
                         },
@@ -2605,6 +2613,7 @@
                         "buildId",
                         "memoryLimit",
                         "imageUpdateAvailable",
+                        "imageUpdate",
                         "adapterImage",
                         "lastImageUpdateError",
                         "console"

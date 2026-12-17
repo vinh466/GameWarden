@@ -1008,6 +1008,8 @@ export interface paths {
                                 flags: "unhealthy"[];
                                 id: string;
                                 image: string;
+                                /** @enum {string} */
+                                imageUpdate: "available" | "older" | "none";
                                 imageUpdateAvailable: boolean;
                                 installedAt: string | null;
                                 lastImageUpdateError: {

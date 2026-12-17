@@ -140,6 +140,7 @@ export async function getInstance(ctx: AppContext, id: string): Promise<Instance
     if (!seen.has(key)) secretKeys.push({ key, env: null });
   }
   const adapterImage = adapter ? imageRefOf(adapter) : null;
+  const imageUpdate = adapterImage === null ? 'none' : imageUpdateStatus(instance.imageRef, adapterImage);
   const memoryLimit =
     instance.memoryLimit ?? adapter?.resources?.memoryLimit ?? (ctx.settings.defaultMemoryLimit || null);
   return {
@@ -156,7 +157,8 @@ export async function getInstance(ctx: AppContext, id: string): Promise<Instance
     installedAt: iso(instance.installedAt),
     buildId: instance.buildId,
     memoryLimit,
-    imageUpdateAvailable: adapterImage !== null && imageUpdateStatus(instance.imageRef, adapterImage) === 'available',
+    imageUpdateAvailable: imageUpdate === 'available',
+    imageUpdate,
     adapterImage,
     lastImageUpdateError: await lastImageUpdateError(ctx, instance.id),
     console: { stdin: adapter?.console.stdin ?? false },
