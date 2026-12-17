@@ -54,3 +54,19 @@ follow-ups.
   precedence verified on real Docker; a probe showed a data folder restarted with another Core's id stopping that
   Core's container, a fresh start after a long stop being auto-stopped at once, and an unexplained reserved name;
   fixed in round 2 with guard-off checks. Worker: Claude Code `sonnet`, two rounds (about 18 + 19 min).
+
+- **2026-12-18.** M5-02 done: per-instance schedules (`GET/PUT /instances/{id}/schedules`, a Schedules tab) for a
+  daily `restart` in an IANA time zone (croner, DST-tested) and an interval `update-check`. Defaults are created per
+  kind at install and at Core start; the restart is enabled by default only when the adapter can count players and
+  announce (Palworld has no `commands` until M5-06, so its restart row starts disabled and the card warns that it
+  would restart without a countdown). One timer, capped at 1 h and re-checked against the wall clock; a run missed by
+  less than 1 h runs at start only if the server is really running (runtime state, not the stored row) and was not
+  started after the slot; Docker down at start skips it instead of failing Core start. Announced restarts count down
+  at 10/5/1 min (cancellable only then); an update check with exit 10 queues one announced restart and stores the
+  available build only when that restart stops the server, so a cancelled restart retries and a build that does not
+  install is not restarted in a loop. Review (Claude): one blocker (Palworld would have got an enabled, unannounced
+  05:00 restart, colliding with the host's own timer) and six should-fix found with probes (stale state after a
+  power cut, loop guard stored too early, clock jumps and `setTimeout` overflow, double restart, all-or-nothing
+  defaults, PUT for a missing command), fixed in round 2; the re-review found Docker-down-at-start failing Core start,
+  fixed by the orchestrator with a guard-off check. Browser run of the Schedules tab against a real Core: 16 checks.
+  Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 40 + 26 min).
