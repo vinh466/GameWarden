@@ -92,3 +92,13 @@ follow-ups.
   the in-flight converge and drain order above, tests for the recovered negative case and the back-off sequence.
   Real-Docker smoke by the orchestrator: health, setup token, SIGTERM exit 0 in under a second. Worker: Claude Code
   (`sonnet`), two rounds (about 6 + 2 min).
+
+- **2026-12-17.** M2-09 done: the REST API for instances, jobs, adapters and activity (zod contracts, OpenAPI, read
+  models with no Docker call, strict bodies, `adapter-missing` and `not-cancellable`, activity cursor, job timestamps),
+  `redactSecrets` on every response and event except reveal and token creation, and the production wiring in
+  `main.ts` (the server refuses to start unconfigured). Review (Claude, opus) used mutation testing and found the
+  secrets test proved nothing (it passed with redaction turned off); it now seeds secrets into the stores and fails
+  without redaction. Also fixed: built-in adapter errors reported as local, unknown body keys dropped silently. The
+  orchestrator's real-Docker smoke (create, install, run, `docker kill` → crash restart, stop, purge) found one more
+  bug the unit tests missed: an empty JSON body on an action answered 400. Worker: opencode `gw-worker`,
+  `deepseek-v4.1-flash`, four rounds (about 33 + 20 + 3 + 5 min).
