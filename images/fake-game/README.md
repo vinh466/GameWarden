@@ -28,14 +28,32 @@ seconds and lets a test trigger saves, crashes, hangs and log floods on purpose
 | --- | --- | --- |
 | `FAKE_WORLD` | `world` | World name; the file is `<save dir>/worlds/<name>.world` |
 | `FAKE_SAVE_DIR` | `/data` | Save directory |
+| `FAKE_BUILD` | `1` | Build id written to `<save dir>/.build` when that file is missing |
 | `FAKE_READY_DELAY` | `2` | Seconds before the ready line |
 | `FAKE_SAVE_DELAY` | `0` | Seconds a save takes (to test stop timeouts) |
 | `FAKE_TICK` | `10` | Seconds between `tick:` lines |
 | `FAKE_SPAM_LINES` | `1000` | Lines printed by `spam` |
 
+## Commands
+
+The image puts three commands on `PATH` for `docker exec` (GameWarden Core uses them). They run as `game`, read
+`FAKE_SAVE_DIR` (default `/data`), and finish within 180 s.
+
+| Command | Does | Exit codes |
+| --- | --- | --- |
+| `gw-update-check` | Prints `{"installed":"<build id>","available":"<build id>"}`: installed is `.build`; available is `.available-build` when present, else installed | 0 up to date, 10 update available, 1 error |
+| `gw-players` | Prints the content of `.players`, or `0` when the file is missing | 0, or 1 when the file is not a number |
+| `gw-announce MESSAGE` | Writes `announce: MESSAGE` to the container's main log (`/proc/1/fd/1`) and prints nothing | 0, or 1 when no message is given |
+
+- At start the image writes `FAKE_BUILD` (default `1`) to `.build` only when `.build` is missing. If
+  `.available-build` exists at start, it is copied to `.build` instead, so a restart installs the available build.
+- The image carries the contract label `io.github.vinh466.gamewarden.contract=1`, which Core checks before it creates a
+  container.
+
 ## Volumes
 
-- `/data`: saves. Owned by uid 1000; a bind mount must be writable by that uid.
+- `/data`: saves and the `.build`, `.available-build` and `.players` files. Owned by uid 1000; a bind mount must be
+  writable by that uid.
 
 ## Ports
 
@@ -66,6 +84,13 @@ docker run -d --name fake -i -v fake-data:/data fake-game:dev
 
 Use `--sig-proxy=false` with `docker attach`: otherwise a signal to the attach client (Ctrl-C, `timeout`) is passed
 on to the server and stops it.
+
+## Version notes
+
+- **0.2.0** — data contract: `Update in place`. Adds `gw-update-check`, `gw-players`, `gw-announce`, the `FAKE_BUILD`
+  variable, the `/data/.build`, `/data/.available-build` and `/data/.players` files, and the contract label
+  `io.github.vinh466.gamewarden.contract=1`.
+- **0.1.0** — first release.
 
 ## Credits
 

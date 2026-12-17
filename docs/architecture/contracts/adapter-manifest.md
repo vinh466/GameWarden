@@ -28,7 +28,7 @@ page explains the field groups and links to the generated schema instead of list
 - `backups` — the game's own backup paths and its save paths, relative to the data volume (REQ-BK-001).
 - `schedules` — the recommended daily restart time and update check interval (REQ-BK-004).
 - `console.stdin` — whether the game reads commands from stdin (REQ-VIS-002).
-- `commands` — image commands Core may run with `exec` ([image contract](image.md#proposed-additions)).
+- `commands` — image commands Core may run with `exec` ([image contract](image.md#the-image-must)).
 
 The schema also defines the adapter's id, name, support level, constant environment variables, volumes, and stop and
 readiness timeouts.

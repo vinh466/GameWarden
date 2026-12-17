@@ -5,12 +5,15 @@ set -uo pipefail
 
 SAVE_DIR="${FAKE_SAVE_DIR:-/data}"
 WORLD="${FAKE_WORLD:-world}"
+BUILD="${FAKE_BUILD:-1}"
 READY_DELAY="${FAKE_READY_DELAY:-2}"
 SAVE_DELAY="${FAKE_SAVE_DELAY:-0}"
 TICK="${FAKE_TICK:-10}"
 SPAM_LINES="${FAKE_SPAM_LINES:-1000}"
 READY_FILE=/tmp/fake-game.ready
 
+BUILD_FILE="${SAVE_DIR}/.build"
+AVAILABLE_BUILD_FILE="${SAVE_DIR}/.available-build"
 WORLD_FILE="${SAVE_DIR}/worlds/${WORLD}.world"
 saves=0
 hanging=0
@@ -64,6 +67,13 @@ handle() {
 }
 
 rm -f "${READY_FILE}"
+mkdir -p "${SAVE_DIR}" || { log "ERROR cannot create ${SAVE_DIR}"; exit 1; }
+# A restart installs an available build; otherwise keep the existing build, or write FAKE_BUILD on first start.
+if [[ -f "${AVAILABLE_BUILD_FILE}" ]]; then
+  cp -f "${AVAILABLE_BUILD_FILE}" "${BUILD_FILE}" || { log "ERROR cannot install available build"; exit 1; }
+elif [[ ! -f "${BUILD_FILE}" ]]; then
+  printf '%s\n' "${BUILD}" >"${BUILD_FILE}" || { log "ERROR cannot write ${BUILD_FILE}"; exit 1; }
+fi
 log "Starting fake game server, world '${WORLD}', save dir ${SAVE_DIR}"
 if [[ -f "${WORLD_FILE}" ]]; then
   log "Loading existing world from ${WORLD_FILE}"

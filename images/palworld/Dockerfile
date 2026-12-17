@@ -2,22 +2,6 @@
 # debian:trixie-slim, digest read on 2026-12-07.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
-# Set by the release workflow; the defaults are for local builds.
-ARG IMAGE_VERSION=dev
-ARG IMAGE_REVISION=unknown
-ARG IMAGE_CREATED=unknown
-# The game build the image was last walked through with (S6 note). "Tested with", not "contains".
-ARG TESTED_BUILD=27199143
-
-LABEL org.opencontainers.image.title="GameWarden Palworld server" \
-      org.opencontainers.image.description="Palworld dedicated server (Steam app 2394010); SteamCMD and the game are downloaded at start" \
-      org.opencontainers.image.source="https://github.com/vinh466/GameWarden" \
-      org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.version="${IMAGE_VERSION}" \
-      org.opencontainers.image.revision="${IMAGE_REVISION}" \
-      org.opencontainers.image.created="${IMAGE_CREATED}" \
-      io.github.vinh466.gamewarden.game.tested-build="${TESTED_BUILD}"
-
 # lib32gcc-s1 and lib32stdc++6: 32-bit SteamCMD, downloaded at start (Q-010 option b), not in the image.
 # xdg-user-dirs: the server calls xdg-user-dir at start and logs "not found" without it.
 RUN apt-get update \
@@ -33,6 +17,25 @@ WORKDIR /home/steam
 
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/palworld-entrypoint
 COPY --chmod=0755 healthcheck.sh /usr/local/bin/palworld-healthcheck
+COPY --chmod=0755 gw-update-check gw-players gw-announce /usr/local/bin/
+
+# Set by the release workflow; the defaults are for local builds. Declared after the RUN and COPY layers so a new
+# revision or creation time does not invalidate them.
+ARG IMAGE_VERSION=dev
+ARG IMAGE_REVISION=unknown
+ARG IMAGE_CREATED=unknown
+# The game build the image was last walked through with (S6 note). "Tested with", not "contains".
+ARG TESTED_BUILD=27199143
+
+LABEL org.opencontainers.image.title="GameWarden Palworld server" \
+      org.opencontainers.image.description="Palworld dedicated server (Steam app 2394010); SteamCMD and the game are downloaded at start" \
+      org.opencontainers.image.source="https://github.com/vinh466/GameWarden" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${IMAGE_VERSION}" \
+      org.opencontainers.image.revision="${IMAGE_REVISION}" \
+      org.opencontainers.image.created="${IMAGE_CREATED}" \
+      io.github.vinh466.gamewarden.game.tested-build="${TESTED_BUILD}" \
+      io.github.vinh466.gamewarden.contract="1"
 
 # /opt/palworld: SteamCMD and server files (re-downloadable). /data: saves and config (Pal/Saved links here).
 VOLUME ["/opt/palworld", "/data"]
