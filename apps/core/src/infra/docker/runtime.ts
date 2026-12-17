@@ -3,7 +3,7 @@ import type { ExecResult, LogLine, NodeRuntime, RuntimeInstance } from '../../ap
 import { specHash } from '../../domain/spec-hash.ts';
 import type { ContainerInfo, ContainerSpec, ContainerStatus, Health } from '../../domain/types.ts';
 import { isNotFound } from './client.ts';
-import type { ContainerCreateBody, ContainerInspect, DockerClient, LogsOptions } from './types.ts';
+import type { ContainerCreateBody, ContainerInspect, DockerClient, LogsOptions, PortBindings } from './types.ts';
 
 const PREFIX = 'io.github.vinh466.gamewarden';
 const CORE_LABEL = `${PREFIX}.core`;
@@ -55,6 +55,31 @@ export function toDockerSince(timestamp: string): string {
   const seconds = Date.UTC(year, month - 1, day, hour, minute, second) / 1000;
   if (!Number.isFinite(seconds)) throw new Error(`invalid RFC 3339 log timestamp: ${timestamp}`);
   return `${seconds}.${nanos}`;
+}
+
+export type UsedHostPort = { port: number; protocol: 'tcp' | 'udp'; holder: string };
+
+/**
+ * Map Docker `HostConfig.PortBindings` to used host ports. Docker declares bindings for created and stopped
+ * containers too, unlike the summary `Ports` list. Empty `HostPort` means an ephemeral port is chosen at start.
+ */
+export function portsFromBindings(bindings: PortBindings | undefined, holder: string): UsedHostPort[] {
+  const ports: UsedHostPort[] = [];
+  if (!bindings) return ports;
+  for (const [key, entries] of Object.entries(bindings)) {
+    const slash = key.lastIndexOf('/');
+    if (slash < 0) continue;
+    const protocol = key.slice(slash + 1);
+    if (protocol !== 'tcp' && protocol !== 'udp') continue;
+    for (const entry of entries ?? []) {
+      if (!entry) continue;
+      if (entry.HostPort === undefined || entry.HostPort === null || entry.HostPort.trim() === '') continue;
+      const port = Number(entry.HostPort);
+      if (!Number.isSafeInteger(port) || port <= 0) continue;
+      ports.push({ port, protocol, holder });
+    }
+  }
+  return ports;
 }
 
 export class DockerRuntime implements NodeRuntime {
@@ -202,18 +227,21 @@ export class DockerRuntime implements NodeRuntime {
     }
   }
 
-  async usedHostPorts(): Promise<Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }>> {
+  async usedHostPorts(): Promise<UsedHostPort[]> {
     const summaries = await this.client.listContainers({ all: true, labels: {} });
-    const ports: Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }> = [];
+    const ports: UsedHostPort[] = [];
     for (const summary of summaries) {
       const name = stripSlash(summary.Names[0] ?? summary.Id);
       const instanceId = summary.Labels[INSTANCE_LABEL];
       const holder = summary.Labels[CORE_LABEL] === this.coreId && instanceId !== undefined ? instanceId : name;
-      for (const port of summary.Ports) {
-        if (port.PublicPort === undefined || port.PublicPort <= 0) continue;
-        if (port.Type !== 'tcp' && port.Type !== 'udp') continue;
-        ports.push({ port: port.PublicPort, protocol: port.Type, holder });
+      let inspect: ContainerInspect;
+      try {
+        inspect = await this.client.inspectContainer(summary.Id);
+      } catch (error) {
+        if (isNotFound(error)) continue;
+        throw error;
       }
+      ports.push(...portsFromBindings(inspect.HostConfig.PortBindings, holder));
     }
     return ports;
   }
