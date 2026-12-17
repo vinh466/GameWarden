@@ -132,6 +132,8 @@ function SetupPage() {
             ref={passwordRef}
             label={t('setup.password')}
             error={fieldErrors.password === undefined ? undefined : t(fieldErrors.password)}
+            // Mantine 9.9 PasswordInput sets data-invalid but not aria-invalid on its inner input.
+            aria-invalid={fieldErrors.password !== undefined || undefined}
             value={password}
             onChange={(event) => {
               setPassword(event.currentTarget.value);
@@ -143,6 +145,8 @@ function SetupPage() {
             ref={repeatPasswordRef}
             label={t('setup.repeatPassword')}
             error={fieldErrors.repeatPassword === undefined ? undefined : t(fieldErrors.repeatPassword)}
+            // Mantine 9.9 PasswordInput sets data-invalid but not aria-invalid on its inner input.
+            aria-invalid={fieldErrors.repeatPassword !== undefined || undefined}
             value={repeatPassword}
             onChange={(event) => {
               setRepeatPassword(event.currentTarget.value);

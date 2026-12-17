@@ -102,6 +102,8 @@ function LoginPage() {
             ref={passwordRef}
             label={t('login.password')}
             error={fieldErrors.password === undefined ? undefined : t(fieldErrors.password)}
+            // Mantine 9.9 PasswordInput sets data-invalid but not aria-invalid on its inner input.
+            aria-invalid={fieldErrors.password !== undefined || undefined}
             value={password}
             onChange={(event) => {
               setPassword(event.currentTarget.value);
