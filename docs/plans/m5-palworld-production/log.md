@@ -20,3 +20,10 @@ follow-ups.
   the Palworld happy path needs the game; the owner's host checklist is in the PR. Review (Claude, risk medium):
   the hang, byte-counted length and a stale lifecycle §7; fixed in round 2. Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, two rounds (about 22 + 12 min).
+
+- **2026-12-18.** Spec preflight for M5-02, M5-03 and M5-05 against the merged code. Main finds: an update check
+  waiting for a restart queued behind it in the same serial queue (deadlock), a restart loop when the build stays old,
+  a cancel that skipped the image rollback, a test image that would turn healthy anyway, and a move-world order that
+  would have changed the friends' port. The orchestrator decided each ("Preflight additions" in the packets). New
+  packet M5-06 moves the adapters to the labelled `0.2.0` images and makes the label required; it waits for the
+  owner's image tags. M5-05 now also depends on M3-04.
