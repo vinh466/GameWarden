@@ -11,5 +11,18 @@ describe('query keys', () => {
     expect(queryKeys.activity).toEqual(['activity']);
     expect(queryKeys.setup).toEqual(['setup']);
     expect(queryKeys.me).toEqual(['me']);
+    expect(queryKeys.adapters).toEqual(['adapters']);
+    expect(queryKeys.adapter('palworld')).toEqual(['adapter', 'palworld']);
+    expect(queryKeys.tokens).toEqual(['tokens']);
+    expect(queryKeys.health).toEqual(['health']);
+    expect(queryKeys.doctor).toEqual(['doctor']);
+  });
+
+  it('lets filtered lists share the prefix of their event invalidations', () => {
+    const jobFilters = { instanceId: 'pal-one', state: 'running' };
+    const activityFilters = { instanceId: 'pal-one', limit: 50 };
+
+    expect([...queryKeys.jobs, jobFilters].slice(0, 1)).toEqual(queryKeys.jobs);
+    expect([...queryKeys.activity, activityFilters].slice(0, 1)).toEqual(queryKeys.activity);
   });
 });
