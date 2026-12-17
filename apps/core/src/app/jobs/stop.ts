@@ -13,8 +13,8 @@ export async function acknowledgeExit(
   if (result.finishedAt !== null) {
     await ctx.instances.update(instanceId, { lastExitAt: result.finishedAt, lastExitCode: result.exitCode });
   }
-  if (result.exitCode !== null && result.exitCode !== 0) {
-    log(`exit code ${result.exitCode}: the world may not be saved`);
+  if (result.exitCode !== null) {
+    log(result.exitCode === 0 ? 'exit code 0' : `exit code ${result.exitCode}: the world may not be saved`);
   }
 }
 
