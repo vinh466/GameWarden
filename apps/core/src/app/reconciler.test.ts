@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { settle, START } from '../../test/app-harness.ts';
 import { createCoreHarness, INSTANCE_ID as ID, type CoreHarness } from '../../test/core-harness.ts';
 import type { InstanceRecord } from './ports.ts';
+import { getInstance } from './reads.ts';
 import { runStartup } from './startup.ts';
 
 let h: CoreHarness;
@@ -354,5 +355,119 @@ describe('reconciler', () => {
     h.runtime.endEvents();
     await elapse(1);
     expect(calls('events')).toBe(opened + 1);
+  });
+});
+
+describe('auto-stop (REQ-OPS-007)', () => {
+  const HOUR = 3600;
+
+  /** An instance running since START, started 10:00 on the fake clock; the reconciler sweeps every 30 s. */
+  async function runningCore(autoStopHours: number) {
+    await h.insertRunning();
+    const core = h.newCore(undefined, { autoStopHours });
+    await core.start();
+    await elapse(2);
+    expect((await instance())?.state).toBe('running');
+    return core;
+  }
+
+  it('4 h: not stopped at 3:59:59 after the start, stopped by the sweep at 4:00:00, activity by system', async () => {
+    const core = await runningCore(4);
+    const startedAt = (await instance())?.lastStartedAt;
+    expect(startedAt).toBeTruthy();
+    const due = new Date((startedAt?.getTime() ?? 0) + 4 * HOUR * 1000).toISOString();
+    expect((await getInstance(core.ctx, ID)).autoStopAt).toBe(due);
+    // The clock is 2 s past the reconciler start; the start itself happened at START + 0..1 s.
+    const untilDue = (startedAt?.getTime() ?? 0) + 4 * HOUR * 1000 - h.clock.now().getTime();
+    await elapse(untilDue / 1000 - 1);
+    expect(h.clock.now().getTime()).toBe((startedAt?.getTime() ?? 0) + 4 * HOUR * 1000 - 1000);
+    expect((await instance())?.desired).toBe('running');
+    expect(calls('stop')).toBe(0);
+    await elapse(31);
+    expect((await instance())?.desired).toBe('stopped');
+    expect((await instance())?.state).toBe('stopped');
+    expect(calls('stop')).toBe(1);
+    expect((await getInstance(core.ctx, ID)).autoStopAt).toBeNull();
+    const rows = await h.activity.list();
+    expect(rows.filter((row) => row.action === 'instance.auto-stopped')).toMatchObject([
+      { actor: 'system', instanceId: ID },
+    ]);
+    expect(rows.find((row) => row.action === 'instance.stop')).toMatchObject({ actor: 'system' });
+  });
+
+  it('0: never stops, however long it runs', async () => {
+    const core = await runningCore(0);
+    expect((await getInstance(core.ctx, ID)).autoStopAt).toBeNull();
+    await elapse(5 * HOUR);
+    expect((await instance())?.desired).toBe('running');
+    expect(calls('stop')).toBe(0);
+  });
+
+  it('a start resets the clock: a restart after 3 h keeps the server up past the first 4 h', async () => {
+    await runningCore(4);
+    await elapse(3 * HOUR);
+    await h.instances.update(ID, { lastStartedAt: h.clock.now() });
+    await elapse(2 * HOUR);
+    expect((await instance())?.desired).toBe('running');
+    await elapse(2 * HOUR + 60);
+    expect((await instance())?.desired).toBe('stopped');
+  });
+
+  it('a fresh start after a long stop counts from the operator start, at once', async () => {
+    await h.insertRunning();
+    await h.instances.update(ID, {
+      desired: 'stopped',
+      lastStartedAt: new Date(h.clock.now().getTime() - 5 * HOUR * 1000),
+    });
+    const core = h.newCore(undefined, { autoStopHours: 4 });
+    await core.start();
+    await elapse(5);
+    await core.commands.start(ID, 'operator');
+    // Before the start job has run: the old start time must not make the next sweep stop it.
+    expect((await instance())?.lastStartedAt?.getTime()).toBe(h.clock.now().getTime());
+    await elapse(100);
+    expect((await instance())?.state).toBe('running');
+    expect(await actions()).not.toContain('instance.auto-stopped');
+  });
+
+  it('a server waiting for its crash restart is left to the crash policy, however old lastStartedAt is', async () => {
+    await h.insertRunning();
+    const core = h.newCore(undefined, { autoStopHours: 4 });
+    await core.start();
+    await elapse(23);
+    expect((await instance())?.state).toBe('running');
+    h.runtime.crash(ID, 137);
+    await h.instances.update(ID, { lastStartedAt: new Date(h.clock.now().getTime() - 5 * HOUR * 1000) });
+    // The sweep at 30 s lands inside the 10 s restart wait.
+    await elapse(8);
+    expect((await instance())?.state).not.toBe('running');
+    expect(await actions()).not.toContain('instance.auto-stopped');
+    expect((await instance())?.desired).toBe('running');
+  });
+
+  it('is skipped while a job is active for the instance, then done by the next sweep', async () => {
+    await runningCore(1);
+    const now = h.clock.now();
+    await h.jobs.insert({
+      id: 'busy-job',
+      instanceId: ID,
+      kind: 'update-image',
+      state: 'running',
+      step: 'pull',
+      progress: null,
+      attempt: 1,
+      actor: 'operator',
+      errorCode: null,
+      errorMessage: null,
+      createdAt: now,
+      startedAt: now,
+      finishedAt: null,
+    });
+    await elapse(HOUR + 60);
+    expect((await instance())?.desired).toBe('running');
+    expect(await actions()).not.toContain('instance.auto-stopped');
+    await h.jobs.update('busy-job', { state: 'succeeded', finishedAt: h.clock.now() });
+    await elapse(60);
+    expect((await instance())?.desired).toBe('stopped');
   });
 });

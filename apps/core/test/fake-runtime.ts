@@ -1,5 +1,5 @@
 // In-memory NodeRuntime for fast app tests, with scriptable controls and a call log.
-import type { Clock, ExecResult, LogLine, NodeRuntime, RuntimeInstance } from '../src/app/ports.ts';
+import type { Clock, ExecResult, LogLine, NodeRuntime, OwnedResource, RuntimeInstance } from '../src/app/ports.ts';
 import { specHash } from '../src/domain/spec-hash.ts';
 import type { ContainerSpec, ContainerStatus, Health } from '../src/domain/types.ts';
 import { systemClock } from '../src/infra/clock.ts';
@@ -62,6 +62,7 @@ function timestamp(date: Date): string {
  * - `failStdinWrites(id, count)`: the next `count` stdin writes for the instance reject.
  * - `execResult(id, argv, result)`: the result for `exec(id, argv, …)`; default is exit 0, empty output. `exec`
  *   rejects unless the container is running.
+ * - `addOrphanResource(kind, instanceId)`: a container or volume of this Core with no row; `create` refuses its name.
  * - `addForeignPort(port, protocol, holder)`: adds a non-fake-container holder to `usedHostPorts()`.
  * - `setImageLabels(image, labels)`: labels returned by `imageLabels(image)`; default `null`.
  * - `endEvents(error?)`: ends every open `events()` stream; with `error` the stream throws it, otherwise it ends
@@ -81,6 +82,7 @@ export class FakeRuntime implements NodeRuntime {
   private readonly eventListeners = new Set<(event: FakeRuntimeEvent) => void>();
   private readonly eventEnders = new Set<(error?: Error) => void>();
   private readonly foreignPorts: Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }> = [];
+  private readonly orphanResources: OwnedResource[] = [];
   private startDelayMs = 0;
   private nextContainerId = 1;
 
@@ -353,6 +355,16 @@ export class FakeRuntime implements NodeRuntime {
     return { [Symbol.asyncIterator]: () => iterator };
   }
 
+  ownedResources(): Promise<OwnedResource[]> {
+    this.record('ownedResources');
+    const found: OwnedResource[] = [...this.containers.values()].map((container) => ({
+      kind: 'container',
+      name: `gw-fake-${container.instanceId}`,
+      instanceId: container.instanceId,
+    }));
+    return Promise.resolve([...found, ...this.orphanResources]);
+  }
+
   usedHostPorts(): Promise<Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }>> {
     this.record('usedHostPorts');
     const ports: Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }> = [];
@@ -366,6 +378,11 @@ export class FakeRuntime implements NodeRuntime {
   }
 
   // --- controls ---
+
+  /** A leftover volume or container of this Core that no instance row owns (shows in `ownedResources()`). */
+  addOrphanResource(kind: 'container' | 'volume', instanceId: string): void {
+    this.orphanResources.push({ kind, name: `gw-fake-${instanceId}-${kind}`, instanceId });
+  }
 
   crash(instanceId: string, exitCode: number): void {
     const container = this.requireContainer(instanceId);

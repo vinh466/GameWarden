@@ -172,6 +172,7 @@ describe('instances API', () => {
       faultedReason: null,
       buildId: null,
       memoryLimit: '3g',
+      autoStopAt: null,
       imageUpdateAvailable: false,
       console: { stdin: true },
     });

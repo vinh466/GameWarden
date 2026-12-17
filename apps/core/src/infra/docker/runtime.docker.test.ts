@@ -165,6 +165,24 @@ describe('DockerRuntime against the fake-game image', () => {
     expect(found.info.health).toBe('starting');
   });
 
+  it('REQ-OPS-007: a memory limit sets MemorySwap equal to Memory; ownedResources lists only this Core id', async () => {
+    const runtimeA = new DockerRuntime(docker, { coreId: CORE_A });
+    const runtimeB = new DockerRuntime(docker, { coreId: CORE_B });
+    const instanceId = 'limited';
+    const containerSpec = spec();
+    track(CORE_A, instanceId, containerSpec);
+    await runtimeA.ensure(instanceId, containerSpec);
+    const inspect = await runtimeA.inspect(instanceId);
+    const hostConfig = (inspect as { HostConfig: { Memory: number; MemorySwap: number } }).HostConfig;
+    expect(hostConfig.Memory).toBe(256 * 1024 * 1024);
+    expect(hostConfig.MemorySwap).toBe(hostConfig.Memory);
+
+    const owned = await runtimeA.ownedResources();
+    expect(owned).toContainEqual({ kind: 'container', name: `gw-${CORE_A}-${instanceId}`, instanceId });
+    expect(owned).toContainEqual({ kind: 'volume', name: `gw-${CORE_A}-${instanceId}-data`, instanceId });
+    expect((await runtimeB.ownedResources()).filter((resource) => resource.instanceId === instanceId)).toEqual([]);
+  });
+
   it("runtime B's list does not show A's container and B refuses containers it does not own", async () => {
     const runtimeA = new DockerRuntime(docker, { coreId: CORE_A });
     const runtimeB = new DockerRuntime(docker, { coreId: CORE_B });

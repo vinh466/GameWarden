@@ -136,6 +136,11 @@ export function InstanceOverview({ instance }: { instance: InstanceDetail }) {
           <DetailRow label={t('instance.memoryLimit')}>
             <Text size="sm">{instance.memoryLimit ?? EMPTY_VALUE}</Text>
           </DetailRow>
+          {instance.autoStopAt === null ? null : (
+            <Text size="sm" c="dimmed">
+              {t('instance.autoStopAt', { time: formatTimestamp(instance.autoStopAt, language) })}
+            </Text>
+          )}
           <DetailRow label={t('instance.health')}>
             <Text size="sm" {...(unhealthy ? { c: 'red' } : {})}>
               {t(unhealthy ? 'instance.unhealthy' : 'instance.healthy')}

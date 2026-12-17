@@ -29,7 +29,7 @@ import { toJobSummary } from './jobs/types.ts';
 import { imageRefOf } from './spec.ts';
 import { imageUpdateStatus } from '../domain/image-version.ts';
 import type { ActivityEntry, ActivityFilter, Doctor, InstanceRecord, JobFilter, LogRingReader } from './ports.ts';
-import type { Reconciler } from './reconciler.ts';
+import { autoStopAt, type Reconciler } from './reconciler.ts';
 
 export type AdapterCatalogSource = 'builtin' | 'local';
 
@@ -157,6 +157,7 @@ export async function getInstance(ctx: AppContext, id: string): Promise<Instance
     installedAt: iso(instance.installedAt),
     buildId: instance.buildId,
     memoryLimit,
+    autoStopAt: iso(autoStopAt(ctx.settings.autoStopHours, instance)),
     imageUpdateAvailable: imageUpdate === 'available',
     imageUpdate,
     adapterImage,

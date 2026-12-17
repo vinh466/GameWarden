@@ -41,3 +41,16 @@ follow-ups.
   adapter override could have offered a third-party image); fixed in round 2. After merging main, M4-06's activity test
   caught the new action `instance.update-image` without a panel sentence; fixed. Worker: Claude Code `sonnet`, three
   rounds (about 19 + 8 + 2 min).
+
+- **2026-12-18.** M5-04 done: the dev compose file pins `GW_CORE_ID: dev` and `GW_PORT` in `environment` (checked:
+  `.env` cannot override them) and the dev defaults for the memory limit (6g) and auto-stop (4 h). A data folder
+  remembers its Core id (`core.id` setting): starting it with another id refuses to start, and the doctor reports it.
+  `create` refuses a name whose container or volume of this Core exists without an instance (a delete without purge
+  keeps the volume: the form, the delete dialog and the doctor's `orphan-resources` fix text say so and give the
+  command). A memory limit also caps swap (`MemorySwap` = `Memory`; existing containers keep theirs until
+  recreated). Auto-stop runs the `stop` command as `system` for a running server past its hours since the last start
+  (the `start` command now stamps it), skipped while a job is active; the panel shows when. The two-Core Docker test
+  covers the same name in both Cores, a purge, and a lost database. Review (Claude, risk high): isolation and compose
+  precedence verified on real Docker; a probe showed a data folder restarted with another Core's id stopping that
+  Core's container, a fresh start after a long stop being auto-stopped at once, and an unexplained reserved name;
+  fixed in round 2 with guard-off checks. Worker: Claude Code `sonnet`, two rounds (about 18 + 19 min).

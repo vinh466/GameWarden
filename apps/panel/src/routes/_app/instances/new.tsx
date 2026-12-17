@@ -32,6 +32,7 @@ import {
   isValidSecret,
   manualSecrets,
   matchPortConflict,
+  parseLeftoverResource,
   parsePortConflict,
   parsePortValue,
   publishedPorts,
@@ -263,7 +264,17 @@ function CreateInstanceForm({ adapter }: { adapter: AdapterManifest }) {
 
   function handleServerError(error: unknown): void {
     if (error instanceof ApiError && error.code === 'name-taken') {
-      setFieldErrors({ name: errorText(t, error) });
+      const leftover = parseLeftoverResource(error.details);
+      setFieldErrors({
+        name:
+          leftover === undefined
+            ? errorText(t, error)
+            : t('create.nameTakenResource', {
+                kind: leftover.kind,
+                resource: leftover.resource,
+                command: leftover.kind === 'volume' ? 'volume rm' : 'rm',
+              }),
+      });
       setFormError(null);
       focusPath('name');
       return;

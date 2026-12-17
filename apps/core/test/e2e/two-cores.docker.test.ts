@@ -1,4 +1,5 @@
 // REQ-OPS-007: two Cores on one host; each lists and changes only its own containers and volumes.
+import { rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type {
   CreateInstanceResponse,
@@ -8,7 +9,7 @@ import type {
 } from '@gamewarden/contracts';
 
 import { createDockerClient } from '../../src/infra/docker/client.ts';
-import { cleanupAll, startCore, until, type CoreProcess } from '../helpers/core-process.ts';
+import { cleanupAll, isOwnedDataDir, startCore, until, type CoreProcess } from '../helpers/core-process.ts';
 
 const CORE_LABEL = 'io.github.vinh466.gamewarden.core';
 const docker = createDockerClient({ socketPath: process.env.DOCKER_SOCKET ?? '/var/run/docker.sock' });
@@ -17,7 +18,11 @@ describe('two Cores against real Docker', { timeout: 120_000 }, () => {
   const processes: CoreProcess[] = [];
 
   afterEach(async () => {
-    await cleanupAll(processes.splice(0));
+    const started = processes.splice(0);
+    await cleanupAll(started);
+    // `cleanupAll` removes one data folder per Core id; a second Core of the same id leaves its own.
+    for (const process of started)
+      if (isOwnedDataDir(process.dataDir)) rmSync(process.dataDir, { recursive: true, force: true });
   }, 30_000);
 
   it('B stops and purges its instance: A keeps running and its volume still exists', async () => {
@@ -109,5 +114,77 @@ describe('two Cores against real Docker', { timeout: 120_000 }, () => {
     expect((await docker.listVolumes({ [CORE_LABEL]: coreB.coreId })).map((volume) => volume.name)).not.toContain(
       volumeB,
     );
+  });
+
+  it('a Core with the same id and a lost database refuses the name: the running container is not touched', async () => {
+    const coreA = await startCore();
+    processes.push(coreA);
+    const name = 'orphan-one';
+    const created = await coreA.post<CreateInstanceResponse>('/api/v1/instances', {
+      name,
+      adapterId: 'fake-game',
+      startAfterInstall: true,
+    });
+    const id = created.instance.id;
+    await until(
+      'the instance to be running',
+      async () => {
+        const { instance } = await coreA.get<InstanceDetailResponse>(`/api/v1/instances/${id}`);
+        return instance.state === 'running' && instance.activeJob === null ? instance : undefined;
+      },
+      60_000,
+    );
+    const container = `gw-${coreA.coreId}-${id}`;
+    const before = await docker.inspectContainer(container);
+
+    // The same Core id with an empty data folder: the container and volume have no row there.
+    const lost = await startCore({ coreId: coreA.coreId });
+    processes.push(lost);
+    const refused = await lost.request('POST', '/api/v1/instances', { name, adapterId: 'fake-game' });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ error: { code: 'name-taken' } });
+    const doctor = await lost.get<Array<{ id: string; status: string }>>('/api/v1/debug/doctor');
+    expect(doctor.find((check) => check.id === 'orphan-resources')?.status).toBe('fail');
+
+    const after = await docker.inspectContainer(container);
+    expect(after.State.Running).toBe(true);
+    expect(after.Id).toBe(before.Id);
+    expect(after.State.StartedAt).toBe(before.State.StartedAt);
+  });
+
+  it('a data folder started with another Core id is refused: the other Core keeps running', async () => {
+    const coreA = await startCore();
+    processes.push(coreA);
+    const created = await coreA.post<CreateInstanceResponse>('/api/v1/instances', {
+      name: 'wrong-id',
+      adapterId: 'fake-game',
+      startAfterInstall: true,
+    });
+    await until(
+      'the instance to be running',
+      async () => {
+        const { instance } = await coreA.get<InstanceDetailResponse>(`/api/v1/instances/${created.instance.id}`);
+        return instance.state === 'running' && instance.activeJob === null ? instance : undefined;
+      },
+      60_000,
+    );
+    const container = `gw-${coreA.coreId}-${created.instance.id}`;
+    const before = await docker.inspectContainer(container);
+    await coreA.stop();
+
+    // The folder of Core A, but another Core id: Core refuses to start and touches nothing.
+    const outcome = await startCore({ coreId: 'test-wrongid1', dataDir: coreA.dataDir, healthTimeoutMs: 15_000 }).then(
+      (started) => {
+        processes.push(started);
+        return 'started';
+      },
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+    expect(outcome).toContain('exited before becoming healthy');
+    // The log line is JSON, so the quotes in the message are escaped.
+    expect(outcome).toContain(`belongs to Core \\"${coreA.coreId}\\"`);
+    const after = await docker.inspectContainer(container);
+    expect(after.State.Running).toBe(true);
+    expect(after.State.StartedAt).toBe(before.State.StartedAt);
   });
 });

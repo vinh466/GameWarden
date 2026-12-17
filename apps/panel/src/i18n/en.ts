@@ -77,6 +77,8 @@ export const en = {
   'create.settings': 'Settings',
   'create.startAfterInstall': 'Start after install',
   'create.submit': 'Create server',
+  'create.nameTakenResource':
+    'A {kind} "{resource}" from a deleted server still uses this name. Remove it with `docker {command} {resource}` or pick another name.',
   'create.supportLevel': 'Support level {level}',
   'create.useAdapter': 'Use {name}',
   'dashboard.create': 'Create server',
@@ -85,7 +87,8 @@ export const en = {
   'delete.button': 'Delete server',
   'delete.cancel': 'Cancel',
   'delete.confirmLabel': 'Type {name} to confirm',
-  'delete.dangerHint': 'Deleting removes the server container. Check the box to also delete its world and game files.',
+  'delete.dangerHint':
+    'Deleting removes the server container. Check the box to also delete its world and game files. Without it the name stays reserved until that data is removed.',
   'delete.dangerTitle': 'Danger zone',
   'delete.description': 'Delete the server {name}? This cannot be undone.',
   'delete.open': 'Delete server',
@@ -162,6 +165,7 @@ export const en = {
   'instance.deletedHint': 'This server no longer exists.',
   'instance.game': 'Game',
   'instance.health': 'Health',
+  'instance.autoStopAt': 'Stops automatically at {time}',
   'instance.healthy': 'Healthy',
   'instance.image': 'Image',
   'instance.installedAt': 'Installed at',

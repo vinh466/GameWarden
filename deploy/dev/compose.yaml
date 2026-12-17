@@ -9,6 +9,14 @@ services:
     stop_grace_period: 30s
     group_add: ["${DOCKER_GID:?}"]
     env_file: .env
+    # Fail closed: a missing or edited .env line must never make this Core run as `main` and touch the prod server's
+    # containers and volumes (REQ-OPS-007). `environment` overrides `env_file`.
+    environment:
+      GW_CORE_ID: dev
+      GW_PORT: "8381"
+      # The dev defaults hold when .env lacks the lines; a value in .env still wins.
+      GW_AUTO_STOP_HOURS: ${GW_AUTO_STOP_HOURS:-4}
+      GW_DEFAULT_MEMORY_LIMIT: ${GW_DEFAULT_MEMORY_LIMIT:-6g}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./data:/data

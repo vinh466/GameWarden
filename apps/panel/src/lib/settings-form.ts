@@ -266,6 +266,20 @@ export function parsePortConflict(details: unknown): PortConflictDetails | undef
   return { port: record.port, protocol: record.protocol, holder: record.holder };
 }
 
+export interface LeftoverResource {
+  kind: 'container' | 'volume';
+  resource: string;
+}
+
+/** Reads a `name-taken` error's `details` when a leftover container or volume holds the name (REQ-OPS-007). */
+export function parseLeftoverResource(details: unknown): LeftoverResource | undefined {
+  if (typeof details !== 'object' || details === null) return undefined;
+  const record = details as { kind?: unknown; resource?: unknown };
+  if (record.kind !== 'container' && record.kind !== 'volume') return undefined;
+  if (typeof record.resource !== 'string' || record.resource.length === 0) return undefined;
+  return { kind: record.kind, resource: record.resource };
+}
+
 /** Maps a `port-conflict` to the published field whose typed number and protocol match. */
 export function matchPortConflict(
   adapter: AdapterManifest,
