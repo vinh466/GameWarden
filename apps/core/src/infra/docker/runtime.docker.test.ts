@@ -409,6 +409,56 @@ describe('DockerRuntime against the fake-game image', () => {
     });
   });
 
+  it('fake-game image commands work through exec: update check, players, announce and restart', async () => {
+    const runtime = new DockerRuntime(docker, { coreId: CORE_A });
+    const instanceId = 'rho';
+    const containerSpec = spec();
+    track(CORE_A, instanceId, containerSpec);
+    await runtime.ensure(instanceId, containerSpec);
+    await runtime.start(instanceId);
+    await waitForLog(runtime, instanceId, 'Game server ready');
+
+    const upToDate = await runtime.exec(instanceId, ['gw-update-check'], { timeoutSec: 180 });
+    expect(upToDate.exitCode).toBe(0);
+    expect(upToDate.stdout.trim()).toBe('{"installed":"1","available":"1"}');
+
+    const writeAvailable = await runtime.exec(instanceId, ['sh', '-c', 'printf "2\\n" > /data/.available-build'], {
+      timeoutSec: 10,
+    });
+    expect(writeAvailable.exitCode).toBe(0);
+    const available = await runtime.exec(instanceId, ['gw-update-check'], { timeoutSec: 180 });
+    expect(available.exitCode).toBe(10);
+    expect(available.stdout.trim()).toBe('{"installed":"1","available":"2"}');
+
+    const players = await runtime.exec(instanceId, ['gw-players'], { timeoutSec: 180 });
+    expect(players.exitCode).toBe(0);
+    expect(players.stdout.trim()).toBe('0');
+    const writePlayers = await runtime.exec(instanceId, ['sh', '-c', 'printf "3\\n" > /data/.players'], {
+      timeoutSec: 10,
+    });
+    expect(writePlayers.exitCode).toBe(0);
+    const threePlayers = await runtime.exec(instanceId, ['gw-players'], { timeoutSec: 180 });
+    expect(threePlayers.exitCode).toBe(0);
+    expect(threePlayers.stdout.trim()).toBe('3');
+
+    const announce = await runtime.exec(instanceId, ['gw-announce', 'x'], { timeoutSec: 180 });
+    expect(announce.exitCode).toBe(0);
+    await waitForLog(runtime, instanceId, 'announce: x');
+
+    const before = await collectLogs(runtime, instanceId);
+    const readyCount = before.filter((line) => line.text.includes('Game server ready')).length;
+    await runtime.stop(instanceId, 10);
+    await runtime.start(instanceId);
+    await until('the restarted fake game to be ready', async () => {
+      const lines = await collectLogs(runtime, instanceId);
+      const count = lines.filter((line) => line.text.includes('Game server ready')).length;
+      return count > readyCount ? true : undefined;
+    });
+    const updated = await runtime.exec(instanceId, ['gw-update-check'], { timeoutSec: 180 });
+    expect(updated.exitCode).toBe(0);
+    expect(updated.stdout.trim()).toBe('{"installed":"2","available":"2"}');
+  });
+
   it("usedHostPorts from B sees A's declared port before A starts the container", async () => {
     const runtimeA = new DockerRuntime(docker, { coreId: CORE_A });
     const runtimeB = new DockerRuntime(docker, { coreId: CORE_B });

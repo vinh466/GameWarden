@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# gw-announce: broadcast a message in Palworld through the REST API. See README.md.
+set -euo pipefail
+
+readonly REST_URL="http://127.0.0.1:8212/v1/api"
+
+err() { printf 'gw-announce: %s\n' "$*" >&2; }
+
+json_string() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  s=$(printf '%s' "${s}" | tr -d '\000-\010\013\014\016-\037')
+  printf '"%s"' "${s}"
+}
+
+main() {
+  local message body chars
+  if (($# == 0)); then
+    err "usage: gw-announce MESSAGE"
+    exit 1
+  fi
+  message="$*"
+  [[ -n "${message}" ]] || { err "the message must not be empty"; exit 1; }
+  chars=${#message}
+  if ((chars > 200)); then
+    err "the message is ${chars} characters; the limit is 200"
+    exit 1
+  fi
+  [[ -n "${ADMIN_PASSWORD:-}" ]] || { err "ADMIN_PASSWORD is not set"; exit 1; }
+  body="{\"message\":$(json_string "${message}")}"
+  if ! printf 'user = "admin:%s"\n' "${ADMIN_PASSWORD}" \
+    | timeout -k 10 170 curl -fsS -K - --max-time 15 -X POST -H 'Content-Type: application/json' \
+      --data "${body}" "${REST_URL}/announce" >/dev/null; then
+    err "the REST API did not answer ${REST_URL}/announce"
+    exit 1
+  fi
+}
+
+main "$@"

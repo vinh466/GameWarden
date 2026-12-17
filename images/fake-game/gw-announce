@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# gw-announce: write an announcement to the fake game's main container log. See README.md.
+set -euo pipefail
+
+main() {
+  if (($# == 0)) || [[ -z "$*" ]]; then
+    printf 'gw-announce: usage: gw-announce MESSAGE\n' >&2
+    exit 1
+  fi
+  if ! printf 'announce: %s\n' "$*" >/proc/1/fd/1; then
+    printf 'gw-announce: cannot write to the container log /proc/1/fd/1\n' >&2
+    exit 1
+  fi
+}
+
+main "$@"

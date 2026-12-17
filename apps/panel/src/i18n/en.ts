@@ -9,6 +9,7 @@ export const en = {
   'error.csrf': "This request was blocked by the site's security check.",
   'error.forbidden': 'You do not have permission to do that.',
   'error.forbidden-address': 'This address is not allowed.',
+  'error.image-contract': 'This image is not compatible with this version of GameWarden.',
   'error.internal': 'Something went wrong on the server.',
   'error.invalid': 'The request is invalid.',
   'error.name-taken': 'That server name is already taken.',

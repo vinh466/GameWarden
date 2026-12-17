@@ -117,6 +117,31 @@ this image yet (see Known limits).
 - If a world has a `WorldOption.sav` (made by tools that copy settings from a single-player world), the game is said to
   read world settings from it instead of `PalWorldSettings.ini`; the image logs a warning. Not tested.
 
+## Commands
+
+The image puts three commands on `PATH` for `docker exec` (GameWarden Core uses them) and for maintenance. They run as
+`steam`, read the container's environment, and finish within 180 s (`timeout -k 10 170` inside). Error messages go to
+stderr and stdout is one line, or nothing for `gw-announce`.
+
+| Command | Does | Exit codes |
+| --- | --- | --- |
+| `gw-update-check` | Prints `{"installed":"<build id>","available":"<build id>"}`: the installed build from SteamCMD's app manifest and the latest public build from SteamCMD `app_info_print` (after removing SteamCMD's app-info cache) | 0 up to date, 10 update available, 1 error or unknown |
+| `gw-players` | Prints the number of players online from `GET /v1/api/players` | 0, or 1 when the REST API does not answer |
+| `gw-announce MESSAGE` | Broadcasts `MESSAGE` through `POST /v1/api/announce`; at most 200 characters, JSON-escaped | 0 sent, 1 error |
+
+- The admin password is read from `ADMIN_PASSWORD` in the container's environment and given to `curl` on stdin
+  (`curl -K -`), so it never appears on a command line or in the log.
+- `gw-update-check` exits 1 (unknown) when `UPDATE_ON_START` is off (`0`, `false`, `no`, `off`): a restart would not
+  update the server, so an update job would loop.
+- The image carries the contract label `io.github.vinh466.gamewarden.contract=1`, which Core checks before it creates a
+  container.
+
+```sh
+docker exec palworld gw-update-check
+docker exec palworld gw-players
+docker exec palworld gw-announce "Server restarts in 10 min"
+```
+
 ## Volumes
 
 | Path | Holds | Notes |
@@ -344,6 +369,12 @@ journalctl -u gw-palworld-update.service -u gw-palworld-restart.service -u gw-pa
   `User=<name>`; that user must be able to write `BACKUP_DIR`. Do the same for the other two services.
 - **Remove:** disable the three timers, then delete the units from `/etc/systemd/system/`,
   `/usr/local/bin/gw-palworld` and `/etc/gw-palworld.env`.
+
+## Version notes
+
+- **0.2.0** — data contract: `Update in place`. Adds `gw-update-check`, `gw-players` and `gw-announce` and the contract
+  label `io.github.vinh466.gamewarden.contract=1`. Volumes and environment variables are unchanged.
+- **0.1.0** — first release.
 
 ## Known limits
 
