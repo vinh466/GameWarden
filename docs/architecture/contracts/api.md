@@ -45,7 +45,7 @@ the endpoints, rules and behaviour, and links to them.
 | `forbidden`, `forbidden-address`, `csrf` | 403 | Scope too small; address not allowed; CSRF check failed |
 | `not-found` | 404 | No such instance, job, adapter or token |
 | `busy` | 409 | An exclusive job is queued or running; `details.jobId` |
-| `adapter-missing` | 409 | Purge requested while the instance's adapter is not loaded |
+| `adapter-missing` | 409 | Instance's adapter is not loaded (purge, install, restart or PATCH) |
 | `not-cancellable` | 409 | Job is finished, or is a running job other than `install` or `update-image` |
 | `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done` | 409 | [Lifecycle §5](../lifecycle.md#5-commands) |
 | `payload-too-large` | 413 | Request body exceeds the size limit |
@@ -64,9 +64,9 @@ the endpoints, rules and behaviour, and links to them.
 | `GET /tokens`, `POST /tokens`, `DELETE /tokens/{id}` | session | List, create (`{ name, scope }` → the token, shown once, `cache-control: no-store`), revoke | REQ-ACC-004 |
 | `GET /adapters`, `GET /adapters/{id}` | any | Adapters with `source` (`builtin`/`local`), validity and errors; list summaries, detail adds `manifest` | REQ-AD-001, -002 |
 | `GET /instances` | any | Summaries: id, name, adapter, state, desired, flags, active job, ports, connect address (no Docker call) | REQ-VIS-001 |
-| `POST /instances` | session | Create (`{ name, adapterId, ports?, settings, secrets?, memoryLimit?, startAfterInstall }`) → `201 { instance, jobId }` | REQ-LC-001 |
-| `GET /instances/{id}` | any | Detail: summary plus settings, `secretKeys` (`[{ key, env }]`, never values), crash record (`count`, `nextRestartAt`, `lastExitCode`, `lastExitAt`), `faultedReason`, `installedAt`, `buildId`, `memoryLimit`, `imageUpdateAvailable` (false until M5-03), `console: { stdin }`; no Docker call (container id via `debug/runtime`) | REQ-LC-003 |
-| `PATCH /instances/{id}` | session | Change settings, ports or `memoryLimit`; applied at the next start | REQ-AD-003 |
+| `POST /instances` | session | Create (`{ name, adapterId, ports?, settings?, secrets?, memoryLimit?, startAfterInstall? }`, `settings` and `startAfterInstall` optional; unknown keys → `400 invalid`) → `201 { instance, jobId }` | REQ-LC-001 |
+| `GET /instances/{id}` | any | Detail: summary plus settings, `secretKeys` (`[{ key, env }]`, never values; `env` is `null` when the adapter no longer declares a stored key), crash record (`count`, `nextRestartAt`, `lastExitCode`, `lastExitAt`), `faultedReason`, `installedAt`, `buildId`, `memoryLimit`, `imageUpdateAvailable` (false until M5-03), `console: { stdin }`; no Docker call (container id via `debug/runtime`) | REQ-LC-003 |
+| `PATCH /instances/{id}` | session | Change settings, ports or `memoryLimit` (unknown keys or `{}` → `400 invalid`); applied at the next start → `200 { instance }` | REQ-AD-003 |
 | `POST /instances/{id}/actions/{start,stop,restart,install}` | session | Commands of [lifecycle §5](../lifecycle.md#5-commands); `start`/`stop` → `200 { instance }`, `restart`/`install` → `202 { jobId }` | REQ-LC-004 |
 | `POST /instances/{id}/actions/{update-image,update-check}` | session | M5 | REQ-LC-012, REQ-BK-004 |
 | `DELETE /instances/{id}` | session | Body `{ purge: boolean, confirmName? }` → `202 { jobId }`; purge with an unloaded adapter → `409 adapter-missing` before queueing | REQ-LC-010 |
@@ -74,7 +74,7 @@ the endpoints, rules and behaviour, and links to them.
 | `GET /instances/{id}/console` | any | SSE console stream (below) | REQ-VIS-002 |
 | `POST /instances/{id}/console` | session | `{ line }` to stdin; `409 not-running`, `400 invalid` when the adapter has no stdin | REQ-VIS-002 |
 | `GET /instances/{id}/schedules`, `PUT /instances/{id}/schedules/{kind}` | any / session | M5: `restart` and `update-check` schedules | REQ-BK-004 |
-| `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | any / any / session | Jobs with log (`?instanceId=&state=&limit=`); cancel queued jobs or running `install`/`update-image`, else `409 not-cancellable` | REQ-VIS-003 |
+| `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | any / any / session | Jobs with log: list `?instanceId=&state=&limit=` (`limit` default 50, max 200) → `{ jobs }`; detail → `{ job, log }`; cancel queued jobs or running `install`/`update-image`, else `409 not-cancellable` → `200 { job }` | REQ-VIS-003 |
 | `GET /activity` | any | Newest first, `?instanceId=&before=&limit=` (`before` is an activity id; strictly older by `(at, rowid)`; `limit` default 50, max 200) | REQ-VIS-004 |
 | `GET /events` | any | SSE event stream (below) | REQ-VIS-001 |
 | `GET /debug/*` | any | Introspection (below) | REQ-AG-004 |

@@ -151,6 +151,7 @@ describe('instances API', () => {
       id: 'fake-one',
       state: 'stopped',
     });
+    await harness.core.ctx.secrets.set('fake-one', 'legacyKey', 'legacy-secret-value');
 
     harness.runtime.calls.length = 0;
     const detail = await harness.app.inject({
@@ -163,7 +164,10 @@ describe('instances API', () => {
     expect(body).toMatchObject({
       id: 'fake-one',
       settings: { world: 'second-world', readyDelay: 2, saveDelay: 0, tick: 10 },
-      secretKeys: [{ key: 'adminPassword', env: 'FAKE_ADMIN_PASSWORD' }],
+      secretKeys: [
+        { key: 'adminPassword', env: 'FAKE_ADMIN_PASSWORD' },
+        { key: 'legacyKey', env: null },
+      ],
       crash: { count: 0, nextRestartAt: null, lastExitCode: 0 },
       faultedReason: null,
       buildId: null,
@@ -175,6 +179,87 @@ describe('instances API', () => {
     expect(typeof body.installedAt).toBe('string');
     expect(harness.runtime.calls).toEqual([]);
     expect(detail.body).not.toContain('seed-detail-secret');
+    expect(detail.body).not.toContain('legacy-secret-value');
+  });
+
+  it('rejects unknown request body keys with 400 invalid naming the key and rejects an empty PATCH', async () => {
+    const created = await create({
+      name: 'fake-unknown',
+      adapterId: 'fake-game',
+      unexpectedKey: true,
+    });
+    expect(created.statusCode).toBe(400);
+    const createdError = created.json<{
+      error: { code: string; details?: { issues: Array<{ path: string; message: string }> } };
+    }>().error;
+    expect(createdError.code).toBe('invalid');
+    expect(createdError.details?.issues.some((issue) => issue.path === 'unexpectedKey')).toBe(true);
+
+    const ignored = await create({ name: 'fake-one', adapterId: 'fake-game' });
+    expect(ignored.statusCode).toBe(201);
+    await harness.drive();
+
+    const unknownPatch = await harness.app.inject({
+      method: 'PATCH',
+      url: '/api/v1/instances/fake-one',
+      headers: sessionHeaders(sessionToken),
+      payload: { bogus: 'value' },
+    });
+    expect(unknownPatch.statusCode).toBe(400);
+    const unknownError = unknownPatch.json<{
+      error: { code: string; details?: { issues: Array<{ path: string; message: string }> } };
+    }>().error;
+    expect(unknownError.code).toBe('invalid');
+    expect(unknownError.details?.issues.some((issue) => issue.path === 'bogus')).toBe(true);
+
+    const emptyPatch = await harness.app.inject({
+      method: 'PATCH',
+      url: '/api/v1/instances/fake-one',
+      headers: sessionHeaders(sessionToken),
+      payload: {},
+    });
+    expect(emptyPatch.statusCode).toBe(400);
+    const emptyError = emptyPatch.json<{
+      error: { code: string; details?: { issues: Array<{ path: string; message: string }> } };
+    }>().error;
+    expect(emptyError.code).toBe('invalid');
+    expect(emptyError.details?.issues.some((issue) => issue.message === 'nothing to change')).toBe(true);
+  });
+
+  it('PATCH and restart with an unloaded adapter answer 409 adapter-missing', async () => {
+    await create({ name: 'fake-one', adapterId: 'fake-game' });
+    await harness.drive();
+    const started = await harness.app.inject({
+      method: 'POST',
+      url: '/api/v1/instances/fake-one/actions/start',
+      headers: sessionHeaders(sessionToken),
+    });
+    expect(started.statusCode).toBe(200);
+    await harness.drive();
+    await harness.core.ctx.instances.update('fake-one', { adapterId: 'gone-game' });
+
+    const patch = await harness.app.inject({
+      method: 'PATCH',
+      url: '/api/v1/instances/fake-one',
+      headers: sessionHeaders(sessionToken),
+      payload: { memoryLimit: '2g' },
+    });
+    expect(patch.statusCode).toBe(409);
+    expect(patch.json<ErrorBody>().error).toMatchObject({
+      code: 'adapter-missing',
+      message: 'adapter gone-game is not loaded',
+    });
+
+    const restart = await harness.app.inject({
+      method: 'POST',
+      url: '/api/v1/instances/fake-one/actions/restart',
+      headers: sessionHeaders(sessionToken),
+    });
+    expect(restart.statusCode).toBe(409);
+    expect(restart.json<ErrorBody>().error).toMatchObject({
+      code: 'adapter-missing',
+      message: 'adapter gone-game is not loaded',
+    });
   });
 
   it('DELETE with purge and a wrong confirmName answers 400 confirm-name', async () => {

@@ -145,6 +145,8 @@ export interface ActivityEntry {
 
 export interface ActivityFilter {
   instanceId?: string;
+  /** Return rows strictly older than this activity id, ordered by (`at`, `rowid`). */
+  before?: string;
   limit?: number;
 }
 

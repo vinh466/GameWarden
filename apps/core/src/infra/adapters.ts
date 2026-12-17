@@ -1,6 +1,6 @@
 import type { Dirent } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { AdapterManifestSchema, type AdapterManifest } from '@gamewarden/contracts';
 
@@ -18,7 +18,11 @@ export interface AdapterIssue {
 
 export interface AdapterError {
   file: string;
-  id?: string;
+  /** Expected id: the folder name for a built-in, or the file name for a local adapter. */
+  id: string;
+  source: AdapterSource;
+  /** Declared id when it could be read and differs from the expected id. */
+  declaredId?: string;
   issues: AdapterIssue[];
 }
 
@@ -74,10 +78,21 @@ function idFromRaw(raw: unknown): string | undefined {
   return undefined;
 }
 
-function pushError(errors: AdapterError[], file: string, id: string | undefined, issues: AdapterIssue[]): void {
-  const error: AdapterError = { file, issues };
-  if (id !== undefined) {
-    error.id = id;
+function declaredIdOf(rawId: string | undefined, expectedId: string): string | undefined {
+  return rawId !== undefined && rawId !== expectedId ? rawId : undefined;
+}
+
+function pushError(
+  errors: AdapterError[],
+  file: string,
+  source: AdapterSource,
+  expectedId: string,
+  declaredId: string | undefined,
+  issues: AdapterIssue[],
+): void {
+  const error: AdapterError = { file, id: expectedId, source, issues };
+  if (declaredId !== undefined) {
+    error.declaredId = declaredId;
   }
   errors.push(error);
 }
@@ -91,7 +106,7 @@ async function loadOne(
 ): Promise<void> {
   const json = await readJson(file);
   if (!json.ok) {
-    pushError(errors, file, undefined, [{ path: '', message: json.message }]);
+    pushError(errors, file, source, expectedId, undefined, [{ path: '', message: json.message }]);
     return;
   }
 
@@ -102,12 +117,12 @@ async function loadOne(
       path: issue.path.map(String).join('.'),
       message: issue.message,
     }));
-    pushError(errors, file, rawId, issues);
+    pushError(errors, file, source, expectedId, declaredIdOf(rawId, expectedId), issues);
     return;
   }
 
   if (parsed.data.id !== expectedId) {
-    pushError(errors, file, parsed.data.id, [
+    pushError(errors, file, source, expectedId, parsed.data.id, [
       {
         path: 'id',
         message: `adapter id "${parsed.data.id}" does not match "${expectedId}"`,
@@ -135,7 +150,7 @@ export async function loadAdapters({ builtinDir, localDir }: LoadAdaptersOptions
   try {
     localEntries = await listEntries(localDir);
   } catch (error) {
-    pushError(errors, localDir, undefined, [
+    pushError(errors, localDir, 'local', basename(localDir), undefined, [
       {
         path: '',
         message: error instanceof Error ? error.message : 'cannot read adapter directory',

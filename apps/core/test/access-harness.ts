@@ -113,7 +113,7 @@ export async function createAccessHarness(
     },
     newId: randomId,
   });
-  const app = buildServer({ config, logger: silentLogger, access });
+  const app = buildServer({ config, logger: silentLogger, access, allowUnconfigured: true });
   return {
     dir,
     db,

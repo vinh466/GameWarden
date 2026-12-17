@@ -31,9 +31,22 @@ export interface ServerDeps {
   access?: AccessService | (() => AccessService | undefined);
   core?: Core | (() => Core | undefined);
   catalog?: AdapterCatalog | (() => AdapterCatalog | undefined);
+  /** Tests and `gen.ts` only: production must wire access, core and catalog or fail at startup. */
+  allowUnconfigured?: boolean;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
+  if (!deps.allowUnconfigured) {
+    const missing: string[] = [];
+    if (deps.access === undefined) missing.push('access');
+    if (deps.core === undefined) missing.push('core');
+    if (deps.catalog === undefined) missing.push('catalog');
+    if (missing.length > 0) {
+      throw new Error(
+        `buildServer requires ${missing.join(', ')} in production; pass allowUnconfigured only for gen.ts and tests`,
+      );
+    }
+  }
   const { config } = deps;
   let app: FastifyInstance;
   if (deps.logger) {

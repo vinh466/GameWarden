@@ -18,7 +18,7 @@ export const InstanceActionParamsSchema = z.object({
 });
 export type InstanceActionParams = z.infer<typeof InstanceActionParamsSchema>;
 
-export const CreateInstanceRequestSchema = z.object({
+export const CreateInstanceRequestSchema = z.strictObject({
   name: z.string().min(1),
   adapterId: z.string().min(1),
   ports: z.record(z.string(), z.number().int().min(1).max(65535)).optional(),
@@ -29,14 +29,16 @@ export const CreateInstanceRequestSchema = z.object({
 });
 export type CreateInstanceRequest = z.infer<typeof CreateInstanceRequestSchema>;
 
-export const UpdateInstanceRequestSchema = z.object({
-  settings: z.record(z.string(), SettingValueSchema).optional(),
-  ports: z.record(z.string(), z.number().int().min(1).max(65535)).optional(),
-  memoryLimit: MemoryLimitSchema.nullable().optional(),
-});
+export const UpdateInstanceRequestSchema = z
+  .strictObject({
+    settings: z.record(z.string(), SettingValueSchema).optional(),
+    ports: z.record(z.string(), z.number().int().min(1).max(65535)).optional(),
+    memoryLimit: MemoryLimitSchema.nullable().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: 'nothing to change' });
 export type UpdateInstanceRequest = z.infer<typeof UpdateInstanceRequestSchema>;
 
-export const DeleteInstanceRequestSchema = z.object({
+export const DeleteInstanceRequestSchema = z.strictObject({
   purge: z.boolean(),
   confirmName: z.string().optional(),
 });
@@ -60,7 +62,7 @@ export type CreateInstanceResponse = z.infer<typeof CreateInstanceResponseSchema
 
 export const SecretKeySchema = z.object({
   key: z.string(),
-  env: z.string(),
+  env: z.string().nullable(),
 });
 export type SecretKey = z.infer<typeof SecretKeySchema>;
 

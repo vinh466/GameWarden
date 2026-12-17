@@ -51,6 +51,31 @@ function issuePath(instancePath: string): string {
     .join('.');
 }
 
+function validationIssues(
+  validation: Array<{ keyword?: string; instancePath: string; message?: string; params?: unknown }>,
+): Array<{ path: string; message: string }> {
+  const issues: Array<{ path: string; message: string }> = [];
+  for (const issue of validation) {
+    const base = issuePath(issue.instancePath);
+    const message = issue.message ?? 'Invalid value';
+    if (issue.keyword === 'unrecognized_keys') {
+      const keys =
+        typeof issue.params === 'object' && issue.params !== null
+          ? (issue.params as { keys?: unknown }).keys
+          : undefined;
+      if (Array.isArray(keys) && keys.length > 0) {
+        for (const key of keys) {
+          if (typeof key !== 'string') continue;
+          issues.push({ path: base === '' ? key : `${base}.${key}`, message });
+        }
+        continue;
+      }
+    }
+    issues.push({ path: base, message });
+  }
+  return issues;
+}
+
 function clientError(error: unknown): { statusCode: number; message: string } | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
   const candidate = error as { statusCode?: unknown; message?: unknown };
@@ -70,10 +95,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
     }
 
     if (hasZodFastifySchemaValidationErrors(error)) {
-      const issues = error.validation.map((issue) => ({
-        path: issuePath(issue.instancePath),
-        message: issue.message,
-      }));
+      const issues = validationIssues(error.validation);
       return sendError(reply, 400, 'invalid', 'Invalid request', { issues });
     }
 

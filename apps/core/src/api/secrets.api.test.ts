@@ -96,7 +96,7 @@ describe('secrets in API responses', () => {
     expect(job.statusCode).toBe(200);
   });
 
-  it('no seeded secret value appears in any GET response body after create, install, start and job list', async () => {
+  it('masks a seeded secret written straight into job and activity stores in every GET body', async () => {
     const { jobId } = await createFake();
     await harness.drive();
 
@@ -108,6 +108,30 @@ describe('secrets in API responses', () => {
     expect(started.statusCode).toBe(200);
     await harness.drive();
 
+    // Bypass command-level redaction: raw values are persisted in the stores and only response redaction hides them.
+    const now = harness.clock.now();
+    await harness.core.ctx.jobs.appendLog({
+      jobId,
+      seq: 9999,
+      at: now,
+      line: `log leaks ${SEEDED_SECRET}`,
+    });
+    await harness.core.ctx.jobs.update(jobId, {
+      state: 'failed',
+      errorCode: 'internal',
+      errorMessage: `error leaks ${SEEDED_SECRET}`,
+    });
+    await harness.insertRawActivity({
+      id: 'seeded-activity',
+      at: now,
+      actor: 'operator',
+      action: 'test.seeded',
+      instanceId: 'fake-one',
+      jobId,
+      result: 'ok',
+      details: { note: `activity leaks ${SEEDED_SECRET}`, nested: [SEEDED_SECRET] },
+    });
+
     const jobs = await harness.app.inject({
       method: 'GET',
       url: '/api/v1/jobs',
@@ -117,6 +141,7 @@ describe('secrets in API responses', () => {
     const jobIds = jobs.json<JobListResponse>().jobs.map((job) => job.id);
     expect(jobIds).toContain(jobId);
 
+    const maskedUrls = ['/api/v1/jobs', `/api/v1/jobs/${jobId}`, '/api/v1/activity'];
     const urls = [
       '/api/v1/health',
       '/api/v1/setup',
@@ -126,9 +151,8 @@ describe('secrets in API responses', () => {
       '/api/v1/adapters/fake-game',
       '/api/v1/instances',
       '/api/v1/instances/fake-one',
-      '/api/v1/jobs',
+      ...maskedUrls,
       ...jobIds.map((id) => `/api/v1/jobs/${id}`),
-      '/api/v1/activity',
     ];
     for (const url of urls) {
       const response = await harness.app.inject({
@@ -138,6 +162,9 @@ describe('secrets in API responses', () => {
       });
       expect(response.statusCode, url).toBe(200);
       expect(response.body, url).not.toContain(SEEDED_SECRET);
+      if (maskedUrls.includes(url)) {
+        expect(response.body, url).toContain('••••');
+      }
     }
   });
 });

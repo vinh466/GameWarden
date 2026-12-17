@@ -8,6 +8,7 @@ import type { CoreEvent } from '@gamewarden/contracts';
 
 import { AccessService, type AccessSettingsStore } from '../src/app/access.ts';
 import { createCore, type Core } from '../src/app/core.ts';
+import type { ActivityEntry } from '../src/app/ports.ts';
 import type { AdapterCatalog } from '../src/app/reads.ts';
 import { buildServer } from '../src/api/server.ts';
 import { loadConfig, type Config } from '../src/config.ts';
@@ -72,11 +73,14 @@ export interface ApiHarness {
   drive(maxSeconds?: number): Promise<void>;
   elapse(seconds: number): Promise<void>;
   activityRows(): ReturnType<Core['activity']['list']>;
+  /** Inserts an activity row straight into the store, bypassing ActivityLog's command-side redaction. */
+  insertRawActivity(entry: ActivityEntry): Promise<void>;
   close(): Promise<void>;
 }
 
 export interface ApiHarnessOptions {
   env?: Record<string, string>;
+  builtinAdaptersDir?: string;
   localAdaptersDir?: string;
   publicHost?: string;
 }
@@ -94,13 +98,14 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
   const db = openDb(path.join(dir, 'core.db'));
   await migrateToLatest(db);
   const loaded = await loadAdapters({
-    builtinDir: adaptersDir,
+    builtinDir: options.builtinAdaptersDir ?? adaptersDir,
     localDir: options.localAdaptersDir ?? path.join(adaptersDir, '.none'),
   });
   const catalog: AdapterCatalog = loaded;
   const runtime = new FakeRuntime(clock);
   const logs: CapturedLog[] = [];
   const events: CoreEvent[] = [];
+  const activityStore = createActivityStore(db);
   const core = createCore({
     settings: {
       gameBind: '0.0.0.0',
@@ -112,7 +117,7 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
       instances: createInstanceStore(db, clock),
       secrets: createSecretStore(db),
       jobs: createJobStore(db),
-      activity: createActivityStore(db),
+      activity: activityStore,
     },
     runtime,
     clock,
@@ -200,6 +205,7 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
     drive,
     elapse,
     activityRows: () => core.activity.list(),
+    insertRawActivity: (entry) => activityStore.insert(entry),
     async close() {
       // Let an install or command left pending by a test finish so it does not hold the host download lock.
       await drive().catch(() => undefined);

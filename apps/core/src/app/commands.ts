@@ -1,3 +1,5 @@
+import type { AdapterManifest } from '@gamewarden/contracts';
+
 import type { JobKind } from '../domain/types.ts';
 import { registerSecret } from '../shared/redact.ts';
 import { cancelConvergeTimer } from './converge.ts';
@@ -51,6 +53,12 @@ async function requireInstance(ctx: AppContext, id: string): Promise<InstanceRec
   const instance = await ctx.instances.get(id);
   if (!instance) throw new AppError('not-found', `No instance "${id}"`);
   return instance;
+}
+
+function requireLoadedAdapter(ctx: AppContext, adapterId: string): AdapterManifest {
+  const adapter = ctx.adapters.get(adapterId);
+  if (!adapter) throw new AppError('adapter-missing', `adapter ${adapterId} is not loaded`);
+  return adapter;
 }
 
 async function assertNotBusy(ctx: AppContext, instanceId: string): Promise<void> {
@@ -155,7 +163,7 @@ export function createCommands(ctx: AppContext) {
     const instance = await requireInstance(ctx, id);
     await assertNotBusy(ctx, id);
     if (instance.installedAt !== null) throw new AppError('already-installed', 'The instance is already installed');
-    const adapter = requireAdapter(ctx, instance.adapterId);
+    const adapter = requireLoadedAdapter(ctx, instance.adapterId);
     await ctx.activity.record({ actor, action: 'instance.install', instanceId: id, result: 'ok' });
     const job = await queueJob(ctx, id, 'install', actor, installPlan(ctx, id, adapter, { startAfterInstall: false }));
     return { jobId: job.id };
@@ -200,7 +208,7 @@ export function createCommands(ctx: AppContext) {
     if (instance.state !== 'running' && instance.state !== 'starting') {
       throw new AppError('not-running', 'The instance is not running');
     }
-    const adapter = requireAdapter(ctx, instance.adapterId);
+    const adapter = requireLoadedAdapter(ctx, instance.adapterId);
     await ctx.instances.update(id, { desired: 'running' });
     await ctx.activity.record({ actor, action: 'instance.restart', instanceId: id, result: 'ok' });
     const job = await queueJob(ctx, id, 'restart', actor, restartPlan(ctx, id, adapter));
@@ -210,7 +218,7 @@ export function createCommands(ctx: AppContext) {
   async function update(id: string, input: UpdateInput, actor: string): Promise<InstanceRecord> {
     const instance = await requireInstance(ctx, id);
     await assertNotBusy(ctx, id);
-    const adapter = requireAdapter(ctx, instance.adapterId);
+    const adapter = requireLoadedAdapter(ctx, instance.adapterId);
     const patch: InstancePatch = {};
     const changed: string[] = [];
     if (input.settings !== undefined) {

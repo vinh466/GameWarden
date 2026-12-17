@@ -38,7 +38,7 @@ describe('error handling', () => {
   });
 
   function makeApp(): FastifyInstance {
-    app = buildServer({ config: loadConfig({}), logger: silentLogger });
+    app = buildServer({ config: loadConfig({}), logger: silentLogger, allowUnconfigured: true });
     return app;
   }
 

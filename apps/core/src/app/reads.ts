@@ -10,11 +10,11 @@ import type {
   SettingValue,
 } from '@gamewarden/contracts';
 
-import { toActivityRow, type ActivityListFilter } from './activity.ts';
+import { toActivityRow } from './activity.ts';
 import { activeJobOf, toSummary, type AppContext } from './context.ts';
 import { AppError } from './errors.ts';
 import { toJobSummary } from './jobs/types.ts';
-import type { ActivityEntry, InstanceRecord, JobFilter } from './ports.ts';
+import type { ActivityEntry, ActivityFilter, InstanceRecord, JobFilter } from './ports.ts';
 
 export type AdapterCatalogSource = 'builtin' | 'local';
 
@@ -25,7 +25,9 @@ export interface AdapterCatalogEntry extends AdapterManifest {
 
 export interface AdapterCatalogIssue {
   file: string;
-  id?: string;
+  id: string;
+  source: AdapterCatalogSource;
+  declaredId?: string;
   issues: Array<{ path: string; message: string }>;
 }
 
@@ -37,15 +39,6 @@ export interface AdapterCatalog {
 
 function iso(date: Date | null): string | null {
   return date === null ? null : date.toISOString();
-}
-
-function idFromFile(file: string): string {
-  const base = file.split(/[\\/]/).pop() ?? file;
-  return base.endsWith('.json') ? base.slice(0, -'.json'.length) : base;
-}
-
-function issueId(issue: AdapterCatalogIssue): string {
-  return issue.id ?? idFromFile(issue.file);
 }
 
 function summaryOfAdapter(entry: AdapterCatalogEntry): AdapterSummary {
@@ -60,12 +53,11 @@ function summaryOfAdapter(entry: AdapterCatalogEntry): AdapterSummary {
 }
 
 function summaryOfIssue(issue: AdapterCatalogIssue): AdapterSummary {
-  const id = issueId(issue);
   return {
-    id,
-    name: id,
+    id: issue.id,
+    name: issue.id,
     supportLevel: null,
-    source: 'local',
+    source: issue.source,
     valid: false,
     errors: issue.issues.map((entry) => ({ path: entry.path, message: entry.message })),
   };
@@ -85,7 +77,7 @@ export function getAdapter(catalog: AdapterCatalog, id: string): AdapterDetail {
     delete manifest.file;
     return { ...summaryOfAdapter(entry), manifest: manifest as unknown as AdapterManifest };
   }
-  const issue = catalog.errors.find((candidate) => issueId(candidate) === id);
+  const issue = catalog.errors.find((candidate) => candidate.id === id);
   if (issue) {
     return { ...summaryOfIssue(issue), manifest: null };
   }
@@ -110,7 +102,7 @@ export async function getInstance(ctx: AppContext, id: string): Promise<Instance
   const summary = await summaryOf(ctx, instance);
   const adapter = ctx.adapters.get(instance.adapterId);
   const stored = await ctx.secrets.list(instance.id);
-  const secretKeys: Array<{ key: string; env: string }> = [];
+  const secretKeys: Array<{ key: string; env: string | null }> = [];
   const seen = new Set<string>();
   for (const secret of adapter?.secrets ?? []) {
     if (Object.hasOwn(stored, secret.key)) {
@@ -119,7 +111,7 @@ export async function getInstance(ctx: AppContext, id: string): Promise<Instance
     }
   }
   for (const key of Object.keys(stored).sort()) {
-    if (!seen.has(key)) secretKeys.push({ key, env: key });
+    if (!seen.has(key)) secretKeys.push({ key, env: null });
   }
   const memoryLimit =
     instance.memoryLimit ?? adapter?.resources?.memoryLimit ?? (ctx.settings.defaultMemoryLimit || null);
@@ -160,19 +152,7 @@ export async function getJob(ctx: AppContext, id: string): Promise<{ job: JobSum
   };
 }
 
-export async function listActivity(ctx: AppContext, filter: ActivityListFilter = {}): Promise<ActivityRow[]> {
+export async function listActivity(ctx: AppContext, filter: ActivityFilter = {}): Promise<ActivityRow[]> {
   const entries: ActivityEntry[] = await ctx.activity.list(filter);
   return entries.map(toActivityRow);
-}
-
-export function createReads(ctx: AppContext, catalog: AdapterCatalog) {
-  return {
-    listInstances: () => listInstances(ctx),
-    getInstance: (id: string) => getInstance(ctx, id),
-    listJobs: (filter?: JobFilter) => listJobs(ctx, filter),
-    getJob: (id: string) => getJob(ctx, id),
-    listActivity: (filter?: ActivityListFilter) => listActivity(ctx, filter),
-    listAdapters: () => listAdapters(catalog),
-    getAdapter: (id: string) => getAdapter(catalog, id),
-  };
 }

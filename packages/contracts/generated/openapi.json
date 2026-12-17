@@ -1201,6 +1201,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "adapterId": {
                     "minLength": 1,
@@ -1452,6 +1453,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "confirmName": {
                     "type": "string"
@@ -1712,7 +1714,10 @@
                             "additionalProperties": false,
                             "properties": {
                               "env": {
-                                "type": "string"
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "key": {
                                 "type": "string"
@@ -1809,6 +1814,7 @@
           "content": {
             "application/json": {
               "schema": {
+                "additionalProperties": false,
                 "properties": {
                   "memoryLimit": {
                     "anyOf": [

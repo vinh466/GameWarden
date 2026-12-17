@@ -3,15 +3,6 @@ import { sql, type Kysely } from 'kysely';
 import type { ActivityEntry, ActivityFilter, ActivityStore } from '../../../app/ports.ts';
 import type { ActivityTable, DB } from '../schema.ts';
 
-export interface ActivityCursorFilter extends ActivityFilter {
-  /** Return rows strictly older than this activity id, ordered by (`at`, `rowid`). */
-  before?: string;
-}
-
-export type ActivityRepo = Omit<ActivityStore, 'list'> & {
-  list(filter?: ActivityCursorFilter): Promise<ActivityEntry[]>;
-};
-
 function toEntry(row: ActivityTable): ActivityEntry {
   return {
     id: row.id,
@@ -25,7 +16,7 @@ function toEntry(row: ActivityTable): ActivityEntry {
   };
 }
 
-export function createActivityStore(db: Kysely<DB>): ActivityRepo {
+export function createActivityStore(db: Kysely<DB>): ActivityStore {
   return {
     async insert(entry) {
       await db
@@ -42,7 +33,7 @@ export function createActivityStore(db: Kysely<DB>): ActivityRepo {
         })
         .execute();
     },
-    async list(filter: ActivityCursorFilter = {}) {
+    async list(filter: ActivityFilter = {}) {
       let query = db.selectFrom('activity').selectAll();
       if (filter.instanceId !== undefined) query = query.where('instance_id', '=', filter.instanceId);
       if (filter.before !== undefined) {
