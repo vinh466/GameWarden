@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import fakeGameJson from '../../../../adapters/fake-game/adapter.json';
 import palworldJson from '../../../../adapters/palworld/adapter.json';
+import { createTranslator } from '../i18n/index.ts';
 import {
   formModel,
   initialSettingValues,
@@ -17,6 +18,7 @@ import {
   toPortRequestValues,
   toRequestValues,
   validateInstanceName,
+  validateSettingValues,
 } from './settings-form.ts';
 
 const palworld = palworldJson as unknown as AdapterManifest;
@@ -61,6 +63,12 @@ const synthetic: AdapterManifest = {
       min: 0,
       max: 1,
       label: { en: 'Ratio', vi: 'Tỉ lệ' },
+    },
+    {
+      key: 'announceJoins',
+      type: 'boolean',
+      env: 'ANNOUNCE_JOINS',
+      label: { en: 'Announce joins', vi: 'Thông báo tham gia' },
     },
   ],
   secrets: [
@@ -145,6 +153,7 @@ describe('formModel', () => {
     const mode = fields.find((field) => field.key === 'mode');
     const required = fields.find((field) => field.key === 'apiKeyName');
     const ratio = fields.find((field) => field.key === 'ratio');
+    const announceJoins = fields.find((field) => field.key === 'announceJoins');
 
     expect(mode).toMatchObject({ kind: 'select', label: 'Mode', default: 'survival', required: false });
     expect(mode?.options).toEqual([
@@ -159,6 +168,7 @@ describe('formModel', () => {
       required: true,
     });
     expect(ratio).toMatchObject({ kind: 'number', integer: false, min: 0, max: 1, default: 0.5 });
+    expect(announceJoins).toMatchObject({ kind: 'switch', default: undefined, required: false });
     expect(formModel(synthetic, 'vi').find((field) => field.key === 'mode')?.options).toEqual([
       { value: 'survival', label: 'Sinh tồn' },
       { value: 'creative', label: 'Sáng tạo' },
@@ -169,51 +179,173 @@ describe('formModel', () => {
 });
 
 describe('initialSettingValues', () => {
-  it('starts from defaults and uses empty strings for settings without a default', () => {
-    expect(initialSettingValues(formModel(synthetic, 'en'))).toEqual({
-      mode: 'survival',
-      apiKeyName: '',
-      ratio: 0.5,
-    });
+  it('starts from defaults and uses empty values for settings without a default', () => {
+    const values = initialSettingValues(formModel(synthetic, 'en'));
+
+    expect(values).toMatchObject({ mode: 'survival', apiKeyName: '', ratio: 0.5 });
+    expect(values.announceJoins).toBeUndefined();
   });
 });
 
 describe('toRequestValues', () => {
-  it('keeps zero and false while leaving out empty and invalid optional values', () => {
-    expect(
-      toRequestValues({
-        world: '',
-        readyDelay: 5,
-        saveDelay: 0,
-        backupSaveData: false,
-        missing: undefined,
-        cleared: null,
-        broken: Number.NaN,
-      }),
-    ).toEqual({ readyDelay: 5, saveDelay: 0, backupSaveData: false });
+  it('turns number-kind strings into finite numbers and leaves text strings alone', () => {
+    const palworldFields = formModel(palworld, 'en');
+    const syntheticFields = formModel(synthetic, 'en');
+
+    expect(toRequestValues(palworldFields, { maxPlayers: '08', serverName: '08' })).toEqual({
+      settings: { maxPlayers: 8, serverName: '08' },
+      invalid: [],
+    });
+    expect(toRequestValues(syntheticFields, { ratio: '0.50' })).toEqual({
+      settings: { ratio: 0.5 },
+      invalid: [],
+    });
+    expect(toRequestValues(syntheticFields, { ratio: '1.' })).toEqual({
+      settings: { ratio: 1 },
+      invalid: [],
+    });
   });
 
-  it('can leave settings empty so Core fills every default', () => {
-    expect(toRequestValues({ world: '' })).toEqual({});
+  it('reports non-finite number input as invalid instead of sending it', () => {
+    const fields = formModel(palworld, 'en');
+
+    for (const bad of ['-', 'abc', 'Infinity']) {
+      expect(toRequestValues(fields, { maxPlayers: bad, serverName: 'world' })).toEqual({
+        settings: { serverName: 'world' },
+        invalid: ['maxPlayers'],
+      });
+    }
+  });
+
+  it('keeps zero and false while leaving out empty optional values', () => {
+    const fields = formModel(synthetic, 'en');
+
+    expect(
+      toRequestValues(fields, {
+        mode: '',
+        ratio: 0,
+        announceJoins: false,
+        apiKeyName: undefined,
+      }),
+    ).toEqual({
+      settings: { ratio: 0, announceJoins: false },
+      invalid: [],
+    });
+    expect(toRequestValues(fields, { mode: '' })).toEqual({ settings: {}, invalid: [] });
+  });
+
+  it('leaves a boolean with no default out until the Operator changes it', () => {
+    const fields = formModel(synthetic, 'en');
+    const values = initialSettingValues(fields);
+
+    expect(toRequestValues(fields, values).settings).not.toHaveProperty('announceJoins');
+    expect(toRequestValues(fields, { ...values, announceJoins: false }).settings).toMatchObject({
+      announceJoins: false,
+    });
+    expect(toRequestValues(fields, { ...values, announceJoins: true }).settings).toMatchObject({
+      announceJoins: true,
+    });
+  });
+});
+
+describe('validateSettingValues', () => {
+  const tEn = createTranslator('en');
+  const tVi = createTranslator('vi');
+
+  it('checks raw number strings before blur and reports numeric, integer and range errors', () => {
+    const fields = formModel(palworld, 'en');
+
+    expect(validateSettingValues(fields, { maxPlayers: '-' }, tEn)).toEqual({
+      'settings.maxPlayers': tEn('create.numberInvalid'),
+    });
+    expect(validateSettingValues(fields, { maxPlayers: '0.50' }, tEn)).toEqual({
+      'settings.maxPlayers': tEn('create.numberInteger'),
+    });
+    expect(validateSettingValues(fields, { maxPlayers: '0' }, tEn)).toEqual({
+      'settings.maxPlayers': tEn('create.numberMin', { min: 1 }),
+    });
+    expect(validateSettingValues(fields, { maxPlayers: '33' }, tEn)).toEqual({
+      'settings.maxPlayers': tEn('create.numberMax', { max: 32 }),
+    });
+    expect(validateSettingValues(fields, { maxPlayers: '08' }, tEn)).toEqual({});
+    expect(validateSettingValues(fields, { maxPlayers: '1.' }, tEn)).toEqual({});
+    expect(validateSettingValues(fields, { maxPlayers: '-' }, tVi)).toEqual({
+      'settings.maxPlayers': tVi('create.numberInvalid'),
+    });
+  });
+
+  it('checks fractional numbers against min and max', () => {
+    const fields = formModel(synthetic, 'en');
+
+    expect(validateSettingValues(fields, { apiKeyName: 'key', ratio: '-0.5' }, tEn)).toEqual({
+      'settings.ratio': tEn('create.numberMin', { min: 0 }),
+    });
+    expect(validateSettingValues(fields, { apiKeyName: 'key', ratio: '1.5' }, tEn)).toEqual({
+      'settings.ratio': tEn('create.numberMax', { max: 1 }),
+    });
+    expect(validateSettingValues(fields, { apiKeyName: 'key', ratio: '0.50' }, tEn)).toEqual({});
+  });
+
+  it('requires required fields and ignores empty optional number fields', () => {
+    const fields = formModel(synthetic, 'en');
+
+    expect(validateSettingValues(fields, { apiKeyName: '   ' }, tEn)).toEqual({
+      'settings.apiKeyName': tEn('create.required'),
+    });
+    expect(validateSettingValues(fields, { apiKeyName: 'key', ratio: '' }, tEn)).toEqual({});
   });
 });
 
 describe('issuesToFieldErrors', () => {
-  it('maps nested settings, ports, secrets and top-level paths to field error keys', () => {
+  const knownPaths = ['name', 'settings.maxPlayers', 'settings.backupSaveData', 'ports.game', 'secrets.joinPassword'];
+
+  it('maps known nested settings, ports and secrets paths to field error keys', () => {
     expect(
-      issuesToFieldErrors([
-        { path: 'name', message: 'reserved' },
-        { path: 'settings.maxPlayers', message: 'too big' },
-        { path: 'settings.backupSaveData', message: 'must be a boolean' },
-        { path: 'ports.game', message: 'unknown port' },
-        { path: 'secrets.joinPassword', message: 'must be at least 8 characters' },
-      ]),
+      issuesToFieldErrors(
+        [
+          { path: 'name', message: 'reserved' },
+          { path: 'settings.maxPlayers', message: 'too big' },
+          { path: 'settings.backupSaveData', message: 'must be a boolean' },
+          { path: 'ports.game', message: 'unknown port' },
+          { path: 'secrets.joinPassword', message: 'must be at least 8 characters' },
+        ],
+        knownPaths,
+      ),
     ).toEqual({
-      name: 'reserved',
-      'settings.maxPlayers': 'too big',
-      'settings.backupSaveData': 'must be a boolean',
-      'ports.game': 'unknown port',
-      'secrets.joinPassword': 'must be at least 8 characters',
+      fields: {
+        name: 'reserved',
+        'settings.maxPlayers': 'too big',
+        'settings.backupSaveData': 'must be a boolean',
+        'ports.game': 'unknown port',
+        'secrets.joinPassword': 'must be at least 8 characters',
+      },
+      form: [],
+    });
+  });
+
+  it('keeps unknown and empty paths in form, even when other issues have fields', () => {
+    expect(
+      issuesToFieldErrors(
+        [
+          { path: 'memoryLimit', message: 'bad memory' },
+          { path: 'name', message: 'reserved' },
+          { path: 'adapterId', message: 'unknown adapter' },
+          { path: 'settings.unknown', message: 'unknown setting' },
+          { path: '', message: 'root problem' },
+          { path: 'ports.game', message: 'unknown port' },
+        ],
+        new Set(knownPaths),
+      ),
+    ).toEqual({
+      fields: { name: 'reserved', 'ports.game': 'unknown port' },
+      form: ['bad memory', 'unknown adapter', 'unknown setting', 'root problem'],
+    });
+  });
+
+  it('never drops an empty path when it is the only issue', () => {
+    expect(issuesToFieldErrors([{ path: '', message: 'Invalid request' }], knownPaths)).toEqual({
+      fields: {},
+      form: ['Invalid request'],
     });
   });
 });

@@ -1,6 +1,11 @@
+import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 
 import { queryKeys } from './queryKeys.ts';
+
+function createQueryClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
 
 describe('query keys', () => {
   it('exposes the documented keys', () => {
@@ -18,11 +23,23 @@ describe('query keys', () => {
     expect(queryKeys.doctor).toEqual(['doctor']);
   });
 
-  it('lets filtered lists share the prefix of their event invalidations', () => {
+  it('invalidates filtered job and activity lists from their root keys', async () => {
+    const queryClient = createQueryClient();
     const jobFilters = { instanceId: 'pal-one', state: 'running' };
+    const jobKey = [...queryKeys.jobs, jobFilters] as const;
     const activityFilters = { instanceId: 'pal-one', limit: 50 };
+    const activityKey = [...queryKeys.activity, activityFilters] as const;
 
-    expect([...queryKeys.jobs, jobFilters].slice(0, 1)).toEqual(queryKeys.jobs);
-    expect([...queryKeys.activity, activityFilters].slice(0, 1)).toEqual(queryKeys.activity);
+    queryClient.setQueryData(queryKeys.jobs, { jobs: [] });
+    queryClient.setQueryData(jobKey, { jobs: [] });
+    queryClient.setQueryData(queryKeys.activity, { activity: [] });
+    queryClient.setQueryData(activityKey, { activity: [] });
+
+    await queryClient.invalidateQueries({ queryKey: queryKeys.jobs });
+    expect(queryClient.getQueryState(jobKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(queryKeys.activity)?.isInvalidated).toBe(false);
+
+    await queryClient.invalidateQueries({ queryKey: queryKeys.activity });
+    expect(queryClient.getQueryState(activityKey)?.isInvalidated).toBe(true);
   });
 });

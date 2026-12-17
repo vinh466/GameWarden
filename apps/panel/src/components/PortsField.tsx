@@ -29,6 +29,7 @@ export function PortsField({ ports, values, errors, onChange, disabled = false }
             min={1}
             max={65535}
             allowDecimal={false}
+            clampBehavior="none"
             disabled={disabled}
             onChange={(next) => {
               if (typeof next !== 'bigint') onChange(port.name, next);

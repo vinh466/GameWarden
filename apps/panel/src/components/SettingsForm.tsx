@@ -54,6 +54,7 @@ export function SettingsForm({ fields, values, errors, onChange, disabled = fals
                 {...(field.max !== undefined ? { max: field.max } : {})}
                 {...(field.integer ? { step: 1 } : {})}
                 allowDecimal={!field.integer}
+                clampBehavior="none"
                 required={field.required}
                 disabled={disabled}
                 onChange={(next) => {

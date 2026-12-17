@@ -1,6 +1,6 @@
 import type { AdapterManifest } from '@gamewarden/contracts';
 
-import type { Language } from '../i18n/index.ts';
+import type { Language, TFunction } from '../i18n/index.ts';
 
 export type FormFieldKind = 'text' | 'number' | 'switch' | 'select';
 export type FormValue = string | number | boolean;
@@ -33,10 +33,22 @@ export interface FieldIssue {
   message: string;
 }
 
+export interface MappedFieldIssues {
+  fields: FieldErrors;
+  form: string[];
+}
+
+export interface RequestValuesResult {
+  settings: Record<string, FormValue>;
+  /** Field keys whose number-kind input is not a finite number. */
+  invalid: string[];
+}
+
 export type PublishedPort = AdapterManifest['ports'][number];
 export type ManualSecret = AdapterManifest['secrets'][number];
 
 export type InstanceNameProblem = 'required' | 'pattern' | 'reserved';
+export type NumberProblem = 'not-number' | 'not-integer' | 'too-small' | 'too-large';
 
 export interface PortConflictDetails {
   port: number;
@@ -99,31 +111,120 @@ export function initialSettingValues(fields: readonly FormField[]): FormValues {
   const values: FormValues = {};
   for (const field of fields) {
     if (field.default !== undefined) values[field.key] = field.default;
-    else if (field.kind === 'switch') values[field.key] = false;
+    else if (field.kind === 'switch') values[field.key] = undefined;
     else values[field.key] = '';
   }
   return values;
 }
 
-/** Settings to send to Core; leaves out empty optional fields so Core fills their defaults. */
-export function toRequestValues(values: FormValues): Record<string, FormValue> {
+function isEmptyNumberInput(value: FieldValue): boolean {
+  if (value === undefined || value === null || value === '') return true;
+  return typeof value === 'string' && value.trim() === '';
+}
+
+/** A number-kind field value as a finite number, or undefined when empty or not a finite number. */
+export function parseSettingNumber(value: FieldValue): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (trimmed === '') return undefined;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/** The first number rule a raw field value breaks, or undefined when it is valid (or not a number field). */
+export function numberFieldProblem(field: FormField, value: FieldValue): NumberProblem | undefined {
+  if (field.kind !== 'number') return undefined;
+  if (isEmptyNumberInput(value)) return undefined;
+  const parsed = parseSettingNumber(value);
+  if (parsed === undefined) return 'not-number';
+  if (field.integer && !Number.isInteger(parsed)) return 'not-integer';
+  if (field.min !== undefined && parsed < field.min) return 'too-small';
+  if (field.max !== undefined && parsed > field.max) return 'too-large';
+  return undefined;
+}
+
+export function numberProblemMessage(t: TFunction, field: FormField, problem: NumberProblem): string {
+  switch (problem) {
+    case 'not-number':
+      return t('create.numberInvalid');
+    case 'not-integer':
+      return t('create.numberInteger');
+    case 'too-small':
+      return t('create.numberMin', { min: field.min ?? '' });
+    case 'too-large':
+      return t('create.numberMax', { max: field.max ?? '' });
+  }
+}
+
+function isMissingRequiredValue(value: FieldValue): boolean {
+  if (value === undefined || value === null || value === '') return true;
+  if (typeof value === 'number') return !Number.isFinite(value);
+  if (typeof value === 'string') return value.trim() === '';
+  return false;
+}
+
+/** Required, numeric, integer and min/max errors for the settings fields, with translated messages. */
+export function validateSettingValues(fields: readonly FormField[], values: FormValues, t: TFunction): FieldErrors {
+  const errors: FieldErrors = {};
+  for (const field of fields) {
+    const value = values[field.key];
+    if (field.kind === 'number') {
+      if (field.required && isEmptyNumberInput(value)) {
+        errors[`settings.${field.key}`] = t('create.required');
+        continue;
+      }
+      const problem = numberFieldProblem(field, value);
+      if (problem !== undefined) errors[`settings.${field.key}`] = numberProblemMessage(t, field, problem);
+      continue;
+    }
+    if (field.required && isMissingRequiredValue(value)) {
+      errors[`settings.${field.key}`] = t('create.required');
+    }
+  }
+  return errors;
+}
+
+/**
+ * Settings to send to Core: number-kind values become finite numbers, empty values are left out so Core fills
+ * defaults, and non-finite number input is reported in `invalid` rather than sent.
+ */
+export function toRequestValues(fields: readonly FormField[], values: FormValues): RequestValuesResult {
+  const fieldByKey = new Map(fields.map((field) => [field.key, field]));
   const settings: Record<string, FormValue> = {};
+  const invalid: string[] = [];
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined || value === null || value === '') continue;
+    const field = fieldByKey.get(key);
+    if (field?.kind === 'number') {
+      if (isEmptyNumberInput(value)) continue;
+      const parsed = parseSettingNumber(value);
+      if (parsed === undefined) {
+        invalid.push(key);
+        continue;
+      }
+      settings[key] = parsed;
+      continue;
+    }
     if (typeof value === 'number' && !Number.isFinite(value)) continue;
     settings[key] = value;
   }
-  return settings;
+  return { settings, invalid };
 }
 
-/** Maps Core's `{ path, message }` issues to field error keys (`name`, `settings.<key>`, ...). */
-export function issuesToFieldErrors(issues: readonly FieldIssue[]): FieldErrors {
-  const errors: FieldErrors = {};
+/**
+ * Maps Core's `{ path, message }` issues to known field error keys; issues for unknown paths and empty paths go
+ * to `form` so nothing is lost.
+ */
+export function issuesToFieldErrors(issues: readonly FieldIssue[], knownPaths: Iterable<string>): MappedFieldIssues {
+  const known = new Set(knownPaths);
+  const fields: FieldErrors = {};
+  const form: string[] = [];
   for (const issue of issues) {
-    if (issue.path.length === 0) continue;
-    errors[issue.path] = issue.message;
+    if (known.has(issue.path)) fields[issue.path] = issue.message;
+    else form.push(issue.message);
   }
-  return errors;
+  return { fields, form };
 }
 
 export function validateInstanceName(name: string): InstanceNameProblem | null {

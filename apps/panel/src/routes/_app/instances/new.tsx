@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Card,
+  Fieldset,
   Group,
   Loader,
   PasswordInput,
@@ -37,9 +38,9 @@ import {
   toPortRequestValues,
   toRequestValues,
   validateInstanceName,
+  validateSettingValues,
   type FieldErrors,
   type FieldIssue,
-  type FieldValue,
   type FormValues,
   type InstanceNameProblem,
   type PortValues,
@@ -90,18 +91,11 @@ function issuesFromDetails(details: unknown): FieldIssue[] {
   for (const entry of raw) {
     if (typeof entry !== 'object' || entry === null) continue;
     const record = entry as { path?: unknown; message?: unknown };
-    if (typeof record.path === 'string' && record.path.length > 0 && typeof record.message === 'string') {
+    if (typeof record.path === 'string' && typeof record.message === 'string') {
       issues.push({ path: record.path, message: record.message });
     }
   }
   return issues;
-}
-
-function isMissingRequired(value: FieldValue): boolean {
-  if (value === undefined || value === null || value === '') return true;
-  if (typeof value === 'number') return !Number.isFinite(value);
-  if (typeof value === 'string') return value.trim() === '';
-  return false;
 }
 
 function inputIdFor(path: string): string | undefined {
@@ -139,14 +133,12 @@ function AdapterPicker({ onPick }: { onPick: (id: string) => void }) {
               return (
                 <Card key={adapter.id} withBorder padding="md" radius="md">
                   <Stack gap="sm">
-                    <Group justify="space-between" align="center" wrap="nowrap">
+                    <Group justify="space-between" align="center" wrap="wrap">
                       <Text fw={700}>{adapter.name}</Text>
-                      <Badge variant="light" aria-label={t('create.supportLevel', { level })}>
-                        {level}
-                      </Badge>
+                      <Badge variant="light">{t('create.supportLevel', { level })}</Badge>
                     </Group>
                     <Button size="sm" onClick={() => onPick(adapter.id)}>
-                      {t('create.useAdapter')}
+                      {t('create.useAdapter', { name: adapter.name })}
                     </Button>
                   </Stack>
                 </Card>
@@ -245,15 +237,17 @@ function CreateInstanceForm({ adapter }: { adapter: AdapterManifest }) {
     });
   }
 
+  const knownPaths = [
+    'name',
+    ...fields.map((field) => `settings.${field.key}`),
+    ...secrets.map((secret) => `secrets.${secret.key}`),
+    ...ports.map((port) => `ports.${port.name}`),
+  ];
+
   function validate(): FieldErrors {
-    const errors: FieldErrors = {};
+    const errors: FieldErrors = { ...validateSettingValues(fields, settingValues, t) };
     const nameProblem = validateInstanceName(name);
     if (nameProblem !== null) errors.name = t(nameProblemKey(nameProblem));
-    for (const field of fields) {
-      if (field.required && isMissingRequired(settingValues[field.key])) {
-        errors[`settings.${field.key}`] = t('create.required');
-      }
-    }
     for (const secret of secrets) {
       if (!isValidSecret(secretValues[secret.key] ?? '')) {
         errors[`secrets.${secret.key}`] = t('create.secretHint');
@@ -268,6 +262,12 @@ function CreateInstanceForm({ adapter }: { adapter: AdapterManifest }) {
   }
 
   function handleServerError(error: unknown): void {
+    if (error instanceof ApiError && error.code === 'name-taken') {
+      setFieldErrors({ name: errorText(t, error) });
+      setFormError(null);
+      focusPath('name');
+      return;
+    }
     if (error instanceof ApiError && error.code === 'port-conflict') {
       const conflict = parsePortConflict(error.details);
       if (conflict !== undefined) {
@@ -290,12 +290,11 @@ function CreateInstanceForm({ adapter }: { adapter: AdapterManifest }) {
     if (error instanceof ApiError && error.code === 'invalid') {
       const issues = issuesFromDetails(error.details);
       if (issues.length > 0) {
-        const errors = issuesToFieldErrors(issues);
-        setFieldErrors(errors);
-        if (focusFirstError(errors)) {
-          setFormError(null);
-          return;
-        }
+        const mapped = issuesToFieldErrors(issues, knownPaths);
+        setFieldErrors(mapped.fields);
+        if (Object.keys(mapped.fields).length > 0) focusFirstError(mapped.fields);
+        setFormError(mapped.form.length > 0 ? mapped.form.join(' ') : null);
+        return;
       }
     }
     setFormError(errorText(t, error));
@@ -315,6 +314,10 @@ function CreateInstanceForm({ adapter }: { adapter: AdapterManifest }) {
     event.preventDefault();
     setFormError(null);
     const errors = validate();
+    const converted = toRequestValues(fields, settingValues);
+    for (const key of converted.invalid) {
+      if (errors[`settings.${key}`] === undefined) errors[`settings.${key}`] = t('create.numberInvalid');
+    }
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       focusFirstError(errors);
@@ -329,7 +332,7 @@ function CreateInstanceForm({ adapter }: { adapter: AdapterManifest }) {
     const body: CreateInstanceBody = {
       name,
       adapterId: adapter.id,
-      settings: toRequestValues(settingValues),
+      settings: converted.settings,
       startAfterInstall,
       ...(Object.keys(typedPorts).length > 0 ? { ports: typedPorts } : {}),
       ...(Object.keys(secretPayload).length > 0 ? { secrets: secretPayload } : {}),
@@ -362,8 +365,7 @@ function CreateInstanceForm({ adapter }: { adapter: AdapterManifest }) {
           }}
         />
         {fields.length > 0 ? (
-          <Stack gap="sm">
-            <Text fw={600}>{t('create.settings')}</Text>
+          <Fieldset legend={t('create.settings')}>
             <SettingsForm
               fields={fields}
               values={settingValues}
@@ -374,38 +376,38 @@ function CreateInstanceForm({ adapter }: { adapter: AdapterManifest }) {
                 clearError(`settings.${key}`);
               }}
             />
-          </Stack>
+          </Fieldset>
         ) : null}
         {secrets.length > 0 ? (
-          <Stack gap="sm">
-            <Text fw={600}>{t('create.secrets')}</Text>
-            {secrets.map((secret) => {
-              const error = fieldErrors[`secrets.${secret.key}`];
-              return (
-                <PasswordInput
-                  key={secret.key}
-                  id={`secret-${secret.key}`}
-                  label={secret.key}
-                  description={error === undefined ? t('create.secretHint') : undefined}
-                  error={error}
-                  // Mantine 9.9 PasswordInput sets data-invalid but not aria-invalid on its inner input.
-                  aria-invalid={error !== undefined || undefined}
-                  value={secretValues[secret.key] ?? ''}
-                  autoComplete="new-password"
-                  disabled={mutation.isPending}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    setSecretValues((current) => ({ ...current, [secret.key]: value }));
-                    clearError(`secrets.${secret.key}`);
-                  }}
-                />
-              );
-            })}
-          </Stack>
+          <Fieldset legend={t('create.secrets')}>
+            <Stack gap="sm">
+              {secrets.map((secret) => {
+                const error = fieldErrors[`secrets.${secret.key}`];
+                return (
+                  <PasswordInput
+                    key={secret.key}
+                    id={`secret-${secret.key}`}
+                    label={secret.key}
+                    description={error === undefined ? t('create.secretHint') : undefined}
+                    error={error}
+                    // Mantine 9.9 PasswordInput sets data-invalid but not aria-invalid on its inner input.
+                    aria-invalid={error !== undefined || undefined}
+                    value={secretValues[secret.key] ?? ''}
+                    autoComplete="new-password"
+                    disabled={mutation.isPending}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      setSecretValues((current) => ({ ...current, [secret.key]: value }));
+                      clearError(`secrets.${secret.key}`);
+                    }}
+                  />
+                );
+              })}
+            </Stack>
+          </Fieldset>
         ) : null}
         {ports.length > 0 ? (
-          <Stack gap="sm">
-            <Text fw={600}>{t('create.ports')}</Text>
+          <Fieldset legend={t('create.ports')}>
             <PortsField
               ports={ports}
               values={portValues}
@@ -416,7 +418,7 @@ function CreateInstanceForm({ adapter }: { adapter: AdapterManifest }) {
                 clearError(`ports.${portName}`);
               }}
             />
-          </Stack>
+          </Fieldset>
         ) : null}
         <Switch
           label={t('create.startAfterInstall')}
