@@ -24,3 +24,13 @@ follow-ups.
   crashing server's final words), a racy events test, and type casts instead of zod parsing; all fixed. Worker: Claude
   Code (`sonnet`), two rounds (about 4 + 3 min); the first fix run left ten of its own `gw-test-` volumes, which it
   removed (cleanup now removes containers before volumes).
+
+- **2026-12-17.** M2-04 done: the `NodeRuntime` and `Clock` ports, `DockerRuntime` (Core-id names and labels, Core-scoped
+  `list`/`events`, spec-hash recreate keeping volumes, RFC 3339 → Docker `since`), and the `FakeRuntime`/`FakeClock`
+  test doubles every later packet uses. Review (Claude, opus) found a blocker: volumes were matched by name alone, so a
+  purge could have removed a volume that was not Core's (names are ambiguous, e.g. `gw-main-a-b-data`). Now ownership
+  is proven by both labels in `ensure` and `remove`, with Docker tests against unlabelled and foreign-labelled volumes
+  and containers; the fake matches Docker on exit fields, 409s, event order and health events. The first fix made
+  purge fail on absent volumes; the scoped re-review caught it and round 3 fixed it. Worker: opencode `gw-worker`,
+  `deepseek-v4.1-flash`, three rounds (about 19 + 17 + 4 min). The guide now raises any data-ownership packet to Risk
+  high.

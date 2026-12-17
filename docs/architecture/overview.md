@@ -167,6 +167,9 @@ volumes, not inside it.
 
 Docker names: containers `gw-<core-id>-<instance>`, volumes `gw-<core-id>-<instance>-<volume>` `[A]`; all carry the
 labels `io.github.vinh466.gamewarden.core=<core-id>` and `io.github.vinh466.gamewarden.instance=<instance id>`.
+Names are for people and can be ambiguous (`gw-main-a-b-data`); ownership is decided only by the two labels. Core
+refuses to start, stop, mount or remove anything whose labels are not its own, and skips volumes that do not exist
+(M2-04).
 
 ## Observability and debugging
 
