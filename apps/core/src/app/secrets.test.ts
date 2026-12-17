@@ -31,6 +31,22 @@ describe('secrets', () => {
     expect(await h.ctx.secrets.get('pal-one', 'nope')).toBeUndefined();
   });
 
+  it('a given secret must be empty (unset) or at least 8 characters, so redaction can mask it', async () => {
+    for (const value of ['abc', '1234567']) {
+      await expect(
+        h.commands.create({ name: 'pal-one', adapterId: 'palworld', secrets: { serverPassword: value } }, 'operator'),
+      ).rejects.toMatchObject({ code: 'invalid', details: { issues: [{ path: 'secrets.serverPassword' }] } });
+    }
+    expect(await h.ctx.instances.get('pal-one')).toBeUndefined();
+    await h.commands.create({ name: 'pal-one', adapterId: 'palworld', secrets: { serverPassword: '' } }, 'operator');
+    expect((await h.ctx.secrets.list('pal-one')).serverPassword).toMatch(/^[0-9A-Za-z]{10}$/);
+    await h.commands.create(
+      { name: 'pal-two', adapterId: 'palworld', secrets: { serverPassword: '12345678' } },
+      'operator',
+    );
+    expect(await h.ctx.secrets.get('pal-two', 'serverPassword')).toBe('12345678');
+  });
+
   it('REQ-QUAL-005: no secret value appears in any job log line or activity row (create, install, start, stop)', async () => {
     await h.commands.create(
       { name: 'pal-one', adapterId: 'palworld', secrets: { serverPassword: 'friends-only-1' } },

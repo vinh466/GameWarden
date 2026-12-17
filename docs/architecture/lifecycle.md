@@ -105,7 +105,7 @@ action. The first matching row wins.
 | P10 | `running` | `stopped` | `nextRestartAt > now` | `wait` until `nextRestartAt` |
 | P11 | `running` | `stopped` | | `start` |
 
-- P9 is the only path that counts a crash. An exit that happened while Core was down (host reboot, Core update)
+- Only three paths count a crash: P9; P7 (readiness timeout, also when the `start` job's own wait times out); and a `start` job that fails without a container ever running (reason `start-failed`). None counts when desired became `stopped` meanwhile: Core stops, acknowledges and leaves it. An exit that happened while Core was down (host reboot, Core update)
   goes to P11 and is started without counting (REQ-LC-008, REQ-LC-009).
 - Every stop Core makes itself **acknowledges** the exit: after the container stops, Core sets `lastExitAt` to its
   `finishedAt`, so P9 never counts it.
@@ -210,7 +210,7 @@ Activity rows (REQ-VIS-004), with the actor `operator`, `token:<name>`, `schedul
 | `instance.created`, `instance.deleted`, `instance.updated` | Commands |
 | `instance.start`, `instance.stop`, `instance.restart`, `instance.install` | Commands (who asked) |
 | `instance.crashed` | P9, with exit code and the next restart time |
-| `instance.faulted` | Crash limit or readiness timeouts, with the reason |
+| `instance.faulted` | Crash limit (also reached through readiness timeouts or failed starts) or a runtime refusal (reason `refusing`), with the reason |
 | `instance.recovered` | `system` started it after a host or Core restart (P11 at Core start) |
 | `instance.update-available` | An update check found a newer game build (M5-02) |
 | `instance.auto-stopped` | `GW_AUTO_STOP_HOURS` stopped it (M5-04) |

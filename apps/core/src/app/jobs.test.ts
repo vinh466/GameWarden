@@ -118,6 +118,30 @@ describe('install', () => {
     await h.drive();
     expect((await h.ctx.jobs.get(jobId))?.state).toBe('cancelled');
     expect(await instanceOf('fake-one')).toMatchObject({ state: 'not-installed', installedAt: null });
+    expect(callsOf('kill')).toHaveLength(1);
+    expect((await container('fake-one'))?.info.status).toBe('exited');
+  });
+
+  it('a failed pull is retried from the pull step; if it keeps failing the error is the pull error', async () => {
+    const original = h.runtime.pull.bind(h.runtime);
+    let failures = 1;
+    let pulls = 0;
+    h.runtime.pull = (image, onProgress, signal) =>
+      (pulls++, failures-- > 0) ? Promise.reject(new Error('pull denied')) : original(image, onProgress, signal);
+    const { jobId } = await h.commands.create({ name: 'fake-one', adapterId: 'fake-game' }, 'operator');
+    await h.drive();
+    expect(await h.ctx.jobs.get(jobId)).toMatchObject({ state: 'succeeded', attempt: 2 });
+    expect(pulls).toBe(2);
+
+    h.runtime.pull = () => Promise.reject(new Error('pull denied'));
+    const second = await h.commands.create(
+      { name: 'fake-two', adapterId: 'fake-game', ports: { game: 27950 } },
+      'operator',
+    );
+    await h.drive();
+    const job = await h.ctx.jobs.get(second.jobId);
+    expect(job).toMatchObject({ state: 'failed', attempt: 4 });
+    expect(job?.errorMessage).toBe('pull denied');
   });
 
   it('only one install downloads at a time (host-wide lock)', async () => {
@@ -162,6 +186,34 @@ describe('start, stop, restart', () => {
     await h.commands.start('fake-one', 'operator');
     await h.drive();
     expect(await instanceOf('fake-one')).toMatchObject({ state: 'running', desired: 'running' });
+    expect(callsOf('start')).toHaveLength(1);
+    expect(callsOf('stop')).toHaveLength(0);
+  });
+
+  it('stop pressed while starting: stops without counting a crash', async () => {
+    await installed();
+    h.runtime.setStartDelay(1_000_000_000);
+    await h.commands.start('fake-one', 'operator');
+    await h.elapse(10);
+    await h.commands.stop('fake-one', 'operator');
+    await h.elapse(200);
+    await h.drive();
+    const instance = await instanceOf('fake-one');
+    expect(instance).toMatchObject({ state: 'stopped', desired: 'stopped', crashCount: 0, nextRestartAt: null });
+    expect(instance.lastExitAt).toEqual((await container('fake-one'))?.info.finishedAt);
+    expect((await actions()).filter((a) => a === 'instance.crashed' || a === 'instance.faulted')).toEqual([]);
+  });
+
+  it('a failed restart is handled as a start: converge brings the instance back', async () => {
+    await installed('fake-one', true);
+    const original = h.runtime.start.bind(h.runtime);
+    let failures = 1;
+    h.runtime.start = (id) => (failures-- > 0 ? Promise.reject(new Error('start failed')) : original(id));
+    const { jobId } = await h.commands.restart('fake-one', 'operator');
+    await h.drive();
+    expect((await h.ctx.jobs.get(jobId))?.state).toBe('failed');
+    expect(await instanceOf('fake-one')).toMatchObject({ state: 'running', crashCount: 0 });
+    expect((await h.ctx.jobs.list({ instanceId: 'fake-one', kind: 'start' })).length).toBeGreaterThan(0);
   });
 
   it('restart: stop, acknowledge, start, wait; the instance is stopping during the stop step', async () => {
@@ -237,6 +289,29 @@ describe('delete', () => {
     await h.drive();
     expect((await h.ctx.jobs.get(jobId))?.state).toBe('cancelled');
     expect(await h.ctx.instances.get('fake-one')).toBeUndefined();
+  });
+
+  it('purging an instance whose adapter is not loaded fails the job but removes the container', async () => {
+    await h.insertInstance({ id: 'gone-one', name: 'gone-one', adapterId: 'gone-game', installedAt: h.clock.now() });
+    const spec = {
+      image: 'x:1',
+      env: {},
+      ports: [],
+      volumes: [],
+      memoryLimitBytes: null,
+      stopTimeoutSec: 1,
+      labels: {},
+    };
+    await h.runtime.ensure('gone-one', spec);
+    const { jobId } = await h.commands.delete('gone-one', { purge: true, confirmName: 'gone-one' }, 'operator');
+    await h.drive();
+    const job = await h.ctx.jobs.get(jobId);
+    expect(job).toMatchObject({
+      state: 'failed',
+      errorMessage: 'adapter gone-game is not loaded; volumes were not purged',
+    });
+    expect(await container('gone-one')).toBeUndefined();
+    expect(await h.ctx.instances.get('gone-one')).toBeDefined();
   });
 
   it('a foreign volume or container refusal fails the delete job with the message', async () => {

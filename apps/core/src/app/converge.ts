@@ -175,8 +175,17 @@ async function fault(ctx: AppContext, instanceId: string, reason: string, messag
   });
 }
 
+/** The Operator stopped the instance while it was starting: stop and acknowledge, count nothing. */
+async function stopInstead(ctx: AppContext, instance: InstanceRecord, adapter: AdapterManifest): Promise<void> {
+  await runJobNow(ctx, instance.id, 'stop', SYSTEM, stopPlan(ctx, instance.id, adapter));
+}
+
 /** Stops a container that never became healthy, then counts a crash (lifecycle §4, P7). */
 async function onReadinessTimeout(ctx: AppContext, instance: InstanceRecord, adapter: AdapterManifest): Promise<void> {
+  if (instance.desired === 'stopped') {
+    await stopInstead(ctx, instance, adapter);
+    return;
+  }
   await runJobNow(ctx, instance.id, 'stop', SYSTEM, stopPlan(ctx, instance.id, adapter));
   const after = await containerOf(ctx, instance.id);
   const current = (await ctx.instances.get(instance.id)) ?? instance;
@@ -199,12 +208,16 @@ async function onStartFailed(
   job: JobRecord,
 ): Promise<void> {
   const instanceId = instance.id;
+  const current = await ctx.instances.get(instanceId);
+  if (!current) return;
   if (job.errorCode === 'refusing') {
     await fault(ctx, instanceId, 'refusing', job.errorMessage ?? 'refusing');
     return;
   }
-  const current = await ctx.instances.get(instanceId);
-  if (!current) return;
+  if (current.desired === 'stopped') {
+    await stopInstead(ctx, current, adapter);
+    return;
+  }
   if (job.errorCode === 'readiness-timeout') {
     await onReadinessTimeout(ctx, current, adapter);
     return;

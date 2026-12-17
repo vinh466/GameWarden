@@ -12,6 +12,7 @@ import { validateSettings } from './settings.ts';
 import { imageRefOf } from './spec.ts';
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{2,31}$/;
+const MIN_SECRET_LENGTH = 8;
 const MEMORY_PATTERN = /^\d+[mg]$/;
 /** Exclusive jobs (lifecycle §5): while one is queued or running, most commands answer `409 busy`. */
 const EXCLUSIVE: readonly JobKind[] = ['install', 'restart', 'update-image', 'delete'];
@@ -77,8 +78,12 @@ export function createCommands(ctx: AppContext) {
     }
     const settings = validateSettings(adapter, input.settings);
     const secretKeys = new Set(adapter.secrets.map((secret) => secret.key));
-    for (const key of Object.keys(input.secrets ?? {})) {
+    for (const [key, value] of Object.entries(input.secrets ?? {})) {
       if (!secretKeys.has(key)) throw invalid(`secrets.${key}`, 'unknown secret');
+      // Shorter values are never redacted (shared/redact.ts), which would leak them (REQ-QUAL-005).
+      if (value !== '' && value.length < MIN_SECRET_LENGTH) {
+        throw invalid(`secrets.${key}`, `must be empty (unset) or at least ${MIN_SECRET_LENGTH} characters`);
+      }
     }
     const portNames = new Set(publishedPorts(adapter).map((port) => port.name));
     for (const name of Object.keys(input.ports ?? {})) {
@@ -115,8 +120,10 @@ export function createCommands(ctx: AppContext) {
     };
     await ctx.instances.insert(record);
     for (const secret of adapter.secrets) {
+      const given = input.secrets?.[secret.key];
       const value =
-        input.secrets?.[secret.key] ?? (secret.generate ? ctx.generateSecret(secret.generate.length) : undefined);
+        (given === '' ? undefined : given) ??
+        (secret.generate ? ctx.generateSecret(secret.generate.length) : undefined);
       if (value === undefined) continue;
       registerSecret(value);
       await ctx.secrets.set(record.id, secret.key, value);
@@ -258,7 +265,7 @@ export function createCommands(ctx: AppContext) {
       result: 'ok',
       details: { purge: input.purge },
     });
-    const job = await queueJob(ctx, id, 'delete', actor, deletePlan(ctx, id, adapter, input.purge));
+    const job = await queueJob(ctx, id, 'delete', actor, deletePlan(ctx, id, adapter, input.purge, instance.adapterId));
     return { jobId: job.id };
   }
 

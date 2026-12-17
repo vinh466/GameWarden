@@ -67,8 +67,11 @@ export function installPlan(
   const pull: JobStep = {
     name: 'pull',
     run: async (step) => {
-      step.log('waiting for the download slot');
-      release = await downloadLock.acquire(step.signal);
+      // A retry of this step already holds the slot.
+      if (release === undefined) {
+        step.log('waiting for the download slot');
+        release = await downloadLock.acquire(step.signal);
+      }
       const instance = await ctx.instances.get(instanceId);
       if (!instance) throw new AppError('not-found', `No instance "${instanceId}"`);
       const image = instance.imageRef;

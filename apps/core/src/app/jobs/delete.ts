@@ -28,6 +28,7 @@ export function deletePlan(
   instanceId: string,
   adapter: AdapterManifest | undefined,
   purge: boolean,
+  adapterId: string,
 ): JobPlan {
   const steps: JobStep[] = [
     stopOrKillStep(ctx, instanceId, adapter),
@@ -43,7 +44,8 @@ export function deletePlan(
     steps.push({
       name: 'remove-volumes',
       run: async (step) => {
-        const volumeNames = (adapter?.volumes ?? []).map((volume) => volume.name);
+        if (!adapter) throw new Error(`adapter ${adapterId} is not loaded; volumes were not purged`);
+        const volumeNames = adapter.volumes.map((volume) => volume.name);
         await runtimeCall(step.signal, ctx.runtime.remove(instanceId, { volumes: true, volumeNames }));
         step.log(`volumes removed: ${volumeNames.join(', ')}`);
       },

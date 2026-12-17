@@ -9,5 +9,10 @@ export function restartPlan(ctx: AppContext, instanceId: string, adapter: Adapte
   return {
     steps: [tracked(ctx, instanceId, stopStep(ctx, instanceId, adapter)), ...startSteps(ctx, instanceId, adapter)],
     opts: { isRetryable },
+    // A failed restart is handled as a failed start: converge looks at what the container did (lifecycle §7).
+    done: (job) => {
+      if (job.state === 'failed') ctx.queues.enqueueConverge(instanceId);
+      return Promise.resolve();
+    },
   };
 }
