@@ -1,5 +1,7 @@
 // Hand-written response types for the Docker Engine API fields Core uses (S3 note, fact 27).
 
+import { z } from 'zod';
+
 export type DockerClientOptions = {
   socketPath: string;
   apiVersion?: string;
@@ -94,7 +96,7 @@ export type DockerClient = {
   stopContainer(id: string, timeoutSec: number): Promise<void>;
   killContainer(id: string): Promise<void>;
   removeContainer(id: string, opts: { force: boolean }): Promise<void>;
-  waitContainer(id: string): Promise<{ exitCode: number }>;
+  waitContainer(id: string, signal?: AbortSignal): Promise<{ exitCode: number }>;
   createVolume(name: string, labels: Record<string, string>): Promise<void>;
   listVolumes(labels: Record<string, string>): Promise<VolumeSummary[]>;
   removeVolume(name: string): Promise<void>;
@@ -105,3 +107,37 @@ export type DockerClient = {
   exec(id: string, argv: string[], opts: ExecOptions): Promise<ExecResult>;
   events(opts: EventsOptions): AsyncIterable<ContainerEvent>;
 };
+
+// Parsed at the boundary (conventions: `unknown` and a zod parse for Docker responses that matter).
+export const versionSchema = z.object({
+  Version: z.string(),
+  ApiVersion: z.string(),
+  MinAPIVersion: z.string().default(''),
+});
+
+export const infoSchema = z.object({
+  ServerVersion: z.string(),
+  LiveRestoreEnabled: z.boolean().default(false),
+  DockerRootDir: z.string(),
+  MemTotal: z.number(),
+});
+
+export const inspectSchema = z.object({
+  Id: z.string(),
+  Name: z.string(),
+  Created: z.string(),
+  State: z.object({
+    Status: z.string(),
+    Running: z.boolean(),
+    ExitCode: z.number(),
+    StartedAt: z.string(),
+    FinishedAt: z.string(),
+    Health: z.object({ Status: z.string() }).optional(),
+  }),
+  Config: z.object({ Image: z.string(), Labels: z.record(z.string(), z.string()).nullish() }),
+  HostConfig: z.object({ Memory: z.number().default(0) }),
+});
+
+export const createSchema = z.object({ Id: z.string() });
+export const waitSchema = z.object({ StatusCode: z.number() });
+export const execInspectSchema = z.object({ ExitCode: z.number().nullable() });

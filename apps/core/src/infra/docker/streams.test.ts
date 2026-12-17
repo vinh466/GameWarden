@@ -44,6 +44,11 @@ describe('streams', () => {
     expect(got.map((l) => l.text)).toEqual(['one', 'two', 'three']);
   });
 
+  it('flushes an unterminated last line', async () => {
+    const got = await lines(frame(1, Buffer.from(`${TS} one\n${TS} last words, no newline`)));
+    expect(got.map((l) => l.text)).toEqual(['one', 'last words, no newline']);
+  });
+
   it('keeps stdout and stderr apart', async () => {
     const got = await lines(frame(1, Buffer.from(`${TS} out\n`)), frame(2, Buffer.from(`${TS} err\n`)));
     expect(got.map((l) => `${l.stream}:${l.text}`)).toEqual(['stdout:out', 'stderr:err']);

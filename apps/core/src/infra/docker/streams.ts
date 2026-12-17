@@ -58,6 +58,11 @@ export async function* assembleLines(frames: AsyncIterable<Frame>): AsyncGenerat
     partial.set(stream, parts.pop() ?? '');
     for (const part of parts) yield { stream, ...splitTimestamp(part) };
   }
+  // Docker sends an unterminated last message when a process exits: flush what is held.
+  for (const [stream, decoder] of decoders) {
+    const rest = (partial.get(stream) ?? '') + decoder.end();
+    if (rest !== '') yield { stream, ...splitTimestamp(rest) };
+  }
 }
 
 /** Newline-delimited JSON: one decoder, so a character split between chunks stays whole. */

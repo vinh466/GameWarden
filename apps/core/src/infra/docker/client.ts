@@ -2,17 +2,17 @@
 import http from 'node:http';
 import type { Duplex } from 'node:stream';
 import { redact } from '../../shared/redact.ts';
+import type { z } from 'zod';
 import { assembleLines, createPullProgress, demuxFrames, ndjsonLines, parseEventLine } from './streams.ts';
 import type {
-  ContainerInspect,
   ContainerSummary,
   DockerClient,
   DockerClientOptions,
   DockerInfo,
-  DockerVersion,
   ExecResult,
   LogStream,
 } from './types.ts';
+import { createSchema, execInspectSchema, infoSchema, inspectSchema, versionSchema, waitSchema } from './types.ts';
 
 const EXEC_OUTPUT_CAP = 64 * 1024;
 
@@ -108,7 +108,7 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
   async function request(
     method: string,
     path: string,
-    init: { body?: unknown; okStatuses?: number[] } = {},
+    init: { body?: unknown; okStatuses?: number[]; signal?: AbortSignal | undefined } = {},
   ): Promise<{ status: number; body: Buffer; json: unknown }> {
     const res = await open(method, path, init).response;
     const body = await readAll(res);
@@ -121,6 +121,9 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
   async function getJson<T>(path: string): Promise<T> {
     return (await request('GET', path)).json as T;
   }
+
+  /** Unknown JSON from Docker through a zod schema. */
+  const parse = <S extends z.ZodType>(schema: S, json: unknown): z.output<S> => schema.parse(json);
 
   /** A streaming response (logs, events, pull). Aborting `signal` ends the stream quietly when `quietAbort`. */
   async function* streamBody(
@@ -148,13 +151,12 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
       await request('GET', '/_ping');
     },
 
-    version: () => getJson<DockerVersion>('/version'),
+    version: async () => parse(versionSchema, (await request('GET', '/version')).json),
 
     async info(): Promise<DockerInfo> {
-      const [version, info] = await Promise.all([
-        getJson<DockerVersion>('/version'),
-        getJson<Omit<DockerInfo, 'ApiVersion'>>('/info'),
-      ]);
+      const [versionJson, infoJson] = await Promise.all([request('GET', '/version'), request('GET', '/info')]);
+      const version = parse(versionSchema, versionJson.json);
+      const info = parse(infoSchema, infoJson.json);
       return {
         ServerVersion: info.ServerVersion,
         ApiVersion: version.ApiVersion,
@@ -178,7 +180,7 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
     },
 
     async inspectContainer(id) {
-      const r = await getJson<ContainerInspect>(`/containers/${id}/json`);
+      const r = parse(inspectSchema, (await request('GET', `/containers/${id}/json`)).json);
       // Config.Env is never copied: it holds secrets.
       return {
         Id: r.Id,
@@ -199,7 +201,7 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
 
     async createContainer(name, body) {
       const r = await request('POST', `/containers/create${queryString({ name })}`, { body });
-      return { id: (r.json as { Id: string }).Id };
+      return { id: parse(createSchema, r.json).Id };
     },
 
     startContainer: (id) => lifecycle(id, 'start'),
@@ -210,9 +212,10 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
       await request('DELETE', `/containers/${id}${queryString({ force, v: true })}`);
     },
 
-    async waitContainer(id) {
-      const r = await request('POST', `/containers/${id}/wait${queryString({ condition: 'not-running' })}`);
-      return { exitCode: (r.json as { StatusCode: number }).StatusCode };
+    async waitContainer(id, signal) {
+      const path = `/containers/${id}/wait${queryString({ condition: 'not-running' })}`;
+      const r = await request('POST', path, { signal });
+      return { exitCode: parse(waitSchema, r.json).StatusCode };
     },
 
     async createVolume(name, labels) {
@@ -239,6 +242,7 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
         if (parsed.error !== undefined) throw new DockerError(500, redact(parsed.error));
         onProgress(progress(parsed));
       }
+      onProgress(100);
     },
 
     async inspectImage(ref) {
@@ -269,7 +273,10 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
           if (head.length > 0) sock.unshift(head);
           resolve(sock);
         });
-        response.then(async (res) => reject(toDockerError(res.statusCode ?? 0, await readAll(res))), reject);
+        response.then(
+          (res) => readAll(res).then((body) => reject(toDockerError(res.statusCode ?? 0, body)), reject),
+          reject,
+        );
       });
       socket.on('error', () => undefined);
       return {
@@ -286,8 +293,9 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
     async exec(id, argv, { timeoutSec, signal }) {
       const created = await request('POST', `/containers/${id}/exec`, {
         body: { AttachStdout: true, AttachStderr: true, Tty: false, Cmd: argv },
+        signal,
       });
-      const execId = (created.json as { Id: string }).Id;
+      const execId = parse(createSchema, created.json).Id;
       const timeout = AbortSignal.timeout(timeoutSec * 1000);
       const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
       const out: Record<LogStream, Buffer[]> = { stdout: [], stderr: [] };
@@ -312,7 +320,7 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
         if (timeout.aborted) throw new DockerError(408, `exec timed out after ${timeoutSec}s`);
         throw error;
       }
-      const inspected = await getJson<{ ExitCode: number | null }>(`/exec/${execId}/json`);
+      const inspected = parse(execInspectSchema, (await request('GET', `/exec/${execId}/json`, { signal })).json);
       const result: ExecResult = {
         exitCode: inspected.ExitCode ?? -1,
         stdout: Buffer.concat(out.stdout).toString('utf8'),

@@ -68,16 +68,17 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  for (const id of containers) {
-    await docker.removeContainer(id, { force: true }).catch((e: unknown) => {
-      if (!isNotFound(e)) throw e;
-    });
-  }
-  for (const name of volumes) {
-    await docker.removeVolume(name).catch((e: unknown) => {
-      if (!isNotFound(e)) throw e;
-    });
-  }
+  const gone = (e: unknown) => {
+    if (!isNotFound(e)) throw e;
+  };
+  // containers first: a volume in use cannot be removed
+  const results = [
+    ...(await Promise.allSettled(containers.map((id) => docker.removeContainer(id, { force: true }).catch(gone)))),
+    ...(await Promise.allSettled(volumes.map((name) => docker.removeVolume(name).catch(gone)))),
+  ];
+  const failed = results.filter((r) => r.status === 'rejected');
+  if (failed.length > 0)
+    throw new Error(`cleanup failed for ${failed.length} resource(s): ${String(failed[0]?.reason)}`);
 });
 
 describe('docker client against the fake-game image', () => {
@@ -132,28 +133,39 @@ describe('docker client against the fake-game image', () => {
   });
 
   it('events yields start and die', async () => {
-    const controller = new AbortController();
-    const seen: string[] = [];
-    const reader = (async () => {
-      for await (const e of docker.events({ labels: RUN_LABELS, signal: controller.signal })) {
-        seen.push(e.action);
-        if (e.action === 'die') {
-          expect(e.timeNano).toMatch(/^\d{19}$/);
-          expect(e.labels['gw-test-run']).toBe(run);
-          break;
-        }
-      }
-    })();
-    await sleep(300);
+    const since = String(Math.floor(Date.now() / 1000) - 1);
     const { id } = await spawn();
     await waitForLog(docker, id, 'Game server ready');
     await docker.stopContainer(id, 10);
+    const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20_000);
-    await reader;
+    const seen: string[] = [];
+    for await (const e of docker.events({ since, labels: RUN_LABELS, signal: controller.signal })) {
+      if (e.id !== id) continue;
+      seen.push(e.action);
+      if (e.action === 'die') {
+        expect(e.timeNano).toMatch(/^\d{19}$/);
+        expect(e.labels['gw-test-run']).toBe(run);
+        break;
+      }
+    }
     clearTimeout(timer);
     controller.abort();
     expect(seen).toContain('start');
     expect(seen).toContain('die');
+  });
+
+  it('aborting a running logs follow ends the loop without an error', async () => {
+    const { id } = await spawn();
+    await waitForLog(docker, id, 'Game server ready');
+    const controller = new AbortController();
+    let count = 0;
+    for await (const line of docker.logs(id, { follow: true, tail: 'all', signal: controller.signal })) {
+      expect(line.at).toBeTruthy();
+      count += 1;
+      if (count === 2) setTimeout(() => controller.abort(), 50);
+    }
+    expect(count).toBeGreaterThanOrEqual(2);
   });
 
   it('stopContainer(id, 10) ends with exit 0; a second stop is accepted (304)', async () => {
