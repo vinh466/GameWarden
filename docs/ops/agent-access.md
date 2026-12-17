@@ -63,7 +63,8 @@ reference it with `{env:GW_MCP_TOKEN}`:
 ```
 
 Use the dev URL `http://<host>:8381/mcp` for the dev stack. To add it with the CLI instead, run
-`opencode mcp add gamewarden --url http://<host>:8380/mcp --header 'Authorization: Bearer <token>'`.
+`opencode mcp add gamewarden --url http://<host>:8380/mcp --header 'Authorization=Bearer <token>'` (OpenCode 2.5.1
+takes `key=value` for `--header`).
 
 ## Tools
 

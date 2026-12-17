@@ -3,6 +3,7 @@ import type { CreateInstanceResponse, TokenCreatedResponse } from '@gamewarden/c
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
+import type { Check } from '../app/ports.ts';
 import { registerSecret } from '../shared/redact.ts';
 import { createApiHarness, type ApiHarness } from '../../test/api-harness.ts';
 import { sessionHeaders, tokenHeaders } from '../../test/api-helpers.ts';
@@ -306,5 +307,90 @@ describe('MCP server', () => {
         }),
       ]),
     );
+  });
+
+  it('records unknown tool names as unknown and redacts SDK tool errors', async () => {
+    const token = await createToken();
+    const client = await connect(token);
+
+    const longName = 'x'.repeat(200_000);
+    const longResult = await client.callTool({ name: longName, arguments: {} });
+    expect(longResult.isError).toBe(true);
+    const afterLong = (await harness.activityRows()).filter((row) => row.action === 'mcp.call');
+    expect(afterLong).toHaveLength(1);
+    expect(afterLong[0]?.details).toEqual({ tool: 'unknown' });
+    expect(JSON.stringify(afterLong[0]).length).toBeLessThan(500);
+    expect(JSON.stringify(afterLong[0])).not.toContain(longName);
+
+    const secretName = 'registered-secret-tool-name-8c4e';
+    registerSecret(secretName);
+    const secretResult = await client.callTool({ name: secretName, arguments: {} });
+    expect(secretResult.isError).toBe(true);
+    const secretText = textOf(secretResult);
+    expect(secretText).not.toContain(secretName);
+    expect(secretText).toContain('••••');
+
+    const calls = (await harness.activityRows()).filter((row) => row.action === 'mcp.call');
+    expect(calls).toHaveLength(2);
+    for (const row of calls) {
+      expect(row).toMatchObject({
+        actor: 'token:agent',
+        action: 'mcp.call',
+        result: 'failed',
+        details: { tool: 'unknown' },
+      });
+      expect(JSON.stringify(row)).not.toContain(secretName);
+      expect(JSON.stringify(row)).not.toContain(longName);
+    }
+  });
+
+  it('records one mcp.call row when the client aborts mid-call', async () => {
+    const token = await createToken();
+    const client = await connect(token);
+    let release!: (checks: Check[]) => void;
+    const gate = new Promise<Check[]>((resolve) => {
+      release = resolve;
+    });
+    let started = false;
+    const runSpy = vi.spyOn(harness.doctor, 'run').mockImplementation(() => {
+      started = true;
+      return gate;
+    });
+    try {
+      const pending = client.callTool({ name: 'run_doctor', arguments: {} }).catch((error: unknown) => error);
+      await expect.poll(() => started).toBe(true);
+      await client.close();
+      release([{ id: 'docker-api', status: 'ok', detail: 'test' }]);
+      await pending;
+      await expect
+        .poll(async () => (await harness.activityRows()).filter((row) => row.action === 'mcp.call').length)
+        .toBe(1);
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      const calls = (await harness.activityRows()).filter((row) => row.action === 'mcp.call');
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({
+        actor: 'token:agent',
+        action: 'mcp.call',
+        result: 'ok',
+        details: { tool: 'run_doctor' },
+      });
+    } finally {
+      runSpy.mockRestore();
+    }
+  });
+
+  it('tail_console answers not-found for an unknown instance', async () => {
+    const token = await createToken();
+    const client = await connect(token);
+    const result = await client.callTool({ name: 'tail_console', arguments: { id: 'nope' } });
+    expect(result.isError).toBe(true);
+    const body = JSON.parse(textOf(result)) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe('not-found');
+    expect(body.error.message).toContain('nope');
+    const calls = (await harness.activityRows()).filter((row) => row.action === 'mcp.call');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ result: 'failed', details: { tool: 'tail_console' } });
   });
 });

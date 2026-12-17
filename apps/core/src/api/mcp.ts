@@ -35,6 +35,29 @@ export interface McpRouteDeps {
   getDoctor: () => Doctor;
 }
 
+const REGISTERED_TOOL_NAMES = new Set([
+  'list_instances',
+  'get_instance',
+  'list_jobs',
+  'get_job',
+  'list_activity',
+  'tail_console',
+  'get_reconcile_state',
+  'get_queues',
+  'inspect_runtime',
+  'get_config',
+  'run_doctor',
+  'get_core_logs',
+]);
+
+type ToolOutcome = 'ok' | 'failed';
+
+interface ToolAudit {
+  claim(requestId: unknown): void;
+  takeClaimed(responseId: unknown): boolean;
+  record(tool: string, outcome: ToolOutcome): Promise<void>;
+}
+
 function jsonText(value: unknown): string {
   return JSON.stringify(redactSecrets(value), null, 2) ?? 'null';
 }
@@ -47,19 +70,51 @@ function errorResult(code: string, message: string): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: jsonText({ error: { code, message } }) }] };
 }
 
-async function withErrors(run: () => unknown, logError: (error: unknown) => void): Promise<CallToolResult> {
+function idKey(id: unknown): string | undefined {
+  return typeof id === 'string' || typeof id === 'number' ? `${typeof id}:${String(id)}` : undefined;
+}
+
+function createRequestAudit(record: (tool: string, outcome: ToolOutcome) => Promise<void>): ToolAudit {
+  const claimed = new Set<string>();
+  return {
+    claim(requestId) {
+      const key = idKey(requestId);
+      if (key !== undefined) claimed.add(key);
+    },
+    takeClaimed(responseId) {
+      const key = idKey(responseId);
+      if (key === undefined || !claimed.has(key)) return false;
+      claimed.delete(key);
+      return true;
+    },
+    record,
+  };
+}
+
+async function runAudited(
+  tool: string,
+  audit: ToolAudit,
+  logError: (error: unknown) => void,
+  requestId: unknown,
+  run: () => unknown,
+): Promise<CallToolResult> {
+  audit.claim(requestId);
+  let outcome: ToolOutcome = 'ok';
   try {
     return okResult(await run());
   } catch (error) {
+    outcome = 'failed';
     if (error instanceof AppError) return errorResult(error.code, error.message);
     logError(error);
     return errorResult('internal', '');
+  } finally {
+    await audit.record(tool, outcome);
   }
 }
 
 const optionalInstanceId = z.string().min(1).optional();
 
-function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void): McpServer {
+function createMcpServer(deps: McpRouteDeps, audit: ToolAudit, logError: (error: unknown) => void): McpServer {
   const server = new McpServer({ name: 'gamewarden', version: deps.config.version });
 
   server.registerTool(
@@ -68,7 +123,10 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
       description: 'List instances with their states, ports and active jobs.',
       inputSchema: z.object({}),
     },
-    () => withErrors(async () => ({ instances: await listInstances(deps.getCore().ctx) }), logError),
+    (_args, extra) =>
+      runAudited('list_instances', audit, logError, extra.requestId, async () => ({
+        instances: await listInstances(deps.getCore().ctx),
+      })),
   );
 
   server.registerTool(
@@ -77,7 +135,10 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
       description: 'Read one instance: settings, secret keys, crash record and console capabilities.',
       inputSchema: z.object({ id: z.string().min(1) }),
     },
-    ({ id }) => withErrors(async () => ({ instance: await getInstance(deps.getCore().ctx, id) }), logError),
+    ({ id }, extra) =>
+      runAudited('get_instance', audit, logError, extra.requestId, async () => ({
+        instance: await getInstance(deps.getCore().ctx, id),
+      })),
   );
 
   server.registerTool(
@@ -90,8 +151,8 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
         limit: z.number().int().min(1).max(200).default(50),
       }),
     },
-    ({ instanceId, state, limit }) =>
-      withErrors(async () => {
+    ({ instanceId, state, limit }, extra) =>
+      runAudited('list_jobs', audit, logError, extra.requestId, async () => {
         return {
           jobs: await listJobs(deps.getCore().ctx, {
             ...(instanceId === undefined ? {} : { instanceId }),
@@ -99,7 +160,7 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
             limit,
           }),
         };
-      }, logError),
+      }),
   );
 
   server.registerTool(
@@ -108,7 +169,7 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
       description: 'Read one job with its log.',
       inputSchema: z.object({ id: z.string().min(1) }),
     },
-    ({ id }) => withErrors(() => getJob(deps.getCore().ctx, id), logError),
+    ({ id }, extra) => runAudited('get_job', audit, logError, extra.requestId, () => getJob(deps.getCore().ctx, id)),
   );
 
   server.registerTool(
@@ -120,15 +181,15 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
         limit: z.number().int().min(1).max(200).default(50),
       }),
     },
-    ({ instanceId, limit }) =>
-      withErrors(async () => {
+    ({ instanceId, limit }, extra) =>
+      runAudited('list_activity', audit, logError, extra.requestId, async () => {
         return {
           activity: await listActivity(deps.getCore().ctx, {
             ...(instanceId === undefined ? {} : { instanceId }),
             limit,
           }),
         };
-      }, logError),
+      }),
   );
 
   server.registerTool(
@@ -140,7 +201,12 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
         lines: z.number().int().min(1).max(500).default(100),
       }),
     },
-    ({ id, lines }) => withErrors(() => deps.getCore().console.tail(id, lines), logError),
+    ({ id, lines }, extra) =>
+      runAudited('tail_console', audit, logError, extra.requestId, async () => {
+        const core = deps.getCore();
+        await getInstance(core.ctx, id);
+        return core.console.tail(id, lines);
+      }),
   );
 
   server.registerTool(
@@ -149,11 +215,11 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
       description: 'Read desired and actual state, last plan and crash record per instance.',
       inputSchema: z.object({}),
     },
-    () =>
-      withErrors(() => {
+    (_args, extra) =>
+      runAudited('get_reconcile_state', audit, logError, extra.requestId, () => {
         const core = deps.getCore();
         return debugReconcile(core.ctx, core.reconciler);
-      }, logError),
+      }),
   );
 
   server.registerTool(
@@ -162,7 +228,7 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
       description: 'Read the running and waiting queue items per instance.',
       inputSchema: z.object({}),
     },
-    () => withErrors(() => debugQueues(deps.getCore().ctx), logError),
+    (_args, extra) => runAudited('get_queues', audit, logError, extra.requestId, () => debugQueues(deps.getCore().ctx)),
   );
 
   server.registerTool(
@@ -171,7 +237,10 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
       description: 'Read the masked Docker inspect record of an instance container.',
       inputSchema: z.object({ id: z.string().min(1) }),
     },
-    ({ id }) => withErrors(() => debugRuntimeInspect(deps.getCore().ctx, id), logError),
+    ({ id }, extra) =>
+      runAudited('inspect_runtime', audit, logError, extra.requestId, () =>
+        debugRuntimeInspect(deps.getCore().ctx, id),
+      ),
   );
 
   server.registerTool(
@@ -180,7 +249,8 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
       description: 'Read Core configuration and the loaded adapters.',
       inputSchema: z.object({}),
     },
-    () => withErrors(() => debugConfig(deps.config, deps.getCatalog()), logError),
+    (_args, extra) =>
+      runAudited('get_config', audit, logError, extra.requestId, () => debugConfig(deps.config, deps.getCatalog())),
   );
 
   server.registerTool(
@@ -189,7 +259,7 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
       description: 'Run the host doctor checks.',
       inputSchema: z.object({}),
     },
-    () => withErrors(() => debugDoctor(deps.getDoctor()), logError),
+    (_args, extra) => runAudited('run_doctor', audit, logError, extra.requestId, () => debugDoctor(deps.getDoctor())),
   );
 
   server.registerTool(
@@ -203,31 +273,22 @@ function createMcpServer(deps: McpRouteDeps, logError: (error: unknown) => void)
         limit: z.number().int().min(1).max(2000).default(200),
       }),
     },
-    ({ instanceId, jobId, level, limit }) =>
-      withErrors(
-        () =>
-          debugLogs(deps.getLogRing(), {
-            ...(instanceId === undefined ? {} : { instanceId }),
-            ...(jobId === undefined ? {} : { jobId }),
-            ...(level === undefined ? {} : { level }),
-            limit,
-          }),
-        logError,
+    ({ instanceId, jobId, level, limit }, extra) =>
+      runAudited('get_core_logs', audit, logError, extra.requestId, () =>
+        debugLogs(deps.getLogRing(), {
+          ...(instanceId === undefined ? {} : { instanceId }),
+          ...(jobId === undefined ? {} : { jobId }),
+          ...(level === undefined ? {} : { level }),
+          limit,
+        }),
       ),
   );
 
   return server;
 }
 
-function idKey(id: unknown): string | undefined {
-  return typeof id === 'string' || typeof id === 'number' ? `${typeof id}:${String(id)}` : undefined;
-}
-
-/** Records `mcp.call` for every `tools/call` response, including SDK validation failures, before it is sent. */
-function attachToolAudit(
-  transport: StreamableHTTPServerTransport,
-  record: (tool: string, failed: boolean) => Promise<void>,
-): void {
+/** Records `mcp.call` for SDK-level failures (unknown tool, invalid arguments): no tool handler ran for them. */
+function attachToolAudit(transport: StreamableHTTPServerTransport, audit: ToolAudit): void {
   const pending = new Map<string, string>();
 
   transport.onmessage = (message: JSONRPCMessage) => {
@@ -235,18 +296,20 @@ function attachToolAudit(
     const key = idKey(message.id);
     if (key === undefined) return;
     const params = 'params' in message ? (message.params as unknown) : undefined;
-    const tool =
+    const rawName =
       typeof params === 'object' &&
       params !== null &&
       'name' in params &&
       typeof (params as { name?: unknown }).name === 'string'
         ? (params as { name: string }).name
-        : 'unknown';
+        : undefined;
+    const tool = rawName !== undefined && REGISTERED_TOOL_NAMES.has(rawName) ? rawName : 'unknown';
     pending.set(key, tool);
   };
 
   const send = transport.send.bind(transport);
   transport.send = async (message, options) => {
+    const outgoing = redactSecrets(message);
     const entries = (Array.isArray(message) ? message : [message]) as unknown[];
     for (const raw of entries) {
       if (typeof raw !== 'object' || raw === null) continue;
@@ -256,13 +319,14 @@ function attachToolAudit(
       const tool = pending.get(key);
       if (tool === undefined) continue;
       pending.delete(key);
+      if (audit.takeClaimed(response.id)) continue;
       const result = response.result;
       const failed =
         !('result' in response) ||
         (typeof result === 'object' && result !== null && (result as { isError?: unknown }).isError === true);
-      await record(tool, failed);
+      await audit.record(tool, failed ? 'failed' : 'ok');
     }
-    await send(message, options);
+    await send(outgoing, options);
   };
 }
 
@@ -275,20 +339,21 @@ export function registerMcpRoutes(app: FastifyInstance, deps: McpRouteDeps): voi
     const logError = (error: unknown): void => {
       request.log.error({ err: error, reqId: request.id, actor }, 'MCP tool failed');
     };
-    const server = createMcpServer(deps, logError);
+    const audit = createRequestAudit(async (tool, outcome) => {
+      await core.activity.record({
+        actor,
+        action: 'mcp.call',
+        result: outcome,
+        details: { tool },
+      });
+    });
+    const server = createMcpServer(deps, audit, logError);
     // exactOptionalPropertyTypes: the SDK types omit `undefined`, but an explicit absent generator is the stateless mode.
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
     } as unknown as ConstructorParameters<typeof StreamableHTTPServerTransport>[0]);
-    attachToolAudit(transport, async (tool, failed) => {
-      await core.activity.record({
-        actor,
-        action: 'mcp.call',
-        result: failed ? 'failed' : 'ok',
-        details: { tool },
-      });
-    });
+    attachToolAudit(transport, audit);
     await server.connect(transport);
     reply.hijack();
     reply.raw.on('close', () => {
