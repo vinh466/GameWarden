@@ -34,3 +34,13 @@ follow-ups.
   `session.operator_id` and `job_log.job_id` foreign keys, defaults `job.attempt` 1 and `schedule.enabled` 1. Worker:
   opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 12 + 4.5 min); review: Claude reviewer (opus), one
   should-fix and two nits, all addressed.
+
+- **2026-12-17.** M1-05 done: Core image on the pinned `node:26-trixie-slim` digest (tini, user `node`, about 182 MB),
+  `healthcheck.ts`, `gw` (`version`, `help`, `runCli` tested in-process, `import.meta.main` entry), prod and dev
+  Compose and `.env.example`, the dev pull service and timer, `deploy/README.md` with `sudo` steps. Review (Claude,
+  opus) found that the version `ARG`s before every `RUN` would have made each `edge` build re-download about 250 MB on
+  the host; moved after the last `RUN`, and the orchestrator confirmed `apt-get` and `pnpm install` stay cached across
+  revisions. Also fixed from the review: the dev container name in the README, unit file paths, `DOCKER_GID` written by
+  `sed`, the `docker.service.d` note. Rulings: dev time zone `Asia/Ho_Chi_Minh` like prod; `Persistent=true` dropped
+  from the timer (only meaningful with `OnCalendar=`; the packet asked for it in error). `adapters/.gitkeep` added so
+  the image builds before M2-01. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 8 + 3 min).
