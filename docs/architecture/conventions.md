@@ -136,8 +136,10 @@ only what they created ([testing](../guides/testing.md#docker-on-a-shared-machin
 ## Panel
 
 - Mantine components, TanStack Router file routes, TanStack Query for every server read; no global store.
-- Every string comes from `t('key')`; `vi.ts` is typed `Dictionary = typeof en`, so a missing Vietnamese string fails
-  `typecheck` (REQ-QUAL-003).
+- Every string comes from `t('key')`; `vi.ts` is typed `Dictionary = Record<keyof typeof en, string>`, so a missing
+  Vietnamese string fails `typecheck` (REQ-QUAL-003).
+- `@gamewarden/contracts` is imported for types only; the panel trusts Core's responses and events (same release, already
+  validated by Core with the same schemas).
 - Live data: one `EventSource` on `/api/v1/events`; on each event, update or invalidate the matching query; on
   reconnect, invalidate everything (ADR-0006).
 - Works at 390 px wide (REQ-QUAL-002); light and dark follow the system.
