@@ -60,7 +60,7 @@ export interface Core {
 
 /** Wires stores, runtime, clock, bus, queues, jobs, commands and the reconciler once (overview, Core start). */
 export function createCore(deps: CoreDeps): Core {
-  const events = new EventBus();
+  const events = new EventBus(deps.logger);
   const activity = new ActivityLog({
     store: deps.stores.activity,
     events,
