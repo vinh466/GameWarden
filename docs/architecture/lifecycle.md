@@ -137,6 +137,7 @@ refused with `409 busy` and the job's id (REQ-VIS-003).
 | `start` | installed | Desired `running`; clear `faulted` and crash counters; queue `converge` | `409 not-installed`; busy |
 | `stop` | installed | Desired `stopped`; queue `converge` | busy |
 | `restart` | `running` or `starting` | Desired `running`; queue `restart` | `409 not-running`; `409 adapter-missing`; busy |
+| `update-image` | installed and the adapter pins a newer image than `imageRef` (`imageUpdateAvailable`) | Queue `update-image` (exclusive) | `409 not-installed`; `409 no-image-update`; `409 adapter-missing`; busy |
 | `update` (settings, ports) | not busy | Save; applied by recreating the container at the next start | `409 port-conflict`; `409 adapter-missing`; busy |
 | `delete` | always | Cancel queued work; queue `delete` (purge only with the instance's name typed, and only when the adapter is loaded) | `400 confirm-name`; `409 adapter-missing` when purging with the adapter not loaded (before anything is queued; the job level stays as a second guard) |
 
@@ -165,8 +166,9 @@ it.
 
 A job is a row (`job`) with log lines (`job_log`), created when its work starts or is queued. States: `queued`,
 `running`, `succeeded`, `failed`, `cancelled`. Each job has an `AbortSignal`; steps check it between steps and pass it
-to Docker calls. Cancel works on `queued` jobs and on `install` and `update-image` while they pull or wait for health;
-any other job, or a finished one, answers `409 not-cancellable`.
+to Docker calls. Cancel works on `queued` jobs, on `install`, and on `update-image` only in its `pull`, `check-contract` and
+`wait-healthy` steps (a cancel in `wait-healthy` rolls back, then ends `cancelled`; the rollback itself shows as step `rollback` and cannot be cancelled); any other job or step, or a finished
+job, answers `409 not-cancellable`.
 
 | Kind | Steps | Failure handling |
 | --- | --- | --- |
@@ -175,7 +177,7 @@ any other job, or a finished one, answers `409 not-cancellable`.
 | `stop` (made by `converge`) | `stop` with the adapter's stop timeout → acknowledge the exit | Exit code other than 0 is logged as a warning: the world may not be saved |
 | `restart` | `announce` (scheduled restarts, M5) → `stop` → acknowledge → `start` → `wait-healthy` | As `start` |
 | `delete` | `stop` → `remove-container` → `remove-volumes` (purge only) → delete the row | Stop failure: kill, then continue |
-| `update-image` | M5 ([REQ-LC-012](../product/requirements/lifecycle.md#req-lc-012-image-update-rolls-back)) | Put the previous image back |
+| `update-image` | `pull` (the adapter's pinned image; skipped when present; holds the host-wide download lock until the job ends) → `check-contract` (as install: a missing label counts as 1, another major fails with `image-contract` before anything stops) → `switch`, one step shown as `stop` → `replace` → `start` → `wait-healthy` (adapter readiness timeout). `stop` and the rest of `switch` run on a signal nobody aborts; only `wait-healthy` honours cancel. The container is stopped only when it ran, every stop is acknowledged, and `start`/`wait-healthy` run only when it ran before. The new image reaches `ensure` as a spec override; `imageRef` is written only after health (for a stopped server, after `replace`), so a Core restart in the middle recreates the container on the old image at the next start | Any failure from `stop` on, or a cancel in `wait-healthy`: **rollback**, on its own AbortController: stop and acknowledge, pull the previous image when it is missing, `ensure` with it, start and wait when it ran before. The job then ends `failed` with `error_code` `rolled-back` and the cause (a cancel ends `cancelled`); activity `job.failed`. A failed rollback faults the instance (reason and `error_code` `rollback-failed`). Failures before `stop` (pull, contract) change nothing. A failed rollback wins over a cancel: the job ends `failed` with `rollback-failed`. Updates only go forward and never change repository: another repository is never an update; in one repository two semver tags decide by order (`0.2.0` equals `v0.2.0`), and when either side is not a semver tag or has a digest, a different reference counts as available `[A]` (the read model's `imageUpdate`: `available`, `older`, `none`). A Core restart while the new image is still unhealthy leaves `imageRef` old: the job becomes `failed` `core-restarted`, the reconciler counts one crash (readiness timeout, P7) and the next start recreates the container on the old ref |
 | `update-check` | M5: run the image's update check → if newer, queue `restart` | `failed` with the command's output |
 
 On Core start, every job still `queued` or `running` becomes `failed` with error `core-restarted`; reconcile then
@@ -225,9 +227,9 @@ Activity rows (REQ-VIS-004), with the actor `operator`, `token:<name>`, `schedul
 | Action | When |
 | --- | --- |
 | `instance.created`, `instance.deleted`, `instance.updated` | Commands |
-| `instance.start`, `instance.stop`, `instance.restart`, `instance.install` | Commands (who asked) |
+| `instance.start`, `instance.stop`, `instance.restart`, `instance.install`, `instance.update-image` | Commands (who asked; `update-image` with the old and new image) |
 | `instance.crashed` | P9, with exit code and the next restart time |
-| `instance.faulted` | Crash limit (also reached through readiness timeouts or failed starts) or a runtime refusal (reason `refusing`), with the reason |
+| `instance.faulted` | Crash limit (also reached through readiness timeouts or failed starts), a runtime refusal (reason `refusing`) or a failed image rollback (reason `rollback-failed`), with the reason |
 | `instance.recovered` | `system` started it after a host or Core restart (P11 at Core start) |
 | `instance.update-available` | An update check found a newer game build (M5-02) |
 | `instance.auto-stopped` | `GW_AUTO_STOP_HOURS` stopped it (M5-04) |

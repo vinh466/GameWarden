@@ -41,6 +41,12 @@ const SAMPLES: readonly Sample[] = [
   { action: 'instance.restart', actor: 'operator', instanceId: 'palworld-main', details: null },
   { action: 'instance.install', actor: 'operator', instanceId: 'palworld-main', details: null },
   {
+    action: 'instance.update-image',
+    actor: 'operator',
+    instanceId: 'palworld-main',
+    details: { from: 'ghcr.io/x/palworld:0.1.0', to: 'ghcr.io/x/palworld:0.2.0' },
+  },
+  {
     action: 'instance.crashed',
     actor: 'system',
     instanceId: 'palworld-main',
@@ -168,6 +174,8 @@ describe('activity mapping', () => {
     expect(renderAction('instance.crashed')).toContain('137');
     expect(renderAction('instance.faulted')).toContain('too many crashes');
     expect(renderAction('instance.faulted', 'vi')).toContain('quá nhiều lần treo');
+    expect(renderAction('instance.update-image')).toContain('0.1.0 → ghcr.io/x/palworld:0.2.0');
+    expect(renderAction('instance.update-image', 'vi')).toContain('cập nhật image');
     expect(renderAction('instance.update-available')).toContain('100');
     expect(renderAction('instance.update-available')).toContain('101');
     expect(renderAction('job.failed')).toContain('Install');
@@ -195,6 +203,17 @@ describe('activity mapping', () => {
     });
     expect(refusing).toContain('môi trường chạy từ chối container');
     expect(refusing).not.toMatch(/\{[^}]+\}/);
+
+    const rollback = (language: Language) =>
+      render(language, {
+        action: 'instance.faulted',
+        actor: 'system',
+        instanceId: 'palworld-main',
+        details: { reason: 'rollback-failed', message: 'disk full' },
+        result: 'failed',
+      });
+    expect(rollback('en')).toContain('the rollback failed too');
+    expect(rollback('vi')).toContain('quay lại bản cũ cũng lỗi');
   });
 
   it('falls back to the raw action for an unknown action', () => {

@@ -8,6 +8,8 @@ export interface StepContext {
   /** 0 to 100; persisted and emitted at most once per second. */
   progress(pct: number): void;
   signal: AbortSignal;
+  /** Renames the job's current step, for a step that is several phases (`update-image`'s switch). */
+  setStep(name: string): Promise<void>;
   /** 1 on the first attempt. */
   attempt: number;
 }

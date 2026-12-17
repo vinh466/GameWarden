@@ -48,9 +48,11 @@ the endpoints, rules and behaviour, and links to them.
 | `not-found` | 404 | No such instance, job, adapter or token |
 | `busy` | 409 | An exclusive job is queued or running; `details.jobId` |
 | `adapter-missing` | 409 | Instance's adapter is not loaded (purge, install, restart or PATCH) |
-| `not-cancellable` | 409 | Job is finished, or is a running job other than `install` or `update-image` |
+| `not-cancellable` | 409 | Job is finished, or is a running job other than `install` or `update-image`; an `update-image` job only in its `pull`, `check-contract` and `wait-healthy` steps |
+| `no-image-update` | 409 | `update-image` when the adapter pins no newer image than the instance runs (equal, older, or another repository); `details.image`, `details.adapterImage` |
 | `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done` | 409 | [Lifecycle §5](../lifecycle.md#5-commands) |
 | `image-contract` | — | Job `errorCode` only, never an HTTP response: install or image update pulled an image whose contract label major version is not 1 |
+| `rolled-back`, `rollback-failed` | — | Job `errorCode` only: an image update failed after the old container stopped and the old image is back (`rolled-back`, the message carries the cause), or putting it back failed too (`rollback-failed`; the instance is faulted with that reason) |
 | `payload-too-large` | 413 | Request body exceeds the size limit |
 | `unsupported-media-type` | 415 | Request body content type is not supported (JSON only) |
 | `too-many-attempts` | 429 | Login throttled; `details.retryAfterSec` |
@@ -69,10 +71,10 @@ the endpoints, rules and behaviour, and links to them.
 | `GET /adapters`, `GET /adapters/{id}` | any | Adapters with `source` (`builtin`/`local`), validity and errors; list summaries, detail adds `manifest` | REQ-AD-001, -002 |
 | `GET /instances` | any | Summaries: id, name, adapter, state, desired, flags, active job, ports, connect address (no Docker call) | REQ-VIS-001 |
 | `POST /instances` | session | Create (`{ name, adapterId, ports?, settings?, secrets?, memoryLimit?, startAfterInstall? }`, `settings` and `startAfterInstall` optional; `name` must match `^[a-z0-9][a-z0-9-]{2,31}$` and must not be the reserved `new`; unknown keys → `400 invalid`) → `201 { instance, jobId }` | REQ-LC-001 |
-| `GET /instances/{id}` | any | Detail: summary plus settings, `secretKeys` (`[{ key, env }]`, never values; `env` is `null` when the adapter no longer declares a stored key), crash record (`count`, `nextRestartAt`, `lastExitCode`, `lastExitAt`), `faultedReason`, `installedAt`, `buildId`, `memoryLimit`, `imageUpdateAvailable` (false until M5-03), `console: { stdin }`; no Docker call (container id via `debug/runtime`) | REQ-LC-003 |
+| `GET /instances/{id}` | any | Detail: summary plus settings, `secretKeys` (`[{ key, env }]`, never values; `env` is `null` when the adapter no longer declares a stored key), crash record (`count`, `nextRestartAt`, `lastExitCode`, `lastExitAt`), `faultedReason`, `installedAt`, `buildId`, `memoryLimit`, `imageUpdate` (`available` / `older` / `none`: the adapter pins a newer image, an older one, or the same or another repository's) and `imageUpdateAvailable` (`imageUpdate` is `available`), `adapterImage` (what the adapter pins now; `null` when it is not loaded), `lastImageUpdateError` (`{ code, message, at }` of the newest finished `update-image` job when it failed, else `null`), `console: { stdin }`; no Docker call (container id via `debug/runtime`) | REQ-LC-003 |
 | `PATCH /instances/{id}` | session | Change settings, ports or `memoryLimit` (unknown keys or `{}` → `400 invalid`); applied at the next start → `200 { instance }` | REQ-AD-003 |
-| `POST /instances/{id}/actions/{start,stop,restart,install}` | session | Commands of [lifecycle §5](../lifecycle.md#5-commands); `start`/`stop` → `200 { instance }`, `restart`/`install` → `202 { jobId }` | REQ-LC-004 |
-| `POST /instances/{id}/actions/{update-image,update-check}` | session | M5 | REQ-LC-012, REQ-BK-004 |
+| `POST /instances/{id}/actions/{start,stop,restart,install,update-image}` | session | Commands of [lifecycle §5](../lifecycle.md#5-commands); `start`/`stop` → `200 { instance }`, `restart`/`install`/`update-image` → `202 { jobId }` (`update-image` without a newer pinned image → `409 no-image-update`) | REQ-LC-004, REQ-LC-012 |
+| `POST /instances/{id}/actions/update-check` | session | M5 | REQ-BK-004 |
 | `DELETE /instances/{id}` | session | Body `{ purge: boolean, confirmName? }` → `202 { jobId }`; purge with an unloaded adapter → `409 adapter-missing` before queueing | REQ-LC-010 |
 | `POST /instances/{id}/secrets/{key}/reveal` | session | `{ value }`, `cache-control: no-store`; writes `secret.revealed` | REQ-QUAL-005 |
 | `GET /instances/{id}/console` | any | SSE console stream (below) | REQ-VIS-002 |

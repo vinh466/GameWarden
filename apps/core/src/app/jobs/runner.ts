@@ -169,7 +169,8 @@ class Execution {
         await this.runSteps(from, attempt);
         return await this.finish({ state: 'succeeded' });
       } catch (error) {
-        if (this.controller.signal.aborted) {
+        // A failed rollback is a fault the Operator must see: it wins over a cancel (update-image, lifecycle §7).
+        if (this.controller.signal.aborted && !(error instanceof AppError && error.code === 'rollback-failed')) {
           return await this.finish({ state: 'cancelled' });
         }
         if (attempt > retries || this.opts.isRetryable?.(error) === false) return await this.fail(error);
@@ -199,6 +200,7 @@ class Execution {
         log: (line) => this.log(line),
         progress: (pct) => this.progress(pct),
         signal,
+        setStep: (name) => this.change({ step: name, progress: null }),
         attempt,
       });
       this.flushProgress();

@@ -2351,6 +2351,12 @@
                         "adapterId": {
                           "type": "string"
                         },
+                        "adapterImage": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "adapterName": {
                           "type": "string"
                         },
@@ -2447,6 +2453,14 @@
                         "image": {
                           "type": "string"
                         },
+                        "imageUpdate": {
+                          "enum": [
+                            "available",
+                            "older",
+                            "none"
+                          ],
+                          "type": "string"
+                        },
                         "imageUpdateAvailable": {
                           "type": "boolean"
                         },
@@ -2454,6 +2468,36 @@
                           "type": [
                             "string",
                             "null"
+                          ]
+                        },
+                        "lastImageUpdateError": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "at": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "code": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "message",
+                                "at"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
                           ]
                         },
                         "memoryLimit": {
@@ -2569,6 +2613,9 @@
                         "buildId",
                         "memoryLimit",
                         "imageUpdateAvailable",
+                        "imageUpdate",
+                        "adapterImage",
+                        "lastImageUpdateError",
                         "console"
                       ],
                       "type": "object"
@@ -2836,7 +2883,8 @@
                 "start",
                 "stop",
                 "restart",
-                "install"
+                "install",
+                "update-image"
               ],
               "type": "string"
             }

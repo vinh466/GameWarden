@@ -331,6 +331,7 @@ describe('delete', () => {
         log: () => undefined,
         progress: () => undefined,
         signal: new AbortController().signal,
+        setStep: () => Promise.resolve(),
         attempt: 1,
       }),
     ).rejects.toThrow('adapter gone-game is not loaded; volumes were not purged');

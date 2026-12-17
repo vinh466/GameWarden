@@ -15,6 +15,7 @@ export const ERROR_STATUS = {
   busy: 409,
   'adapter-missing': 409,
   'not-cancellable': 409,
+  'no-image-update': 409,
   'port-conflict': 409,
   'name-taken': 409,
   'not-installed': 409,

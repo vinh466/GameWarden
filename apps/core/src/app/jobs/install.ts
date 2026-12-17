@@ -14,7 +14,7 @@ export const INSTALL_BACKOFF_SEC = [15, 60, 120];
 export const INSTALL_TIMEOUT_SEC = 60 * 60;
 export const UPDATE_CHECK_TIMEOUT_SEC = 180;
 const LOG_TAIL_LINES = 50;
-const CONTRACT_LABEL = 'io.github.vinh466.gamewarden.contract';
+export const CONTRACT_LABEL = 'io.github.vinh466.gamewarden.contract';
 const CONTRACT_MAJOR = 1;
 
 /** Refuses an image whose contract label names a major version other than 1; a missing label counts as 1. */

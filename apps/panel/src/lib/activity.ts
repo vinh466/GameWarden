@@ -114,6 +114,8 @@ export function activityText(t: TFunction, row: ActivityRow, context: ActivityTe
     case 'instance.restart':
     case 'instance.install':
       return t(key, { instance });
+    case 'instance.update-image':
+      return t('activity.instance.update-image', { instance, from: text(details?.from), to: text(details?.to) });
     case 'instance.crashed':
       return t('activity.instance.crashed', {
         instance,
