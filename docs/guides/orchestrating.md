@@ -33,6 +33,7 @@ Docker, use `--remove-orphans`, read `.env` files, browse the web or ask questio
 | Fix round 3 for an opencode packet | Claude Code worker in the same worktree | `sonnet` |
 | Still not passing after round 3 | stop; ask the owner | — |
 | Review of a packet with Size S or M and Risk low | the orchestrator reads the diff itself | — |
+| Review of a pure, table-driven packet whose tables the orchestrator wrote | the orchestrator, against the tables | — |
 | Review of Size L, Risk medium or high, or anything touching access or secrets | Claude reviewer | orchestrator's model |
 
 At most three workers at once, never two whose packets' **Paths** overlap, and only packets whose **Depends on** are
@@ -92,3 +93,4 @@ so, and writes a lesson in [lessons](../lessons.md) when one generalises to othe
 
 | Milestone | Packets (opencode / Claude) | First-pass rate | Avg rounds | Caught by review | Changes made |
 | --- | --- | --- | --- | --- | --- |
+| M1 (2026-12-17) | 7 (6 packets + R-01) / 0 | 4 of 7 | 1.4 | 3 should-fix bugs, all by the Claude reviewer on medium-risk packets (non-transactional SQLite migrations, a Docker `ARG` cache bust worth ~250 MB per `edge` build, release asset names GitHub renames); CI never failed | `check-docs` skips worktrees; the dispatch script prints durations; Paths compared file by file before parallel dispatch; a `shared` layer for redaction; worker time ~63 min total |
