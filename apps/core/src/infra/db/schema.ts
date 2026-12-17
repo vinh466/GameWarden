@@ -43,6 +43,7 @@ export interface InstanceTable {
   memory_limit: string | null;
   installed_at: string | null;
   build_id: string | null;
+  available_build_id: string | null;
   faulted_reason: string | null;
   faulted_at: string | null;
   crash_count: Generated<number>;

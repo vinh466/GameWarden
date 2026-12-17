@@ -33,6 +33,12 @@ export class FakeClock implements Clock {
     };
   }
 
+  /** Moves the wall clock forward without firing timers, as after a suspend or clock jump. */
+  jump(ms: number): void {
+    if (ms < 0) throw new RangeError('FakeClock.jump: ms must not be negative');
+    this.current += ms;
+  }
+
   advance(ms: number): void {
     if (ms < 0) throw new RangeError('FakeClock.advance: ms must not be negative');
     const target = this.current + ms;

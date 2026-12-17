@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidTimeZone } from '@gamewarden/contracts';
 
 const configSchema = z.object({
   GW_CORE_ID: z
@@ -14,7 +15,8 @@ const configSchema = z.object({
     .default('127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7'),
   GW_PUBLIC_HOST: z.string().default(''),
   GW_GAME_BIND: z.string().min(1).default('0.0.0.0'),
-  GW_TIME_ZONE: z.string().min(1).default('UTC'),
+  GW_TIME_ZONE: z.string().min(1).refine(isValidTimeZone, 'must be a valid IANA time zone').default('UTC'),
+  GW_TEST_ANNOUNCE_WINDOW_MS: z.coerce.number().int().positive().optional(),
   GW_DEFAULT_MEMORY_LIMIT: z
     .string()
     .regex(/^(\d+[mg])?$/, 'must be empty or match ^\\d+[mg]$, such as 6g')
@@ -38,6 +40,8 @@ export interface Config {
   publicHost: string;
   gameBind: string;
   timeZone: string;
+  /** Tests only (`startCore`): shortens the restart announcement window. Do not set in production. */
+  testAnnounceWindowMs?: number;
   defaultMemoryLimit: string;
   autoStopHours: number;
   logLevel: LogLevel;
@@ -67,6 +71,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     publicHost: parsed.GW_PUBLIC_HOST,
     gameBind: parsed.GW_GAME_BIND,
     timeZone: parsed.GW_TIME_ZONE,
+    ...(parsed.GW_TEST_ANNOUNCE_WINDOW_MS === undefined
+      ? {}
+      : { testAnnounceWindowMs: parsed.GW_TEST_ANNOUNCE_WINDOW_MS }),
     defaultMemoryLimit: parsed.GW_DEFAULT_MEMORY_LIMIT,
     autoStopHours: parsed.GW_AUTO_STOP_HOURS,
     logLevel: parsed.GW_LOG_LEVEL,

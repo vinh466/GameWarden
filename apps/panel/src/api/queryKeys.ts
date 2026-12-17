@@ -1,6 +1,7 @@
 export const queryKeys = {
   instances: ['instances'] as const,
   instance: (id: string) => ['instance', id] as const,
+  schedules: (id: string) => ['schedules', id] as const,
   jobs: ['jobs'] as const,
   job: (id: string) => ['job', id] as const,
   activity: ['activity'] as const,

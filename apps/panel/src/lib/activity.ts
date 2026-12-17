@@ -134,7 +134,8 @@ export function activityText(t: TFunction, row: ActivityRow, context: ActivityTe
         exitCode: exitCodeText(details?.exitCode, t),
       });
     case 'instance.update-available':
-      return t('activity.instance.update-available', {
+    case 'instance.update-failed':
+      return t(key, {
         instance,
         installed: firstText(details, ['installedBuildId', 'installed', 'currentBuildId', 'current']),
         available: firstText(details, ['availableBuildId', 'available', 'latestBuildId', 'latest']),

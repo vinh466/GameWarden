@@ -20,6 +20,7 @@ import { createActivityStore } from './infra/db/repos/activity.ts';
 import { createInstanceStore } from './infra/db/repos/instances.ts';
 import { createJobStore } from './infra/db/repos/jobs.ts';
 import { createOperatorStore } from './infra/db/repos/operator.ts';
+import { createScheduleStore } from './infra/db/repos/schedules.ts';
 import { createSecretStore } from './infra/db/repos/secrets.ts';
 import { createSessionStore } from './infra/db/repos/sessions.ts';
 import { deleteSetting, getSetting, setSetting } from './infra/db/repos/settings.ts';
@@ -136,6 +137,7 @@ async function main(): Promise<void> {
         defaultMemoryLimit: config.defaultMemoryLimit,
         autoStopHours: config.autoStopHours,
         publicHost: config.publicHost,
+        timeZone: config.timeZone,
       },
       adapters,
       stores: {
@@ -143,6 +145,7 @@ async function main(): Promise<void> {
         secrets: createSecretStore(database),
         jobs: createJobStore(database),
         activity: createActivityStore(database),
+        schedules: createScheduleStore(database),
       },
       runtime,
       clock: systemClock,
@@ -151,6 +154,7 @@ async function main(): Promise<void> {
       probe: createHostPortProbe(),
       coreStartedAt,
       logger,
+      ...(config.testAnnounceWindowMs === undefined ? {} : { announceWindowMs: config.testAnnounceWindowMs }),
     });
     core = instanceCore;
     const { activity } = instanceCore;

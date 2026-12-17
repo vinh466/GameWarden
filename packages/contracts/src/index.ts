@@ -9,4 +9,5 @@ export * from './api/debug.ts';
 export * from './api/health.ts';
 export * from './api/instances.ts';
 export * from './api/jobs.ts';
+export * from './api/schedules.ts';
 export * from './events.ts';

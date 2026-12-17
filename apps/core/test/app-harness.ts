@@ -18,6 +18,7 @@ import { migrateToLatest } from '../src/infra/db/migrate.ts';
 import { createActivityStore } from '../src/infra/db/repos/activity.ts';
 import { createInstanceStore } from '../src/infra/db/repos/instances.ts';
 import { createJobStore } from '../src/infra/db/repos/jobs.ts';
+import { createScheduleStore } from '../src/infra/db/repos/schedules.ts';
 import { createSecretStore } from '../src/infra/db/repos/secrets.ts';
 import { generateSecret } from '../src/infra/secrets.ts';
 import { FakeClock } from './fake-clock.ts';
@@ -76,6 +77,7 @@ export async function createHarness(): Promise<Harness> {
     instances,
     secrets: createSecretStore(db),
     jobs,
+    schedules: createScheduleStore(db),
     runtime,
     runner: new JobRunner({ jobs, activity, events: bus, clock, newId }),
     queues: new InstanceQueues(),

@@ -12,6 +12,7 @@ import type { DB } from '../schema.ts';
 import { createActivityStore } from './activity.ts';
 import { createInstanceStore } from './instances.ts';
 import { createJobStore } from './jobs.ts';
+import { createScheduleStore } from './schedules.ts';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'gw-test-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -32,6 +33,7 @@ function instance(id: string, overrides: Partial<InstanceRecord> = {}): Instance
     memoryLimit: '4g',
     installedAt: at('2026-01-01T00:00:00.000Z'),
     buildId: '123',
+    availableBuildId: null,
     faultedReason: null,
     faultedAt: null,
     crashCount: 2,
@@ -148,6 +150,85 @@ describe('repositories', () => {
     expect((await store.list({ kind: 'stop' })).map((j) => j.id)).toEqual(['j2']);
     expect((await store.list({ limit: 1 })).map((j) => j.id)).toEqual(['j3']);
     expect((await store.listUnfinished()).map((j) => j.id)).toEqual(['j2']);
+  });
+
+  it('schedules: upserts both kinds, converts enabled and dates, lists per instance', async () => {
+    const instances = createInstanceStore(db, new FakeClock(at('2026-02-01T00:00:00.000Z')));
+    await instances.insert(instance('a'));
+    await instances.insert(instance('b'));
+    const store = createScheduleStore(db);
+    expect(await store.get('a', 'restart')).toBeUndefined();
+    await store.upsert({
+      instanceId: 'a',
+      kind: 'restart',
+      enabled: true,
+      timeOfDay: '05:00',
+      intervalMinutes: null,
+      timeZone: 'Asia/Ho_Chi_Minh',
+      nextRunAt: at('2026-02-01T22:00:00.000Z'),
+      lastRunAt: null,
+    });
+    await store.upsert({
+      instanceId: 'a',
+      kind: 'update-check',
+      enabled: false,
+      timeOfDay: null,
+      intervalMinutes: 60,
+      timeZone: 'Asia/Ho_Chi_Minh',
+      nextRunAt: null,
+      lastRunAt: at('2026-02-01T01:00:00.000Z'),
+    });
+    await store.upsert({
+      instanceId: 'b',
+      kind: 'restart',
+      enabled: true,
+      timeOfDay: '06:00',
+      intervalMinutes: null,
+      timeZone: 'UTC',
+      nextRunAt: at('2026-02-02T06:00:00.000Z'),
+      lastRunAt: null,
+    });
+    expect(await store.get('a', 'restart')).toEqual({
+      instanceId: 'a',
+      kind: 'restart',
+      enabled: true,
+      timeOfDay: '05:00',
+      intervalMinutes: null,
+      timeZone: 'Asia/Ho_Chi_Minh',
+      nextRunAt: at('2026-02-01T22:00:00.000Z'),
+      lastRunAt: null,
+    });
+    expect(await store.list('a')).toEqual([
+      expect.objectContaining({ kind: 'restart', enabled: true }),
+      expect.objectContaining({ kind: 'update-check', enabled: false, intervalMinutes: 60 }),
+    ]);
+    await store.upsert({
+      instanceId: 'a',
+      kind: 'update-check',
+      enabled: true,
+      timeOfDay: null,
+      intervalMinutes: 30,
+      timeZone: 'Asia/Ho_Chi_Minh',
+      nextRunAt: at('2026-02-01T01:30:00.000Z'),
+      lastRunAt: at('2026-02-01T01:00:00.000Z'),
+    });
+    expect((await store.get('a', 'update-check'))?.intervalMinutes).toBe(30);
+    expect(await store.list()).toHaveLength(3);
+
+    await store.updateRun('a', 'update-check', {
+      lastRunAt: at('2026-02-01T02:00:00.000Z'),
+      nextRunAt: at('2026-02-01T02:30:00.000Z'),
+    });
+    expect(await store.get('a', 'update-check')).toMatchObject({
+      enabled: true,
+      intervalMinutes: 30,
+      timeZone: 'Asia/Ho_Chi_Minh',
+      lastRunAt: at('2026-02-01T02:00:00.000Z'),
+      nextRunAt: at('2026-02-01T02:30:00.000Z'),
+    });
+    await store.updateRun('a', 'update-check', { nextRunAt: null });
+    expect((await store.get('a', 'update-check'))?.lastRunAt).toEqual(at('2026-02-01T02:00:00.000Z'));
+    expect((await store.get('a', 'update-check'))?.nextRunAt).toBeNull();
   });
 
   it('activity: round-trips JSON details, newest first, filters', async () => {

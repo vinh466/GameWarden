@@ -23,6 +23,7 @@ import {
 
 import type { Core } from '../../app/core.ts';
 import type { CreateInput, UpdateInput } from '../../app/commands.ts';
+import { queueUpdateCheck } from '../../app/jobs/update-check.ts';
 import { getInstance, listInstances, summaryOf } from '../../app/reads.ts';
 import { actorOf } from '../auth.ts';
 
@@ -101,6 +102,23 @@ export function registerInstanceRoutes(app: FastifyInstance, getCore: () => Core
       const core = getCore();
       const updated = await core.commands.update(request.params.id, input, actorOf(request));
       return { instance: await summaryOf(core.ctx, updated) };
+    },
+  );
+
+  server.post(
+    '/instances/:id/actions/update-check',
+    {
+      config: { auth: 'session' },
+      schema: {
+        params: InstanceIdParamsSchema,
+        response: { 202: JobIdResponseSchema },
+      },
+    },
+    async (request, reply): Promise<JobIdResponse> => {
+      const core = getCore();
+      const job = await queueUpdateCheck(core.ctx, request.params.id, actorOf(request));
+      reply.code(202);
+      return { jobId: job.id };
     },
   );
 

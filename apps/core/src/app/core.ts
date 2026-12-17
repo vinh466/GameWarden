@@ -15,10 +15,12 @@ import type {
   JobStore,
   Logger,
   NodeRuntime,
+  ScheduleStore,
   SecretStore,
 } from './ports.ts';
 import { InstanceQueues } from './queue.ts';
 import { createReconciler, type Reconciler } from './reconciler.ts';
+import { createScheduler, type Scheduler } from './scheduler.ts';
 import { runStartup } from './startup.ts';
 
 /** Shutdown waits this long for the running queue items (REQ-LC-008: games are never stopped meanwhile). */
@@ -27,7 +29,13 @@ export const SHUTDOWN_WAIT_MS = 10_000;
 export interface CoreDeps {
   settings: AppSettings;
   adapters: ReadonlyMap<string, AdapterManifest>;
-  stores: { instances: InstanceStore; secrets: SecretStore; jobs: JobStore; activity: ActivityStore };
+  stores: {
+    instances: InstanceStore;
+    secrets: SecretStore;
+    jobs: JobStore;
+    activity: ActivityStore;
+    schedules: ScheduleStore;
+  };
   runtime: NodeRuntime;
   clock: Clock;
   newId: () => string;
@@ -38,11 +46,14 @@ export interface CoreDeps {
   logger?: Logger;
   /** Lines kept per instance for the console (default 1000); tests lower it to exercise the gap read. */
   consoleRingSize?: number;
+  /** Tests only: shorten the restart announcement window (default 10 minutes). */
+  announceWindowMs?: number;
 }
 
 export interface Core {
   commands: ReturnType<typeof createCommands>;
   reconciler: Reconciler;
+  scheduler: Scheduler;
   /** The only bus and activity log: whoever else needs them (access, HTTP) takes them from here. */
   events: EventBus;
   activity: ActivityLog;
@@ -83,6 +94,7 @@ export function createCore(deps: CoreDeps): Core {
     instances: deps.stores.instances,
     secrets: deps.stores.secrets,
     jobs: deps.stores.jobs,
+    schedules: deps.stores.schedules,
     runtime: deps.runtime,
     runner,
     queues,
@@ -94,12 +106,15 @@ export function createCore(deps: CoreDeps): Core {
     probe: deps.probe,
     coreStartedAt: deps.coreStartedAt,
     ...(deps.logger ? { logger: deps.logger } : {}),
+    ...(deps.announceWindowMs === undefined ? {} : { announceWindowMs: deps.announceWindowMs }),
     onPlan: (instanceId, action, at) => lateReconciler.current?.recordPlan(instanceId, action, at),
   });
   attachConverge(ctx);
   const commands = createCommands(ctx);
   const created = createReconciler(ctx, { stopInstance: (instanceId) => commands.stop(instanceId, 'system') });
   lateReconciler.current = created;
+  const scheduler = createScheduler(ctx);
+  ctx.scheduler = scheduler;
   const consoleService = createConsole(
     ctx,
     deps.consoleRingSize === undefined ? {} : { ringSize: deps.consoleRingSize },
@@ -108,6 +123,7 @@ export function createCore(deps: CoreDeps): Core {
   return {
     commands,
     reconciler: created,
+    scheduler,
     events,
     activity,
     console: consoleService,
@@ -115,15 +131,18 @@ export function createCore(deps: CoreDeps): Core {
     coreStartedAt: deps.coreStartedAt,
     async start() {
       await runStartup({ ctx, reconciler: created });
+      await scheduler.start();
       await consoleService.start();
     },
     beginShutdown() {
       created.stop();
+      scheduler.stop();
       queues.close();
       consoleService.close();
     },
     async stop() {
       created.stop();
+      scheduler.stop();
       queues.close();
       consoleService.close();
       let cancelWait: () => void = () => undefined;

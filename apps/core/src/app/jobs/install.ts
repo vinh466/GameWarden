@@ -3,6 +3,7 @@ import type { AdapterManifest } from '@gamewarden/contracts';
 import { isRetryable, runtimeCall, type AppContext, type JobPlan } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { downloadLock } from '../locks.ts';
+import { ensureDefaultSchedules } from '../scheduler.ts';
 import { isPinnedImage } from '../spec.ts';
 import { abortable } from '../wait-healthy.ts';
 import { containerStep, startStep, waitHealthyStep } from './start.ts';
@@ -29,20 +30,70 @@ export function checkImageContract(image: string, labels: Record<string, string>
   );
 }
 
-function installedBuildId(stdout: string): string | null {
+function buildIdField(stdout: string, field: 'installed' | 'available'): string | null {
   for (const line of stdout.split('\n')) {
     const trimmed = line.trim();
     if (!trimmed.startsWith('{')) continue;
     try {
       const parsed: unknown = JSON.parse(trimmed);
       if (typeof parsed !== 'object' || parsed === null) continue;
-      const installed = (parsed as { installed?: unknown }).installed;
-      if (typeof installed === 'string' && installed.trim() !== '') return installed.trim();
+      const value = (parsed as Record<string, unknown>)[field];
+      if (typeof value === 'string' && value.trim() !== '') return value.trim();
     } catch {
       // not the JSON line; try the next one
     }
   }
   return null;
+}
+
+export function installedBuildId(stdout: string): string | null {
+  return buildIdField(stdout, 'installed');
+}
+
+export function availableBuildId(stdout: string): string | null {
+  return buildIdField(stdout, 'available');
+}
+
+/**
+ * The install `build-id` step (also the tail of a restart queued by an update check): runs the image's update check,
+ * accepts exit 0 and 10, and stores the installed build id; a failure or timeout only warns.
+ */
+export function buildIdStep(ctx: AppContext, instanceId: string, adapter: AdapterManifest): JobStep {
+  return {
+    name: 'build-id',
+    run: async (step) => {
+      const argv = adapter.commands?.updateCheck;
+      if (!argv) return;
+      const warn = (reason: string): void => {
+        const message = `update check failed: ${reason}; the build id stays unchanged`;
+        step.log(`WARNING: ${message}`);
+        ctx.logger?.warn({ instanceId, error: reason }, message);
+      };
+      let result;
+      try {
+        result = await runtimeCall(
+          step.signal,
+          ctx.runtime.exec(instanceId, argv, { timeoutSec: UPDATE_CHECK_TIMEOUT_SEC, signal: step.signal }),
+        );
+      } catch (error) {
+        if (step.signal.aborted) throw error;
+        warn(error instanceof Error ? error.message : String(error));
+        return;
+      }
+      if (result.exitCode !== 0 && result.exitCode !== 10) {
+        const detail = result.stderr.trim().split('\n').at(-1)?.trim() ?? '';
+        warn(`update check exited with code ${result.exitCode}${detail === '' ? '' : `: ${detail}`}`);
+        return;
+      }
+      const id = installedBuildId(result.stdout);
+      if (id === null) {
+        warn('update check printed no installed build id');
+        return;
+      }
+      await ctx.instances.update(instanceId, { buildId: id });
+      step.log(result.exitCode === 10 ? `build id ${id} (an update is available)` : `build id ${id}`);
+    },
+  };
 }
 
 async function containerLogTail(ctx: AppContext, instanceId: string, signal: AbortSignal): Promise<string> {
@@ -131,49 +182,18 @@ export function installPlan(
     },
   };
 
-  const buildId: JobStep = {
-    name: 'build-id',
-    run: async (step) => {
-      const argv = adapter.commands?.updateCheck;
-      if (!argv) return;
-      const warn = (reason: string): void => {
-        const message = `update check failed: ${reason}; the build id stays unchanged`;
-        step.log(`WARNING: ${message}`);
-        ctx.logger?.warn({ instanceId, error: reason }, message);
-      };
-      let result;
-      try {
-        result = await runtimeCall(
-          step.signal,
-          ctx.runtime.exec(instanceId, argv, { timeoutSec: UPDATE_CHECK_TIMEOUT_SEC, signal: step.signal }),
-        );
-      } catch (error) {
-        if (step.signal.aborted) throw error;
-        warn(error instanceof Error ? error.message : String(error));
-        return;
-      }
-      if (result.exitCode !== 0 && result.exitCode !== 10) {
-        const detail = result.stderr.trim().split('\n').at(-1)?.trim() ?? '';
-        warn(`update check exited with code ${result.exitCode}${detail === '' ? '' : `: ${detail}`}`);
-        return;
-      }
-      const id = installedBuildId(result.stdout);
-      if (id === null) {
-        warn('update check printed no installed build id');
-        return;
-      }
-      await ctx.instances.update(instanceId, { buildId: id });
-      step.log(result.exitCode === 10 ? `build id ${id} (an update is available)` : `build id ${id}`);
-    },
-  };
+  const buildId = buildIdStep(ctx, instanceId, adapter);
 
   const markInstalled: JobStep = {
     name: 'mark-installed',
     run: async (step) => {
+      const now = ctx.clock.now();
       await ctx.instances.update(instanceId, {
-        installedAt: ctx.clock.now(),
+        installedAt: now,
         ...(opts.startAfterInstall ? { desired: 'running' as const } : {}),
       });
+      await ensureDefaultSchedules(ctx, instanceId, now);
+      await ctx.scheduler?.refresh();
       step.log('installed');
     },
   };

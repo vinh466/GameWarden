@@ -19,9 +19,11 @@ import type {
   JobStore,
   Logger,
   NodeRuntime,
+  ScheduleStore,
   SecretStore,
 } from './ports.ts';
 import type { JobKind } from '../domain/types.ts';
+import type { Scheduler } from './scheduler.ts';
 import { abortable } from './wait-healthy.ts';
 
 export interface AppSettings {
@@ -32,6 +34,8 @@ export interface AppSettings {
   autoStopHours?: number;
   /** `GW_PUBLIC_HOST`; empty means the connect address is unknown. */
   publicHost: string;
+  /** `GW_TIME_ZONE`; the default time zone for new schedules (UTC when omitted in tests). */
+  timeZone?: string;
 }
 
 export interface AppDeps {
@@ -40,6 +44,7 @@ export interface AppDeps {
   instances: InstanceStore;
   secrets: SecretStore;
   jobs: JobStore;
+  schedules: ScheduleStore;
   runtime: NodeRuntime;
   runner: JobRunner;
   queues: InstanceQueues;
@@ -54,6 +59,8 @@ export interface AppDeps {
   logger?: Logger;
   /** Told every plan the converge executor made (the reconciler keeps `lastPlan` from it). */
   onPlan?: (instanceId: string, action: ConvergeAction, at: Date) => void;
+  /** Tests only: shorten the restart announcement window (default 10 minutes). */
+  announceWindowMs?: number;
 }
 
 export interface AppContext extends AppDeps {
@@ -61,6 +68,8 @@ export interface AppContext extends AppDeps {
   timers: Map<string, () => void>;
   /** Instances whose `instance.recovered` was already written in this Core run. */
   recovered: Set<string>;
+  /** Set once by createCore so install success can re-arm the scheduler timer. */
+  scheduler?: Scheduler;
 }
 
 export function createContext(deps: AppDeps): AppContext {
