@@ -16,7 +16,9 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@gamewarden/contracts": "workspace:*",
+    "@playwright/test": "1.66.0",
     "@tanstack/router-plugin": "1.170.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

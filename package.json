@@ -7,11 +7,12 @@
     "node": ">=26.13"
   },
   "scripts": {
-    "typecheck": "tsc -p packages/contracts && tsc -p apps/core && tsc -p apps/panel",
+    "typecheck": "tsc -p packages/contracts && tsc -p apps/core && tsc -p apps/panel && tsc -p apps/panel/e2e",
     "lint": "eslint .",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,mjs,json,md,yaml,yml}\" \"packages/**/*.{ts,js,json,md,yaml,yml}\" \"adapters/**/*.json\" \"*.json\" \"*.js\" \"*.ts\" \"*.yaml\" .prettierrc.json",
     "test": "vitest run --project unit",
     "test:docker": "vitest run --project docker --passWithNoTests",
+    "test:e2e": "node scripts/e2e.ts",
     "gen": "node apps/core/src/gen.ts && pnpm --filter @gamewarden/panel exec openapi-typescript ../../packages/contracts/generated/openapi.json -o src/api/schema.d.ts",
     "gen:check": "node apps/core/src/gen.ts --check && pnpm --filter @gamewarden/panel exec openapi-typescript ../../packages/contracts/generated/openapi.json -o src/api/schema.d.ts --check",
     "build:fake-game": "docker build -t gamewarden-fake-game:test images/fake-game",
