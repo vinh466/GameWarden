@@ -8,7 +8,8 @@
 #   1. the worker's report says "Status: done";
 #   2. the branch is not behind origin/main (else: merge or rebase first, then run `pnpm gen` and verify again);
 #   3. pnpm install --frozen-lockfile, pnpm check, and with --docker pnpm test:docker;
-#   4. nothing left by the tests: no container or volume whose Core-id label starts with "test-";
+#   4. nothing left by the tests: no container or volume with a "test-" Core id that appeared during this run (other
+#      worktrees may test at the same time; their live Cores are ignored, and cleanup gets 60 s);
 #   5. the worktree is clean afterwards (generated files unchanged).
 # Prints the diff stat and any package.json / lockfile change for the Paths and dependency review, which stay manual.
 set -euo pipefail
@@ -44,15 +45,38 @@ step "pnpm check"
 pnpm check >"$logs/$id-$stamp-check.log" 2>&1 || { tail -30 "$logs/$id-$stamp-check.log" >&2; fail "pnpm check"; }
 grep -E '^\s+Tests ' "$logs/$id-$stamp-check.log" | tail -1
 
+# Test resources by Core id ("test-…"), one per line.
+test_ids() {
+  local label=io.github.vinh466.gamewarden.core
+  { docker ps -a --filter "label=$label" --format "{{.Label \"$label\"}}"
+    docker volume ls --filter "label=$label" --format "{{.Label \"$label\"}}"; } | awk '/^test-/' | sort -u
+}
+# Core ids of Core processes running from another worktree (their resources are not ours).
+foreign_ids() {
+  local pid cwd id
+  for pid in $(pgrep -f 'apps/core/src/main.ts' || true); do
+    cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null || true)"
+    [[ -n "$cwd" && "$cwd" != "$wt" && "$cwd" != "$wt/"* ]] || continue
+    id="$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | sed -n 's/^GW_CORE_ID=//p')"
+    [[ -n "$id" ]] && echo "$id"
+  done | sort -u
+}
+
 if [[ "$docker_tier" == "--docker" ]]; then
+  before="$(test_ids)"
   step "pnpm test:docker"
   pnpm test:docker >"$logs/$id-$stamp-docker.log" 2>&1 || { tail -30 "$logs/$id-$stamp-docker.log" >&2; fail "pnpm test:docker"; }
   grep -E '^\s+Tests ' "$logs/$id-$stamp-docker.log" | tail -1
   step "leftovers"
-  label=io.github.vinh466.gamewarden.core
-  left="$(docker ps -a --filter "label=$label" --format "{{.Label \"$label\"}} {{.Names}}" | awk '$1 ~ /^test-/' || true)"
-  left+="$(docker volume ls --filter "label=$label" --format "{{.Label \"$label\"}} {{.Name}}" | awk '$1 ~ /^test-/' || true)"
-  [[ -z "$left" ]] || { echo "$left" >&2; fail "test resources left behind"; }
+  # Only ids that appeared during this run count; other worktrees may be testing at the same time. Give their
+  # cleanup up to 60 s, and ignore ids that belong to a Core still running from another worktree.
+  left=""
+  for _ in $(seq 1 12); do
+    left="$(comm -13 <(echo "$before") <(test_ids) | comm -23 - <(foreign_ids))"
+    [[ -z "$left" ]] && break
+    sleep 5
+  done
+  [[ -z "$left" ]] || { echo "$left" >&2; fail "test resources left behind (Core ids above)"; }
 fi
 
 step "clean worktree"

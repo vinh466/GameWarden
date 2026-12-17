@@ -27,3 +27,17 @@ follow-ups.
   would have changed the friends' port. The orchestrator decided each ("Preflight additions" in the packets). New
   packet M5-06 moves the adapters to the labelled `0.2.0` images and makes the label required; it waits for the
   owner's image tags. M5-05 now also depends on M3-04.
+
+- **2026-12-18.** M5-03 done: the `update-image` job pulls the adapter's image (download lock), checks the contract
+  label, then stops (acknowledged), replaces the container with the new image as a spec override (volumes kept),
+  starts and waits for health only if it ran before; `imageRef` is written only after health. Any failure from the
+  stop on, or a cancel while waiting for health, rolls back on its own AbortController in a non-cancellable
+  `rollback` step (pulling the old image again if it was pruned); the job ends `failed` `rolled-back`, and a failed
+  rollback faults the instance with `rollback-failed`. Updates only go forward and never change repository; Core
+  exposes `imageUpdate` (`available`, `older`, `none`). The panel offers the update on the overview with a confirm
+  modal and keeps the last error. Players online in the modal are deferred until a players read exists (M5-06 gives the
+  adapters `commands.players`). Review (Claude, risk high): volumes safe and every rollback path restores the old
+  image; a cancel during the rollback hid its failure, and another repository's image counted as an update (a local
+  adapter override could have offered a third-party image); fixed in round 2. After merging main, M4-06's activity test
+  caught the new action `instance.update-image` without a panel sentence; fixed. Worker: Claude Code `sonnet`, three
+  rounds (about 19 + 8 + 2 min).

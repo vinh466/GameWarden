@@ -9,9 +9,11 @@ import { toJobSummary } from './jobs/types.ts';
 import { installPlan } from './jobs/install.ts';
 import { deletePlan } from './jobs/delete.ts';
 import { restartPlan } from './jobs/restart.ts';
+import { CANCELLABLE_STEPS, updateImagePlan } from './jobs/update-image.ts';
 import type { InstancePatch, InstanceRecord, JobRecord } from './ports.ts';
 import { assertPortsFree, publishedPorts, suggestPorts, toInstancePorts } from './ports-check.ts';
 import { validateSettings } from './settings.ts';
+import { imageUpdateStatus } from '../domain/image-version.ts';
 import { imageRefOf } from './spec.ts';
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{2,31}$/;
@@ -219,6 +221,29 @@ export function createCommands(ctx: AppContext) {
     return { jobId: job.id };
   }
 
+  async function updateImage(id: string, actor: string): Promise<{ jobId: string }> {
+    const instance = await requireInstance(ctx, id);
+    await assertNotBusy(ctx, id);
+    if (instance.installedAt === null) throw new AppError('not-installed', 'The instance is not installed');
+    const adapter = requireLoadedAdapter(ctx, instance.adapterId);
+    const newImage = imageRefOf(adapter);
+    if (imageUpdateStatus(instance.imageRef, newImage) !== 'available') {
+      throw new AppError('no-image-update', 'The adapter pins no newer image than the instance runs', {
+        image: instance.imageRef,
+        adapterImage: newImage,
+      });
+    }
+    await ctx.activity.record({
+      actor,
+      action: 'instance.update-image',
+      instanceId: id,
+      result: 'ok',
+      details: { from: instance.imageRef, to: newImage },
+    });
+    const job = await queueJob(ctx, id, 'update-image', actor, updateImagePlan(ctx, id, adapter, newImage));
+    return { jobId: job.id };
+  }
+
   async function update(id: string, input: UpdateInput, actor: string): Promise<InstanceRecord> {
     const instance = await requireInstance(ctx, id);
     await assertNotBusy(ctx, id);
@@ -296,7 +321,10 @@ export function createCommands(ctx: AppContext) {
     const job = await ctx.jobs.get(id);
     if (!job) throw new AppError('not-found', `No job "${id}"`);
     const cancellable =
-      job.state === 'queued' || (job.state === 'running' && (job.kind === 'install' || job.kind === 'update-image'));
+      job.state === 'queued' ||
+      (job.state === 'running' &&
+        (job.kind === 'install' ||
+          (job.kind === 'update-image' && job.step !== null && CANCELLABLE_STEPS.includes(job.step))));
     if (!cancellable) {
       throw new AppError('not-cancellable', `Job "${id}" cannot be cancelled`, { state: job.state, kind: job.kind });
     }
@@ -331,7 +359,7 @@ export function createCommands(ctx: AppContext) {
     return value;
   }
 
-  return { create, install, start, stop, restart, update, delete: remove, cancelJob, revealSecret };
+  return { create, install, start, stop, restart, updateImage, update, delete: remove, cancelJob, revealSecret };
 }
 
 export type Commands = ReturnType<typeof createCommands>;

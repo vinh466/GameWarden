@@ -989,6 +989,7 @@ export interface paths {
                                     step: string | null;
                                 } | null;
                                 adapterId: string;
+                                adapterImage: string | null;
                                 adapterName: string;
                                 buildId: string | null;
                                 connectAddress: string | null;
@@ -1007,8 +1008,15 @@ export interface paths {
                                 flags: "unhealthy"[];
                                 id: string;
                                 image: string;
+                                /** @enum {string} */
+                                imageUpdate: "available" | "older" | "none";
                                 imageUpdateAvailable: boolean;
                                 installedAt: string | null;
+                                lastImageUpdateError: {
+                                    at: string | null;
+                                    code: string;
+                                    message: string;
+                                } | null;
                                 memoryLimit: string | null;
                                 name: string;
                                 ports: {
@@ -1149,7 +1157,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
-                    action: "start" | "stop" | "restart" | "install";
+                    action: "start" | "stop" | "restart" | "install" | "update-image";
                 };
                 cookie?: never;
             };

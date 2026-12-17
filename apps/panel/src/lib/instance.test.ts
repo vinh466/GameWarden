@@ -9,6 +9,7 @@ describe('faultedReasonText', () => {
   it('maps known faulted reasons to their translation key', () => {
     expect(faultedReasonText(t, 'crash-limit')).toBe(t('faulted.crash-limit'));
     expect(faultedReasonText(t, 'refusing')).toBe(t('faulted.refusing'));
+    expect(faultedReasonText(t, 'rollback-failed')).toBe(t('faulted.rollback-failed'));
   });
 
   it('falls back to the raw reason text for unknown reasons', () => {
