@@ -1,5 +1,5 @@
 // Ports that `app` defines and `infra` implements (architecture overview, NodeRuntime).
-import type { ContainerInfo, ContainerSpec } from '../domain/types.ts';
+import type { ContainerInfo, ContainerSpec, Desired, JobKind, State } from '../domain/types.ts';
 
 export type LogLine = { at: string; stream: 'stdout' | 'stderr'; text: string };
 
@@ -37,4 +37,119 @@ export interface NodeRuntime {
   exec(instanceId: string, argv: string[], opts: { timeoutSec: number; signal?: AbortSignal }): Promise<ExecResult>;
   events(signal: AbortSignal): AsyncIterable<{ instanceId: string; action: string }>;
   usedHostPorts(): Promise<Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }>>;
+}
+
+// ---- Stores (implemented in infra/db/repos) ----
+
+export interface Logger {
+  warn(fields: Record<string, unknown>, message: string): void;
+  error(fields: Record<string, unknown>, message: string): void;
+}
+
+export type InstancePort = { name: string; host: number; container: number; protocol: 'tcp' | 'udp' };
+
+export interface InstanceRecord {
+  id: string;
+  name: string;
+  adapterId: string;
+  imageRef: string;
+  desired: Desired;
+  state: State;
+  flags: Array<'unhealthy'>;
+  ports: InstancePort[];
+  settings: Record<string, unknown>;
+  memoryLimit: string | null;
+  installedAt: Date | null;
+  buildId: string | null;
+  faultedReason: string | null;
+  faultedAt: Date | null;
+  crashCount: number;
+  crashWindowStart: Date | null;
+  nextRestartAt: Date | null;
+  lastExitAt: Date | null;
+  lastExitCode: number | null;
+  runningSince: Date | null;
+  lastStartedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type InstancePatch = Partial<Omit<InstanceRecord, 'id' | 'createdAt'>>;
+
+export interface InstanceStore {
+  get(id: string): Promise<InstanceRecord | undefined>;
+  list(): Promise<InstanceRecord[]>;
+  insert(instance: InstanceRecord): Promise<void>;
+  /** Applies the patch; `updatedAt` is set from the clock unless the patch has it. Undefined when no such row. */
+  update(id: string, patch: InstancePatch): Promise<InstanceRecord | undefined>;
+  delete(id: string): Promise<void>;
+}
+
+export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+
+export interface JobRecord {
+  id: string;
+  instanceId: string | null;
+  kind: JobKind;
+  state: JobState;
+  step: string | null;
+  progress: number | null;
+  attempt: number;
+  actor: string;
+  errorCode: string | null;
+  errorMessage: string | null;
+  createdAt: Date;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+}
+
+export type JobPatch = Partial<Omit<JobRecord, 'id' | 'createdAt'>>;
+
+export interface JobLogEntry {
+  jobId: string;
+  seq: number;
+  at: Date;
+  line: string;
+}
+
+export type JobWithLog = JobRecord & { log: JobLogEntry[] };
+
+export interface JobFilter {
+  instanceId?: string;
+  state?: JobState | JobState[];
+  kind?: JobKind;
+  limit?: number;
+}
+
+export interface JobStore {
+  insert(job: JobRecord): Promise<void>;
+  update(id: string, patch: JobPatch): Promise<JobRecord | undefined>;
+  appendLog(entry: JobLogEntry): Promise<void>;
+  get(id: string): Promise<JobWithLog | undefined>;
+  /** Newest first. */
+  list(filter?: JobFilter): Promise<JobRecord[]>;
+  /** Jobs still `queued` or `running`. */
+  listUnfinished(): Promise<JobRecord[]>;
+}
+
+export interface ActivityEntry {
+  id: string;
+  at: Date;
+  actor: string;
+  action: string;
+  instanceId: string | null;
+  jobId: string | null;
+  result: 'ok' | 'failed';
+  details: Record<string, unknown> | null;
+}
+
+export interface ActivityFilter {
+  instanceId?: string;
+  limit?: number;
+}
+
+export interface ActivityStore {
+  insert(entry: ActivityEntry): Promise<void>;
+  /** Newest first. */
+  list(filter?: ActivityFilter): Promise<ActivityEntry[]>;
 }
