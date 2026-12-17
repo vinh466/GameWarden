@@ -12,7 +12,38 @@ import type { JobStep, StepContext } from './types.ts';
 export const INSTALL_RETRIES = 3;
 export const INSTALL_BACKOFF_SEC = [15, 60, 120];
 export const INSTALL_TIMEOUT_SEC = 60 * 60;
+export const UPDATE_CHECK_TIMEOUT_SEC = 180;
 const LOG_TAIL_LINES = 50;
+const CONTRACT_LABEL = 'io.github.vinh466.gamewarden.contract';
+const CONTRACT_MAJOR = 1;
+
+/** Refuses an image whose contract label names a major version other than 1; a missing label counts as 1. */
+export function checkImageContract(image: string, labels: Record<string, string> | null): void {
+  const value = labels?.[CONTRACT_LABEL];
+  if (value === undefined) return;
+  const match = /^(\d+)(?:\.\d+)*$/.exec(value.trim());
+  if (match && Number(match[1]) === CONTRACT_MAJOR) return;
+  throw new AppError(
+    'image-contract',
+    `Image ${image} has contract label ${CONTRACT_LABEL}="${value}"; this Core supports major version ${CONTRACT_MAJOR}`,
+  );
+}
+
+function installedBuildId(stdout: string): string | null {
+  for (const line of stdout.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('{')) continue;
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (typeof parsed !== 'object' || parsed === null) continue;
+      const installed = (parsed as { installed?: unknown }).installed;
+      if (typeof installed === 'string' && installed.trim() !== '') return installed.trim();
+    } catch {
+      // not the JSON line; try the next one
+    }
+  }
+  return null;
+}
 
 async function containerLogTail(ctx: AppContext, instanceId: string, signal: AbortSignal): Promise<string> {
   const lines: string[] = [];
@@ -53,8 +84,9 @@ function withLogTail(ctx: AppContext, instanceId: string, step: JobStep): JobSte
 }
 
 /**
- * pull → container → start → wait-healthy → build-id → stop → mark-installed (lifecycle §7). Holds the host-wide
- * download lock from the pull step to the end of the job. The runtime creates the volumes with the container.
+ * pull → check-contract → container → start → wait-healthy → build-id → stop → mark-installed (lifecycle §7). Holds
+ * the host-wide download lock from the pull step to the end of the job. The runtime creates the volumes with the
+ * container.
  */
 export function installPlan(
   ctx: AppContext,
@@ -88,22 +120,50 @@ export function installPlan(
     },
   };
 
+  const checkContract: JobStep = {
+    name: 'check-contract',
+    run: async (step) => {
+      const instance = await ctx.instances.get(instanceId);
+      if (!instance) throw new AppError('not-found', `No instance "${instanceId}"`);
+      const labels = await runtimeCall(step.signal, ctx.runtime.imageLabels(instance.imageRef));
+      checkImageContract(instance.imageRef, labels);
+      step.log(`image contract ${labels?.[CONTRACT_LABEL] ?? '1 (no label)'} accepted`);
+    },
+  };
+
   const buildId: JobStep = {
     name: 'build-id',
     run: async (step) => {
       const argv = adapter.commands?.updateCheck;
       if (!argv) return;
-      const result = await runtimeCall(
-        step.signal,
-        ctx.runtime.exec(instanceId, argv, { timeoutSec: 60, signal: step.signal }),
-      );
-      if (result.exitCode !== 0) {
-        step.log(`update check exited with code ${result.exitCode}; the build id stays unknown`);
+      const warn = (reason: string): void => {
+        const message = `update check failed: ${reason}; the build id stays unchanged`;
+        step.log(`WARNING: ${message}`);
+        ctx.logger?.warn({ instanceId, error: reason }, message);
+      };
+      let result;
+      try {
+        result = await runtimeCall(
+          step.signal,
+          ctx.runtime.exec(instanceId, argv, { timeoutSec: UPDATE_CHECK_TIMEOUT_SEC, signal: step.signal }),
+        );
+      } catch (error) {
+        if (step.signal.aborted) throw error;
+        warn(error instanceof Error ? error.message : String(error));
         return;
       }
-      const id = result.stdout.trim().split('\n')[0]?.trim() ?? '';
-      if (id !== '') await ctx.instances.update(instanceId, { buildId: id });
-      step.log(id === '' ? 'update check printed no build id' : `build id ${id}`);
+      if (result.exitCode !== 0 && result.exitCode !== 10) {
+        const detail = result.stderr.trim().split('\n').at(-1)?.trim() ?? '';
+        warn(`update check exited with code ${result.exitCode}${detail === '' ? '' : `: ${detail}`}`);
+        return;
+      }
+      const id = installedBuildId(result.stdout);
+      if (id === null) {
+        warn('update check printed no installed build id');
+        return;
+      }
+      await ctx.instances.update(instanceId, { buildId: id });
+      step.log(result.exitCode === 10 ? `build id ${id} (an update is available)` : `build id ${id}`);
     },
   };
 
@@ -119,6 +179,7 @@ export function installPlan(
   };
 
   const guardedSteps: JobStep[] = [
+    checkContract,
     containerStep(ctx, instanceId),
     startStep(ctx, instanceId),
     waitHealthyStep(ctx, instanceId, INSTALL_TIMEOUT_SEC),
@@ -132,7 +193,7 @@ export function installPlan(
       retries: INSTALL_RETRIES,
       backoffSec: INSTALL_BACKOFF_SEC,
       retryFromStep: 'container',
-      isRetryable,
+      isRetryable: (error) => isRetryable(error) && !(error instanceof AppError && error.code === 'image-contract'),
     },
     done: async (job) => {
       release?.();

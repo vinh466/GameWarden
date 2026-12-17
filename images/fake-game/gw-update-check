@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# gw-update-check: report the fake game's installed and available build ids. See README.md.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+
+SAVE_DIR="${FAKE_SAVE_DIR:-/data}"
+BUILD_FILE="${SAVE_DIR}/.build"
+AVAILABLE_FILE="${SAVE_DIR}/.available-build"
+
+err() { printf 'gw-update-check: %s\n' "$*" >&2; }
+
+read_build() {
+  local file="$1" value=""
+  [[ -f "${file}" ]] || return 1
+  IFS= read -r value <"${file}" || true
+  value="${value%$'\r'}"
+  [[ -n "${value}" ]] || return 1
+  printf '%s\n' "${value}"
+}
+
+json_escape() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  s=$(printf '%s' "${s}" | tr -d '\000-\010\013\014\016-\037')
+  printf '%s' "${s}"
+}
+
+main() {
+  local installed available
+  installed=$(read_build "${BUILD_FILE}") || { err "no installed build in ${BUILD_FILE}"; exit 1; }
+  if [[ -f "${AVAILABLE_FILE}" ]]; then
+    available=$(read_build "${AVAILABLE_FILE}") || { err "no available build in ${AVAILABLE_FILE}"; exit 1; }
+  else
+    available="${installed}"
+  fi
+  printf '{"installed":"%s","available":"%s"}\n' "$(json_escape "${installed}")" "$(json_escape "${available}")"
+  if [[ "${installed}" == "${available}" ]]; then
+    exit 0
+  fi
+  exit 10
+}
+
+main "$@"

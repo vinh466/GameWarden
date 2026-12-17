@@ -9,7 +9,10 @@ RUN apt-get update \
     && mkdir -p /data \
     && chown game:game /data
 
+LABEL io.github.vinh466.gamewarden.contract="1"
+
 COPY --chmod=0755 fake-game.sh /usr/local/bin/fake-game
+COPY --chmod=0755 gw-update-check gw-players gw-announce /usr/local/bin/
 
 USER game
 WORKDIR /home/game

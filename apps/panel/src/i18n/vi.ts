@@ -66,6 +66,7 @@ export const vi: Dictionary = {
   'error.csrf': 'Yêu cầu này bị chặn bởi kiểm tra bảo mật của trang.',
   'error.forbidden': 'Bạn không có quyền làm việc này.',
   'error.forbidden-address': 'Địa chỉ này không được phép.',
+  'error.image-contract': 'Image máy chủ này không tương thích với phiên bản GameWarden này.',
   'error.internal': 'Đã xảy ra lỗi trên máy chủ.',
   'error.invalid': 'Yêu cầu không hợp lệ.',
   'error.name-taken': 'Tên máy chủ đó đã được sử dụng.',
