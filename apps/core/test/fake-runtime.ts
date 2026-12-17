@@ -58,6 +58,8 @@ function timestamp(date: Date): string {
  * - `setStopBehaviour(id, { exitCode?, hang? })`: next stops exit with `exitCode` (default 0); with `hang: true`, a
  *   stop of a running container waits the stop timeout on the clock and then kills it with exit 137.
  * - `pushLog(id, text)`: appends a stdout log line and wakes log followers.
+ * - `stdinWrites(id)`: the lines written through `stdin(id)` handles so far.
+ * - `failStdinWrites(id, count)`: the next `count` stdin writes for the instance reject.
  * - `execResult(id, argv, result)`: the result for `exec(id, argv, …)`; default is exit 0, empty output. `exec`
  *   rejects unless the container is running.
  * - `addForeignPort(port, protocol, holder)`: adds a non-fake-container holder to `usedHostPorts()`.
@@ -72,6 +74,8 @@ export class FakeRuntime implements NodeRuntime {
   private readonly clock: Clock;
   private readonly containers = new Map<string, FakeContainer>();
   private readonly failStart = new Set<string>();
+  private readonly stdinLog = new Map<string, string[]>();
+  private readonly stdinFailures = new Map<string, number>();
   private readonly execResults = new Map<string, ExecResult>();
   private readonly imageLabelMap = new Map<string, Record<string, string> | null>();
   private readonly eventListeners = new Set<(event: FakeRuntimeEvent) => void>();
@@ -234,7 +238,12 @@ export class FakeRuntime implements NodeRuntime {
       this.requireContainer(instanceId);
       return {
         write: (line: string) => {
-          void line;
+          const failures = this.stdinFailures.get(instanceId) ?? 0;
+          if (failures > 0) {
+            this.stdinFailures.set(instanceId, failures - 1);
+            return Promise.reject(new Error('stdin closed'));
+          }
+          this.stdinLog.set(instanceId, [...(this.stdinLog.get(instanceId) ?? []), line]);
           return Promise.resolve();
         },
         close: () => undefined,
@@ -372,6 +381,14 @@ export class FakeRuntime implements NodeRuntime {
     const container = this.requireContainer(instanceId);
     container.logs.push({ at: timestamp(this.clock.now()), stream: 'stdout', text });
     this.notifyLogWaiters(container);
+  }
+
+  stdinWrites(instanceId: string): string[] {
+    return [...(this.stdinLog.get(instanceId) ?? [])];
+  }
+
+  failStdinWrites(instanceId: string, count: number): void {
+    this.stdinFailures.set(instanceId, count);
   }
 
   execResult(instanceId: string, argv: string[], result: ExecResult): void {

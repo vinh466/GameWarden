@@ -74,7 +74,7 @@ the endpoints, rules and behaviour, and links to them.
 | `DELETE /instances/{id}` | session | Body `{ purge: boolean, confirmName? }` → `202 { jobId }`; purge with an unloaded adapter → `409 adapter-missing` before queueing | REQ-LC-010 |
 | `POST /instances/{id}/secrets/{key}/reveal` | session | `{ value }`, `cache-control: no-store`; writes `secret.revealed` | REQ-QUAL-005 |
 | `GET /instances/{id}/console` | any | SSE console stream (below) | REQ-VIS-002 |
-| `POST /instances/{id}/console` | session | `{ line }` to stdin; `409 not-running`, `400 invalid` when the adapter has no stdin | REQ-VIS-002 |
+| `POST /instances/{id}/console` | session | `{ line }` (1 to 1000 characters, no line breaks) to stdin → `204`, writes the activity `instance.console`; `409 not-running` unless the instance is running or starting (or the write failed twice), `400 invalid` "This game has no console input" when the adapter has no stdin | REQ-VIS-002 |
 | `GET /instances/{id}/schedules`, `PUT /instances/{id}/schedules/{kind}` | any / session | M5: `restart` and `update-check` schedules | REQ-BK-004 |
 | `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | any / any / session | Jobs with log: list `?instanceId=&state=&limit=` (`limit` default 50, max 200) → `{ jobs }`; detail → `{ job, log }`; cancel queued jobs or running `install`/`update-image`, else `409 not-cancellable` → `200 { job }` | REQ-VIS-003 |
 | `GET /activity` | any | Newest first, `?instanceId=&before=&limit=` (`before` is an activity id; strictly older by `(at, rowid)`; `limit` default 50, max 200) | REQ-VIS-004 |
@@ -97,7 +97,9 @@ refetches all queries on every `hello`, so events need no replay. A comment line
 
 Console stream `GET /api/v1/instances/{id}/console`: events `line` (`{ at, stream, text }`, id = Docker timestamp),
 `reset` (history follows), `state` (`{ running }`). Resume with `Last-Event-ID` as in
-[lifecycle §9](../lifecycle.md#9-console).
+[lifecycle §9](../lifecycle.md#9-console). A malformed or unknown `Last-Event-ID` sends `reset` first. Both streams end
+when the session or token that opened them is gone (checked every 60 s), when the client falls 1 MiB behind, and at
+shutdown; an unknown instance is `404` before the stream opens.
 
 ## Debug: `/api/v1/debug/*`
 

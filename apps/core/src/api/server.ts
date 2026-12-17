@@ -15,6 +15,8 @@ import type { Config } from '../config.ts';
 import { redact, redactSecrets } from '../shared/redact.ts';
 import { registerAccessHooks } from './auth.ts';
 import { registerErrorHandler } from './errors.ts';
+import { registerConsoleRoutes } from './routes/console.ts';
+import { registerEventRoutes } from './routes/events.ts';
 import { registerAdapterRoutes } from './routes/adapters.ts';
 import { registerActivityRoutes } from './routes/activity.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
@@ -23,6 +25,7 @@ import { registerInstanceRoutes } from './routes/instances.ts';
 import { registerJobRoutes } from './routes/jobs.ts';
 import { registerSetupRoutes } from './routes/setup.ts';
 import { registerTokenRoutes } from './routes/tokens.ts';
+import { registerSseLifecycle } from './sse.ts';
 import { registerStatic } from './static.ts';
 
 export interface ServerDeps {
@@ -110,6 +113,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     return catalog;
   };
   registerAccessHooks(app, { config, getAccess });
+  registerSseLifecycle(app);
 
   // Every response passes redactSecrets(), except the two that carry a secret on purpose (reveal, token creation),
   // which set `cache-control: no-store`.
@@ -154,6 +158,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       registerInstanceRoutes(api, getCore);
       registerJobRoutes(api, getCore);
       registerActivityRoutes(api, getCore);
+      registerEventRoutes(api, config, getCore, getAccess);
+      registerConsoleRoutes(api, getCore, getAccess);
       api.get('/openapi.json', { config: { auth: 'public' }, schema: { hide: true } }, () => app.swagger());
     },
     { prefix: '/api/v1' },

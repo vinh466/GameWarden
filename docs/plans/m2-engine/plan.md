@@ -28,7 +28,7 @@ to REQ-VIS-004 (server side), REQ-OPS-007 (Core-id scoping), REQ-QUAL-005, REQ-Q
 | [M2-07](packets/M2-07-reconciler.md) | Reconciler, Core start and shutdown | M2-06 | M | done (2026-12-17) |
 | [M2-08](packets/M2-08-access.md) | Allow-list, first run, sessions, tokens | M2-05 | L | done (2026-12-17) |
 | [M2-09](packets/M2-09-rest-api.md) | REST API | M2-07, M2-08 | L | done (2026-12-17) |
-| [M2-10](packets/M2-10-sse-console.md) | Live events and console | M2-09 | L | not started |
+| [M2-10](packets/M2-10-sse-console.md) | Live events and console | M2-09 | L | done (2026-12-17) |
 | [M2-11](packets/M2-11-e2e.md) | End-to-end suite with real Docker | M2-10 | M | not started |
 
 Order: M2-01, M2-02 and M2-03 can run in parallel; then M2-04, M2-05; then M2-06 and M2-08 in parallel; then M2-07,
