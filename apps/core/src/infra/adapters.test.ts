@@ -135,4 +135,21 @@ describe('loadAdapters', () => {
     expect(errors).toEqual([]);
     expect(adapters.get('fake-game')).toMatchObject({ source: 'builtin' });
   });
+
+  it('reports a non-directory local directory as one error and still loads built-ins', async () => {
+    const root = await tempDir();
+    const builtinDir = join(root, 'builtin');
+    const localDir = join(root, 'local');
+    await writeAdapter(builtinDir, 'fake-game/adapter.json', manifest('fake-game'));
+    await writeFile(localDir, 'not a directory');
+
+    const { adapters, errors } = await loadAdapters({ builtinDir, localDir });
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      file: localDir,
+      issues: [{ path: '' }],
+    });
+    expect(adapters.get('fake-game')).toMatchObject({ source: 'builtin' });
+  });
 });

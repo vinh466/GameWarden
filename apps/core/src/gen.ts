@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AdapterManifest } from '@gamewarden/contracts';
+import { AdapterManifestSchema } from '@gamewarden/contracts';
 import { z } from 'zod';
 
 import { buildServer } from './api/server.ts';
@@ -36,7 +36,7 @@ async function generateOpenApi(): Promise<string> {
 }
 
 function generateAdapterSchema(): string {
-  return `${JSON.stringify(sortKeys(z.toJSONSchema(AdapterManifest)), null, 2)}\n`;
+  return `${JSON.stringify(sortKeys(z.toJSONSchema(AdapterManifestSchema)), null, 2)}\n`;
 }
 
 const outputs = [

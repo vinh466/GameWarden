@@ -1,11 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
+  "description": "GameWarden adapter manifest.",
   "properties": {
     "backups": {
       "additionalProperties": false,
+      "description": "Where the game stores backups and saves.",
       "properties": {
         "gameBackupPaths": {
+          "description": "Paths of backups the game makes, relative to the data volume.",
           "items": {
             "minLength": 1,
             "type": "string"
@@ -13,6 +16,7 @@
           "type": "array"
         },
         "savePaths": {
+          "description": "Paths of world saves, relative to the data volume.",
           "items": {
             "minLength": 1,
             "type": "string"
@@ -28,8 +32,10 @@
     },
     "commands": {
       "additionalProperties": false,
+      "description": "Image commands Core may run with exec.",
       "properties": {
         "announce": {
+          "description": "Command to announce a message.",
           "items": {
             "minLength": 1,
             "type": "string"
@@ -38,6 +44,7 @@
           "type": "array"
         },
         "players": {
+          "description": "Command to list online players.",
           "items": {
             "minLength": 1,
             "type": "string"
@@ -46,6 +53,7 @@
           "type": "array"
         },
         "updateCheck": {
+          "description": "Command to check for an update.",
           "items": {
             "minLength": 1,
             "type": "string"
@@ -58,8 +66,10 @@
     },
     "console": {
       "additionalProperties": false,
+      "description": "Console behavior of the game server.",
       "properties": {
         "stdin": {
+          "description": "Whether the game reads commands from stdin.",
           "type": "boolean"
         }
       },
@@ -72,6 +82,7 @@
       "additionalProperties": {
         "type": "string"
       },
+      "description": "Constant environment variables set on every instance.",
       "propertyNames": {
         "pattern": "^[A-Z][A-Z0-9_]*$",
         "type": "string"
@@ -79,53 +90,85 @@
       "type": "object"
     },
     "id": {
+      "description": "Game id, matching its folder or local file name.",
       "pattern": "^[a-z][a-z0-9-]{1,30}$",
       "type": "string"
     },
     "image": {
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "minLength": 1,
-          "type": "string"
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "description": "Image repository.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "version": {
+              "description": "Pinned image version.",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "repository",
+            "version"
+          ],
+          "type": "object"
         },
-        "repository": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "version": {
-          "minLength": 1,
-          "type": "string"
+        {
+          "additionalProperties": false,
+          "properties": {
+            "digest": {
+              "description": "Pinned image digest.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "repository": {
+              "description": "Image repository.",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "repository",
+            "digest"
+          ],
+          "type": "object"
         }
-      },
-      "required": [
-        "repository"
       ],
-      "type": "object"
+      "description": "Container image repository and pinned version or digest."
     },
     "name": {
+      "description": "Display name shown to users.",
       "minLength": 1,
       "type": "string"
     },
     "ports": {
+      "description": "Ports the game server exposes.",
       "items": {
         "additionalProperties": false,
+        "description": "A port the game server exposes.",
         "properties": {
           "container": {
+            "description": "Port inside the container.",
             "maximum": 65535,
             "minimum": 1,
             "type": "integer"
           },
           "default": {
+            "description": "Default host port.",
             "maximum": 65535,
             "minimum": 1024,
             "type": "integer"
           },
           "name": {
+            "description": "Port name used by instance settings.",
             "minLength": 1,
             "type": "string"
           },
           "protocol": {
+            "description": "Transport protocol of the port.",
             "enum": [
               "tcp",
               "udp"
@@ -133,6 +176,7 @@
             "type": "string"
           },
           "publish": {
+            "description": "Whether the host port is published.",
             "type": "boolean"
           }
         },
@@ -149,8 +193,10 @@
     },
     "readiness": {
       "additionalProperties": false,
+      "description": "How long starting may last before it fails.",
       "properties": {
         "timeoutSeconds": {
+          "description": "Time allowed to become ready.",
           "maximum": 3600,
           "minimum": 10,
           "type": "integer"
@@ -163,17 +209,21 @@
     },
     "resources": {
       "additionalProperties": false,
+      "description": "Memory guidance and default limit.",
       "properties": {
         "memoryLimit": {
+          "description": "Default container memory limit.",
           "pattern": "^\\d+[mg]$",
           "type": "string"
         },
         "minMemoryMb": {
+          "description": "Minimum memory for the game to run.",
           "maximum": 9007199254740991,
           "minimum": 0,
           "type": "integer"
         },
         "recommendedMemoryMb": {
+          "description": "Memory recommended for a good experience.",
           "maximum": 9007199254740991,
           "minimum": 0,
           "type": "integer"
@@ -183,11 +233,14 @@
     },
     "schedules": {
       "additionalProperties": false,
+      "description": "Recommended schedules for the instance.",
       "properties": {
         "restart": {
           "additionalProperties": false,
+          "description": "Recommended daily restart.",
           "properties": {
             "recommendedTime": {
+              "description": "Suggested daily restart time.",
               "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
               "type": "string"
             }
@@ -199,8 +252,10 @@
         },
         "updateCheck": {
           "additionalProperties": false,
+          "description": "Recommended update check interval.",
           "properties": {
             "intervalMinutes": {
+              "description": "Suggested minutes between update checks.",
               "maximum": 1440,
               "minimum": 15,
               "type": "integer"
@@ -216,20 +271,26 @@
     },
     "schemaVersion": {
       "const": 2,
+      "description": "Manifest format version.",
       "type": "number"
     },
     "secrets": {
+      "description": "Secrets generated or entered for an instance.",
       "items": {
         "additionalProperties": false,
+        "description": "A secret generated or entered for an instance.",
         "properties": {
           "env": {
+            "description": "Environment variable the secret sets.",
             "pattern": "^[A-Z][A-Z0-9_]*$",
             "type": "string"
           },
           "generate": {
             "additionalProperties": false,
+            "description": "How Core generates the secret.",
             "properties": {
               "length": {
+                "description": "Length of the generated secret.",
                 "maximum": 64,
                 "minimum": 8,
                 "type": "integer"
@@ -241,6 +302,7 @@
             "type": "object"
           },
           "key": {
+            "description": "Stable secret key.",
             "minLength": 1,
             "type": "string"
           }
@@ -254,10 +316,13 @@
       "type": "array"
     },
     "settings": {
+      "description": "Settings the Operator can change for an instance.",
       "items": {
         "additionalProperties": false,
+        "description": "A setting the Operator can change for an instance.",
         "properties": {
           "default": {
+            "description": "Value when the setting is not set.",
             "type": [
               "string",
               "number",
@@ -265,17 +330,21 @@
             ]
           },
           "env": {
+            "description": "Environment variable the setting sets.",
             "pattern": "^[A-Z][A-Z0-9_]*$",
             "type": "string"
           },
           "help": {
             "additionalProperties": false,
+            "description": "Help text shown to users.",
             "properties": {
               "en": {
+                "description": "English text.",
                 "minLength": 1,
                 "type": "string"
               },
               "vi": {
+                "description": "Vietnamese text.",
                 "minLength": 1,
                 "type": "string"
               }
@@ -287,17 +356,21 @@
             "type": "object"
           },
           "key": {
+            "description": "Stable setting key.",
             "minLength": 1,
             "type": "string"
           },
           "label": {
             "additionalProperties": false,
+            "description": "Setting label shown to users.",
             "properties": {
               "en": {
+                "description": "English text.",
                 "minLength": 1,
                 "type": "string"
               },
               "vi": {
+                "description": "Vietnamese text.",
                 "minLength": 1,
                 "type": "string"
               }
@@ -309,28 +382,36 @@
             "type": "object"
           },
           "max": {
+            "description": "Highest allowed value.",
             "type": "number"
           },
           "maxLength": {
+            "description": "Longest allowed text.",
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
           },
           "min": {
+            "description": "Lowest allowed value.",
             "type": "number"
           },
           "options": {
+            "description": "Choices of an enum setting.",
             "items": {
               "additionalProperties": false,
+              "description": "A choice of an enum setting.",
               "properties": {
                 "label": {
                   "additionalProperties": false,
+                  "description": "Option label shown to users.",
                   "properties": {
                     "en": {
+                      "description": "English text.",
                       "minLength": 1,
                       "type": "string"
                     },
                     "vi": {
+                      "description": "Vietnamese text.",
                       "minLength": 1,
                       "type": "string"
                     }
@@ -342,6 +423,7 @@
                   "type": "object"
                 },
                 "value": {
+                  "description": "Stored value of the option.",
                   "type": "string"
                 }
               },
@@ -354,9 +436,11 @@
             "type": "array"
           },
           "required": {
+            "description": "Whether the setting must be set.",
             "type": "boolean"
           },
           "type": {
+            "description": "Kind of value the setting accepts.",
             "enum": [
               "string",
               "integer",
@@ -379,8 +463,10 @@
     },
     "stop": {
       "additionalProperties": false,
+      "description": "How long the container may take to stop.",
       "properties": {
         "timeoutSeconds": {
+          "description": "Grace period before Core kills the container.",
           "maximum": 600,
           "minimum": 1,
           "type": "integer"
@@ -392,6 +478,7 @@
       "type": "object"
     },
     "supportLevel": {
+      "description": "How far GameWarden supports the game.",
       "enum": [
         "L0",
         "L1",
@@ -401,18 +488,23 @@
       "type": "string"
     },
     "volumes": {
+      "description": "Volumes mounted into the game container.",
       "items": {
         "additionalProperties": false,
+        "description": "A volume mounted into the game container.",
         "properties": {
           "mountPath": {
+            "description": "Path inside the container where the volume is mounted.",
             "minLength": 1,
             "type": "string"
           },
           "name": {
+            "description": "Volume name.",
             "pattern": "^[a-z][a-z0-9-]*$",
             "type": "string"
           },
           "purpose": {
+            "description": "What the volume holds.",
             "enum": [
               "server",
               "data"

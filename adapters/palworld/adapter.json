@@ -81,8 +81,12 @@
       "env": "BACKUP_SAVE_DATA",
       "default": true,
       "label": {
-        "en": "Backup save data",
-        "vi": "Sao lưu dữ liệu lưu"
+        "en": "Game's own backups",
+        "vi": "Bản sao lưu tự động của game"
+      },
+      "help": {
+        "en": "The game keeps rolling copies of the world inside the data volume.",
+        "vi": "Game tự giữ các bản sao luân phiên của thế giới trong volume dữ liệu."
       }
     }
   ],

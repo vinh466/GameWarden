@@ -17,24 +17,41 @@ An adapter is one JSON file that describes a game to Core ([ADR-0008](../../deci
 The zod schema in [`packages/contracts/src/adapter.ts`](../../../packages/contracts/src/adapter.ts) is the source: the
 JSON Schema is generated from it by `pnpm gen` and published as
 [`packages/contracts/generated/adapter.schema.json`](../../../packages/contracts/generated/adapter.schema.json). This
-page explains where adapters live and links to the generated file instead of listing the fields (ADR-0001,
-principle 7).
-
-## Where adapters live
-
-- Built-in: `adapters/<game-id>/adapter.json` in this repository, copied into the Core image.
-- Local: `<data root>/adapters/<game-id>.json`; overrides a built-in with the same id (REQ-AD-002).
-- An invalid manifest is rejected with the path of the bad field (REQ-AD-001).
+page explains the field groups and links to the generated schema instead of listing fields (ADR-0001, principle 7).
 
 ## Fields
 
-The fields and their validation rules are defined by `AdapterManifest` in
-[`packages/contracts/src/adapter.ts`](../../../packages/contracts/src/adapter.ts) and published in
-[`packages/contracts/generated/adapter.schema.json`](../../../packages/contracts/generated/adapter.schema.json). This
-page does not restate them (ADR-0001, principle 7).
+- `image` — the container image repository and the pinned version or digest (REQ-LC-003).
+- `ports` — the ports the game server exposes; `default` is the host port (REQ-LC-001).
+- `settings`, `secrets` — what the Operator can change and what Core generates or asks for (REQ-AD-003, REQ-AD-005).
+- `resources` — minimum and recommended memory and the default memory limit (REQ-LC-011).
+- `backups` — the game's own backup paths and its save paths, relative to the data volume (REQ-BK-001).
+- `schedules` — the recommended daily restart time and update check interval (REQ-BK-004).
+- `console.stdin` — whether the game reads commands from stdin (REQ-VIS-002).
+- `commands` — image commands Core may run with `exec` ([image contract](image.md#proposed-additions)).
+
+The schema also defines the adapter's id, name, support level, constant environment variables, volumes, and stop and
+readiness timeouts.
 
 Not in v2: hooks (REQ-AD-008, `LATER`), settings files (REQ-AD-004, `NEXT`), mods. Each is added as an optional
 field when its requirement is built.
+
+### Checked by Core but not expressible in the JSON Schema
+
+- At least one volume has purpose `data`.
+- Setting keys are unique, secret keys are unique, a setting key never equals a secret key, and env names are unique
+  across `env`, `settings` and `secrets`.
+- A setting's `default` matches its `type`; a numeric default stays within `min` and `max`; an `enum` setting needs
+  options and its default is one of them.
+
+### Loader rules
+
+- Built-in adapters live at `adapters/<game-id>/adapter.json` in this repository and are copied into the Core image.
+- Local adapters live at `<data root>/adapters/<game-id>.json` and override a built-in with the same id (REQ-AD-002);
+  the local directory may not exist.
+- The file name must equal the manifest's `id`; for a built-in, its folder name must equal the `id`.
+- An invalid manifest is rejected with the path of the bad field (REQ-AD-001); an invalid local adapter is reported
+  and the built-in stays.
 
 ## Example (shape only)
 

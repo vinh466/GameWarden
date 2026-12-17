@@ -2,7 +2,7 @@ import type { Dirent } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { AdapterManifest as AdapterManifestSchema, type AdapterManifest } from '@gamewarden/contracts';
+import { AdapterManifestSchema, type AdapterManifest } from '@gamewarden/contracts';
 
 export type AdapterSource = 'builtin' | 'local';
 
@@ -131,7 +131,19 @@ export async function loadAdapters({ builtinDir, localDir }: LoadAdaptersOptions
     await loadOne(file, entry.name, 'builtin', adapters, errors);
   }
 
-  for (const entry of await listEntries(localDir)) {
+  let localEntries: Dirent[] = [];
+  try {
+    localEntries = await listEntries(localDir);
+  } catch (error) {
+    pushError(errors, localDir, undefined, [
+      {
+        path: '',
+        message: error instanceof Error ? error.message : 'cannot read adapter directory',
+      },
+    ]);
+  }
+
+  for (const entry of localEntries) {
     if (!entry.isFile() || !entry.name.endsWith('.json')) {
       continue;
     }
