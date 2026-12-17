@@ -20,3 +20,33 @@ follow-ups.
   query client retried 401/404 three times and was not in router context, no shared `errorText`, `lang` never
   updated. Fixed in round 2, which also added `queryKeys.ts` and accessibility labels. Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, two rounds (about 22 + 10 min).
+
+- **2026-12-18.** M4-02 done: `/setup` and `/login` with Core's rules checked per field (errors on the input, focus on
+  the first invalid one), the `_app` guard as a tested `requireSignedIn()` (setup needed → `/setup`; 401 →
+  `/login?next=…`; any other error re-thrown, never a redirect loop), `next` accepted only as a same-origin path,
+  sign-out clears the cache, and one `EventSource` whose events update the query caches through a pure, tested
+  `applyEvent()`; a closed stream checks `/auth/me` and reopens after 3 s; the banner shows after 2 s in error.
+  Review (Claude, risk medium): a wrong password showed "Please sign in." (Core answers `unauthenticated`), the guard
+  had no test, and a job Core queues without `instance.updated` was lost from `activeJob`; fixed in round 2. The
+  orchestrator ran the manual steps in headless Chrome against a real Core (17 checks: setup, wrong token, sign out
+  and in with `next`, open redirect refused, throttling after five wrong passwords, banner on Core restart, `lang`)
+  and added `aria-invalid` to password inputs, which Mantine 9.9 `PasswordInput` does not set. Worker: opencode
+  `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 11 + 6 min).
+
+- **2026-12-18.** Second spec preflight, for M4-04 to M4-07, against the merged M4-01/M4-02 code and Core. Main
+  finds: Mantine 9.9's default colours fail AA contrast on every page (a theme fix lands in M4-04), pre-filled port
+  defaults would make a second create fail with `port-conflict` (inputs now start empty, Core proposes), a reveal
+  done as a query would re-send on every `hello` and log a reveal each time, a new console stream replays the ring
+  without a reset, and the e2e runner needs the setup token without Core's helper using it. The orchestrator decided
+  each ("Preflight additions" in the packets), including a confirmation before cancelling a running install.
+
+- **2026-12-18.** M4-03 done: the dashboard lists instances from `queryKeys.instances`, kept live by the event stream
+  (no polling): name, game, `StateBadge` (text plus a light colour; a named loader while working), the active job with
+  its percent, the `unhealthy` warning, ports, and the connect address with a copy button that falls back to
+  `execCommand('copy')` over plain HTTP. `availableActions()` follows lifecycle §5 and the preflight (only exclusive
+  jobs disable actions; Install when not installed; Stop also for a crash back-off), tested over every state, desired
+  state and job kind. A small toaster on Mantine core and `lib/clipboard.ts` are shared for later pages. Review by the
+  orchestrator (risk low) plus a headless-Chrome run against a real Core and the fake game (18 checks: empty state, a
+  card appearing live, install → running → stop → start, restart disabling actions, copy, a refused action's
+  notification, 390 px without overflow, Vietnamese); no finding. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`,
+  one round (about 18 min).
