@@ -3,6 +3,7 @@ import type { AdapterManifest } from '@gamewarden/contracts';
 import { ActivityLog } from './activity.ts';
 import { createCommands } from './commands.ts';
 import { attachConverge } from './converge.ts';
+import { createConsole, type ConsoleService } from './console.ts';
 import { createContext, type AppContext, type AppSettings } from './context.ts';
 import { EventBus } from './events.ts';
 import { JobRunner } from './jobs/runner.ts';
@@ -35,6 +36,8 @@ export interface CoreDeps {
   /** Read once after migrations; the same value goes to the converge plans and the reconciler. */
   coreStartedAt: Date;
   logger?: Logger;
+  /** Lines kept per instance for the console (default 1000); tests lower it to exercise the gap read. */
+  consoleRingSize?: number;
 }
 
 export interface Core {
@@ -43,6 +46,8 @@ export interface Core {
   /** The only bus and activity log: whoever else needs them (access, HTTP) takes them from here. */
   events: EventBus;
   activity: ActivityLog;
+  /** Live console: followers, ring buffers, resumable subscriptions and stdin. */
+  console: ConsoleService;
   ctx: AppContext;
   coreStartedAt: Date;
   /** Core start: interrupted jobs, secrets, then the reconciler. */
@@ -94,22 +99,32 @@ export function createCore(deps: CoreDeps): Core {
   attachConverge(ctx);
   const created = createReconciler(ctx);
   lateReconciler.current = created;
+  const consoleService = createConsole(
+    ctx,
+    deps.consoleRingSize === undefined ? {} : { ringSize: deps.consoleRingSize },
+  );
 
   return {
     commands: createCommands(ctx),
     reconciler: created,
     events,
     activity,
+    console: consoleService,
     ctx,
     coreStartedAt: deps.coreStartedAt,
-    start: () => runStartup({ ctx, reconciler: created }),
+    async start() {
+      await runStartup({ ctx, reconciler: created });
+      await consoleService.start();
+    },
     beginShutdown() {
       created.stop();
       queues.close();
+      consoleService.close();
     },
     async stop() {
       created.stop();
       queues.close();
+      consoleService.close();
       let cancelWait: () => void = () => undefined;
       const timeout = new Promise<void>((resolve) => {
         cancelWait = deps.clock.setTimer(new Date(deps.clock.now().getTime() + SHUTDOWN_WAIT_MS), resolve);

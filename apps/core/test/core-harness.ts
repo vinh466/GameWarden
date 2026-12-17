@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { createCore, type Core } from '../src/app/core.ts';
+import { runStartup } from '../src/app/startup.ts';
 import type { ActivityStore, InstanceRecord, InstanceStore, JobStore } from '../src/app/ports.ts';
 import { openDb } from '../src/infra/db/db.ts';
 import { migrateToLatest } from '../src/infra/db/migrate.ts';
@@ -25,7 +26,7 @@ export interface CoreHarness {
   jobs: JobStore;
   activity: ActivityStore;
   /** A new Core on the same database, runtime and clock (as after a Core restart). */
-  newCore(coreStartedAt?: Date): Core;
+  newCore(coreStartedAt?: Date, options?: { consoleRingSize?: number }): Core;
   /** Inserts the installed instance `plain-one`, desired `running`. */
   insertRunning(): Promise<void>;
   /** Stops every Core (running the clock until the 10 s wait is over) and removes the database. */
@@ -49,7 +50,7 @@ export async function createCoreHarness(): Promise<CoreHarness> {
     instances,
     jobs,
     activity,
-    newCore(coreStartedAt = clock.now()) {
+    newCore(coreStartedAt = clock.now(), options = {}) {
       const core = createCore({
         settings: { gameBind: '0.0.0.0', defaultMemoryLimit: '', publicHost: 'play.example' },
         adapters,
@@ -60,9 +61,12 @@ export async function createCoreHarness(): Promise<CoreHarness> {
         generateSecret,
         probe: { isFree: () => Promise.resolve(true) },
         coreStartedAt,
+        ...(options.consoleRingSize === undefined ? {} : { consoleRingSize: options.consoleRingSize }),
       });
       cores.push(core);
-      return core;
+      // `start()` here runs the reconciler only: the console watches runtime events on a stream of its own, which
+      // would add to the reconciler tests' event-stream counts. Console tests call `core.console.start()` themselves.
+      return { ...core, start: () => runStartup({ ctx: core.ctx, reconciler: core.reconciler }) };
     },
     async insertRunning() {
       const record: InstanceRecord = {

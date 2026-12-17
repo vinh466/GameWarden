@@ -201,12 +201,19 @@ Each trigger only queues a `converge`; the queue does the work.
 
 ## 9. Console
 
-- One log follower per running container: Docker `logs` with `follow`, `timestamps`, `stdout`, `stderr` (S3). Opened
-  on Core start (`tail=1000`) and on every container start; a ring buffer of 1000 lines `[A]` per instance.
-- Lines go out on `/api/v1/instances/{id}/console` with the Docker timestamp as the event id; resume rules are in the
-  [S3 note](../research/2026-12-07-s3-docker-engine-api.md) (Console resume over SSE).
+- One log follower per instance's container: Docker `logs` with `follow`, `timestamps`, `stdout`, `stderr` (S3).
+  Opened on Core start (`tail=1000`, a container that is not running just ends the stream) and again on every runtime
+  `start` event, from the newest ring id minus 1 s, dropping lines up to that id (a restarted container keeps its old
+  log); `tail` only when the ring is empty. A ring buffer of 1000 lines `[A]` per instance (the size is a `createCore`
+  option, so tests can lower it); lines are redacted as they enter it. `instance.removed` drops the follower, the
+  ring, the stdin handle and ends the streams.
+- Lines go out on `/api/v1/instances/{id}/console` with the Docker timestamp as the event id (`~n` for a repeat), and
+  ids compare as (timestamp, n). Resume rules are in the [S3 note](../research/2026-12-07-s3-docker-engine-api.md)
+  (Console resume over SSE); a subscriber is attached to the live lines before it is replayed and never sees an id
+  twice. A gap over 5000 lines, a malformed or an unknown id sends `reset` and the ring.
 - Input: one line written to the container's stdin through a stdin-only attach, only when the adapter says the game
-  reads stdin (`console.stdin`).
+  reads stdin (`console.stdin`). The handle is cached, shared by concurrent writes, dropped on container `start`,
+  `die` and `destroy`; a failed write reopens once and retries, a second failure is `409 not-running`.
 
 ## 10. Events and activity
 

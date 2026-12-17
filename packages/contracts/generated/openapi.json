@@ -2244,6 +2244,47 @@
         }
       }
     },
+    "/api/v1/instances/{id}/console": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "line": {
+                    "maxLength": 1000,
+                    "minLength": 1,
+                    "pattern": "^[^\\r\\n]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/instances/{id}/secrets/{key}/reveal": {
       "post": {
         "parameters": [
