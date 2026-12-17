@@ -39,3 +39,16 @@ follow-ups.
   values, reached read tokens and allowed offline guessing of a user-chosen password (the reviewer recovered one with a
   five-word list); fixed in round 2 with the label allow-list, guard-off checked. Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, two rounds (about 25 + 10 min).
+
+- **2026-12-18.** M3-04 done: `POST /mcp` serves a stateless Streamable HTTP MCP server (SDK 1.32.2, a new server and
+  transport per request, closed when the client goes) with the twelve MVP read tools (instances, jobs, activity,
+  console tail as a copy of the ring, reconcile state, queues, the masked runtime inspect, config, doctor, Core logs).
+  A new auth mode `token` accepts only a bearer token (a session cookie is ignored); every outgoing message passes
+  `redactSecrets()` because hijacked replies skip the response hook; every `tools/call` writes `mcp.call` with actor
+  `token:<name>`, from the tool wrapper so a client that disconnects still leaves a row, and only registered tool
+  names are recorded. `/.well-known/*` answers 404. `docs/ops/agent-access.md` covers tokens and the Claude Code and
+  opencode set-up (checked against opencode 2.5.1). Security review (Claude): the raw client tool name went into
+  activity (a 1 MiB prompt-injection channel to other agents), no audit row on disconnect, a wrong opencode flag;
+  fixed in round 2. The orchestrator ran it against a real Core with a real read token (initialize, tools/list,
+  two calls, 401 without a token, audit rows). Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about
+  22 + 11 min).
