@@ -1,0 +1,61 @@
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fastifyStatic from '@fastify/static';
+import type { FastifyInstance } from 'fastify';
+
+import { sendError } from './errors.ts';
+
+export const PANEL_DIST = resolve(dirname(fileURLToPath(import.meta.url)), '../../../panel/dist');
+
+const NOT_BUILT_HTML =
+  '<!doctype html><meta charset="utf-8"><p>GameWarden Core is running; the panel is not built.</p>\n';
+
+function pathname(url: string): string {
+  const query = url.indexOf('?');
+  return query === -1 ? url : url.slice(0, query);
+}
+
+function isApiPath(url: string): boolean {
+  const path = pathname(url);
+  return path === '/api' || path.startsWith('/api/');
+}
+
+function isMcpPath(url: string): boolean {
+  const path = pathname(url);
+  return path === '/mcp' || path.startsWith('/mcp/');
+}
+
+export function registerStatic(app: FastifyInstance): void {
+  const hasDist = existsSync(join(PANEL_DIST, 'index.html'));
+
+  if (hasDist) {
+    app.register(fastifyStatic, {
+      root: PANEL_DIST,
+      prefix: '/',
+      wildcard: true,
+      allowedPath: (_pathName, _root, request) => !isApiPath(request.url) && !isMcpPath(request.url),
+    });
+  }
+
+  app.register((instance) => {
+    if (!hasDist) {
+      instance.get('/', { schema: { hide: true } }, (_request, reply) =>
+        reply.type('text/html; charset=utf-8').send(NOT_BUILT_HTML),
+      );
+    }
+  });
+
+  app.setNotFoundHandler((request, reply) => {
+    if (isApiPath(request.url)) {
+      return sendError(reply, 404, 'not-found', 'Not found');
+    }
+    if (isMcpPath(request.url)) {
+      return reply.code(404).type('text/plain; charset=utf-8').send('Not found');
+    }
+    if (hasDist && (request.method === 'GET' || request.method === 'HEAD')) {
+      return reply.type('text/html; charset=utf-8').sendFile('index.html');
+    }
+    return reply.code(404).type('text/plain; charset=utf-8').send('Not found');
+  });
+}

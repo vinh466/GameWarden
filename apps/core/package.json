@@ -2,6 +2,11 @@
   "name": "@gamewarden/core",
   "type": "module",
   "dependencies": {
-    "@gamewarden/contracts": "workspace:*"
+    "@fastify/static": "11.0.0",
+    "@fastify/swagger": "9.10.0",
+    "@gamewarden/contracts": "workspace:*",
+    "fastify": "5.12.10",
+    "fastify-type-provider-zod": "7.0.0",
+    "zod": "4.6.7"
   }
 }
