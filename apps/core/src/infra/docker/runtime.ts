@@ -1,0 +1,291 @@
+// DockerRuntime: implements app's NodeRuntime port with Core-id labels and names on the Docker Engine API.
+import type { ExecResult, LogLine, NodeRuntime, RuntimeInstance } from '../../app/ports.ts';
+import { specHash } from '../../domain/spec-hash.ts';
+import type { ContainerInfo, ContainerSpec, ContainerStatus, Health } from '../../domain/types.ts';
+import { isNotFound } from './client.ts';
+import type { ContainerCreateBody, ContainerInspect, DockerClient, LogsOptions } from './types.ts';
+
+const PREFIX = 'io.github.vinh466.gamewarden';
+const CORE_LABEL = `${PREFIX}.core`;
+const INSTANCE_LABEL = `${PREFIX}.instance`;
+const MANAGED_LABEL = `${PREFIX}.managed`;
+const SPEC_HASH_LABEL = `${PREFIX}.spec-hash`;
+
+const STATUSES: readonly string[] = ['created', 'running', 'paused', 'restarting', 'removing', 'exited', 'dead'];
+
+function parseStatus(value: string): ContainerStatus {
+  if (!STATUSES.includes(value)) throw new Error(`unexpected Docker container status: ${value}`);
+  return value as ContainerStatus;
+}
+
+function parseHealth(value: string | undefined): Health {
+  if (value === undefined || value === '' || value === 'none') return 'none';
+  if (value === 'starting' || value === 'healthy' || value === 'unhealthy') return value;
+  throw new Error(`unexpected Docker health status: ${value}`);
+}
+
+/** Docker zero dates are `0001-01-01T00:00:00Z` (also with a fraction); they mean null. */
+function parseDockerDate(value: string | undefined): Date | null {
+  if (value === undefined || value === '' || value.startsWith('0001-01-01')) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) throw new Error(`invalid Docker timestamp: ${value}`);
+  return date;
+}
+
+function stripSlash(name: string): string {
+  return name.startsWith('/') ? name.slice(1) : name;
+}
+
+export class DockerRuntime implements NodeRuntime {
+  private readonly client: DockerClient;
+  private readonly coreId: string;
+
+  constructor(client: DockerClient, opts: { coreId: string }) {
+    this.client = client;
+    this.coreId = opts.coreId;
+  }
+
+  async list(): Promise<RuntimeInstance[]> {
+    const summaries = await this.client.listContainers({
+      all: true,
+      labels: { [CORE_LABEL]: this.coreId },
+    });
+    const instances: RuntimeInstance[] = [];
+    for (const summary of summaries) {
+      let inspect: ContainerInspect;
+      try {
+        inspect = await this.client.inspectContainer(summary.Id);
+      } catch (error) {
+        if (isNotFound(error)) continue;
+        throw error;
+      }
+      instances.push({
+        instanceId: summary.Labels[INSTANCE_LABEL] ?? '',
+        containerId: summary.Id,
+        image: inspect.Config.Image,
+        info: this.toInfo(inspect),
+      });
+    }
+    return instances;
+  }
+
+  async ensure(instanceId: string, spec: ContainerSpec): Promise<{ recreated: boolean }> {
+    const name = this.containerName(instanceId);
+    const hash = specHash(spec);
+    await this.ensureVolumes(instanceId, spec);
+    const existing = await this.inspectOptional(name);
+    if (existing) {
+      this.assertOwned(name, existing);
+      if (existing.Config.Labels[SPEC_HASH_LABEL] === hash) return { recreated: false };
+      await this.client.removeContainer(existing.Id, { force: true });
+    }
+    await this.client.createContainer(name, this.createBody(instanceId, spec, hash));
+    return { recreated: true };
+  }
+
+  async start(instanceId: string): Promise<void> {
+    const inspect = await this.inspectOwned(instanceId);
+    await this.client.startContainer(inspect.Id);
+  }
+
+  async stop(instanceId: string, timeoutSec: number): Promise<{ exitCode: number | null; finishedAt: Date | null }> {
+    const inspect = await this.inspectOwned(instanceId);
+    await this.client.stopContainer(inspect.Id, timeoutSec);
+    const waited = await this.client.waitContainer(inspect.Id);
+    const after = await this.client.inspectContainer(inspect.Id);
+    return { exitCode: waited.exitCode, finishedAt: parseDockerDate(after.State.FinishedAt) };
+  }
+
+  async kill(instanceId: string): Promise<void> {
+    const inspect = await this.inspectOwned(instanceId);
+    await this.client.killContainer(inspect.Id);
+  }
+
+  async remove(instanceId: string, opts: { volumes: boolean; volumeNames: string[] }): Promise<void> {
+    const name = this.containerName(instanceId);
+    const existing = await this.inspectOptional(name);
+    if (existing) {
+      this.assertOwned(name, existing);
+      await this.client.removeContainer(existing.Id, { force: true });
+    }
+    if (!opts.volumes) return;
+    for (const volume of opts.volumeNames) {
+      try {
+        await this.client.removeVolume(this.volumeName(instanceId, volume));
+      } catch (error) {
+        if (!isNotFound(error)) throw error;
+      }
+    }
+  }
+
+  async pull(image: string, onProgress: (pct: number) => void, signal: AbortSignal): Promise<void> {
+    await this.client.pullImage(image, onProgress, signal);
+  }
+
+  async imageLabels(image: string): Promise<Record<string, string> | null> {
+    const inspected = await this.client.inspectImage(image);
+    return inspected ? inspected.labels : null;
+  }
+
+  async *logs(
+    instanceId: string,
+    opts: { since?: string; tail?: number; follow: boolean; signal: AbortSignal },
+  ): AsyncGenerator<LogLine> {
+    const inspect = await this.inspectOwned(instanceId);
+    const logsOpts: LogsOptions = {
+      follow: opts.follow,
+      signal: opts.signal,
+      ...(opts.since !== undefined ? { since: opts.since } : {}),
+      ...(opts.tail !== undefined ? { tail: opts.tail } : {}),
+    };
+    yield* this.client.logs(inspect.Id, logsOpts);
+  }
+
+  async stdin(instanceId: string): Promise<{ write(line: string): Promise<void>; close(): void }> {
+    const inspect = await this.inspectOwned(instanceId);
+    return this.client.attachStdin(inspect.Id);
+  }
+
+  async exec(
+    instanceId: string,
+    argv: string[],
+    opts: { timeoutSec: number; signal?: AbortSignal },
+  ): Promise<ExecResult> {
+    const inspect = await this.inspectOwned(instanceId);
+    return this.client.exec(inspect.Id, argv, opts);
+  }
+
+  async *events(signal: AbortSignal): AsyncGenerator<{ instanceId: string; action: string }> {
+    const events = this.client.events({ labels: { [CORE_LABEL]: this.coreId }, signal });
+    for await (const event of events) {
+      const instanceId = event.labels[INSTANCE_LABEL];
+      if (instanceId === undefined) continue;
+      yield { instanceId, action: event.action };
+    }
+  }
+
+  async usedHostPorts(): Promise<Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }>> {
+    const summaries = await this.client.listContainers({ all: true, labels: {} });
+    const ports: Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }> = [];
+    for (const summary of summaries) {
+      const name = stripSlash(summary.Names[0] ?? summary.Id);
+      const instanceId = summary.Labels[INSTANCE_LABEL];
+      const holder = summary.Labels[CORE_LABEL] === this.coreId && instanceId !== undefined ? instanceId : name;
+      for (const port of summary.Ports) {
+        if (port.PublicPort === undefined || port.PublicPort <= 0) continue;
+        if (port.Type !== 'tcp' && port.Type !== 'udp') continue;
+        ports.push({ port: port.PublicPort, protocol: port.Type, holder });
+      }
+    }
+    return ports;
+  }
+
+  // --- internals ---
+
+  private containerName(instanceId: string): string {
+    return `gw-${this.coreId}-${instanceId}`;
+  }
+
+  private volumeName(instanceId: string, volume: string): string {
+    return `gw-${this.coreId}-${instanceId}-${volume}`;
+  }
+
+  private async ensureVolumes(instanceId: string, spec: ContainerSpec): Promise<void> {
+    if (spec.volumes.length === 0) return;
+    const existing = await this.client.listVolumes({
+      [CORE_LABEL]: this.coreId,
+      [INSTANCE_LABEL]: instanceId,
+    });
+    const names = new Set(existing.map((volume) => volume.name));
+    const labels = this.volumeLabels(instanceId, spec);
+    for (const volume of spec.volumes) {
+      const name = this.volumeName(instanceId, volume.name);
+      if (!names.has(name)) await this.client.createVolume(name, labels);
+    }
+  }
+
+  private volumeLabels(instanceId: string, spec: ContainerSpec): Record<string, string> {
+    return {
+      ...spec.labels,
+      [CORE_LABEL]: this.coreId,
+      [INSTANCE_LABEL]: instanceId,
+      [MANAGED_LABEL]: 'true',
+    };
+  }
+
+  private containerLabels(instanceId: string, spec: ContainerSpec, hash: string): Record<string, string> {
+    return {
+      ...spec.labels,
+      [CORE_LABEL]: this.coreId,
+      [INSTANCE_LABEL]: instanceId,
+      [MANAGED_LABEL]: 'true',
+      [SPEC_HASH_LABEL]: hash,
+    };
+  }
+
+  private createBody(instanceId: string, spec: ContainerSpec, hash: string): ContainerCreateBody {
+    const portBindings: Record<string, Array<{ HostIp: string; HostPort: string }>> = {};
+    for (const port of spec.ports) {
+      const key = `${port.container}/${port.protocol}`;
+      const bindings = portBindings[key] ?? [];
+      bindings.push({ HostIp: port.bindAddress, HostPort: String(port.host) });
+      portBindings[key] = bindings;
+    }
+    return {
+      Image: spec.image,
+      Env: Object.entries(spec.env).map(([key, value]) => `${key}=${value}`),
+      Labels: this.containerLabels(instanceId, spec, hash),
+      OpenStdin: true,
+      StdinOnce: false,
+      Tty: false,
+      StopTimeout: spec.stopTimeoutSec,
+      HostConfig: {
+        PortBindings: portBindings,
+        Mounts: spec.volumes.map((volume) => ({
+          Type: 'volume',
+          Source: this.volumeName(instanceId, volume.name),
+          Target: volume.mountPath,
+        })),
+        Memory: spec.memoryLimitBytes ?? 0,
+        RestartPolicy: { Name: 'no' },
+        LogConfig: { Type: 'json-file', Config: { 'max-size': '10m', 'max-file': '3' } },
+      },
+    };
+  }
+
+  private toInfo(inspect: ContainerInspect): ContainerInfo {
+    const finishedAt = parseDockerDate(inspect.State.FinishedAt);
+    return {
+      status: parseStatus(inspect.State.Status),
+      health: parseHealth(inspect.State.Health?.Status),
+      startedAt: parseDockerDate(inspect.State.StartedAt),
+      finishedAt,
+      exitCode: finishedAt === null ? null : inspect.State.ExitCode,
+      specHash: inspect.Config.Labels[SPEC_HASH_LABEL] ?? '',
+    };
+  }
+
+  private async inspectOptional(name: string): Promise<ContainerInspect | null> {
+    try {
+      return await this.client.inspectContainer(name);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  private async inspectOwned(instanceId: string): Promise<ContainerInspect> {
+    const name = this.containerName(instanceId);
+    const inspect = await this.inspectOptional(name);
+    if (!inspect) throw new Error(`container not found: ${name}`);
+    this.assertOwned(name, inspect);
+    return inspect;
+  }
+
+  private assertOwned(name: string, inspect: ContainerInspect): void {
+    if (inspect.Config.Labels[CORE_LABEL] !== this.coreId) {
+      const owner = inspect.Config.Labels[CORE_LABEL] ?? 'unknown';
+      throw new Error(`refusing to touch container ${name}: owned by core ${owner}, not ${this.coreId}`);
+    }
+  }
+}
