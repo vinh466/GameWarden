@@ -55,6 +55,23 @@ gaps, and input when the game reads stdin.
 
 - `pnpm check` and `pnpm test:docker` pass.
 
+## Preflight additions (2026-12-17)
+
+Decided by the orchestrator after a spec review before dispatch; they override the Spec above where they differ.
+
+- The follower re-opens on each runtime `start` event for the instance (not on `instance.updated`), with
+  `since` = the newest ring id − 1 s, dropping lines ≤ that id (a restarted container keeps its old log). `tail: 1000`
+  only when the ring is empty.
+- Resume: subscribe to live lines before replaying and drop ids ≤ the last one sent; ids compare as (timestamp, n).
+  A malformed `Last-Event-ID` → `reset`. A gap read over 5000 lines → `reset` and the ring.
+- Stdin: on a write error reopen once and retry the line; a second failure → `409 not-running`. Drop the cached handle
+  on `start`, `die` and `destroy`; concurrent POSTs share one open. Docker test: restart the instance, then POST.
+- No leaks: a `preClose` hook ends every SSE stream; on `instance.removed` abort the follower, close stdin, drop the
+  ring and end its streams. Test: `app.close()` with an open stream resolves within 1 s.
+- Security: redact each line (`redactSecrets`) when it enters the ring; answer 404 before hijacking; re-check the
+  session or token every 60 s and end the stream once it is gone; end a stream whose buffer passes 1 MiB.
+- The ring size is configurable; `console.docker.test` uses 5, so its resume test really reads the gap from Docker.
+
 ## Out of scope
 
 - The panel's console view (M4-05).
