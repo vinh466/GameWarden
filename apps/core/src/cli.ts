@@ -5,8 +5,12 @@ import type { Kysely } from 'kysely';
 import { AccessService, type AccessSettingsStore } from './app/access.ts';
 import { ActivityLog } from './app/activity.ts';
 import { EventBus } from './app/events.ts';
+import type { Check, Doctor } from './app/ports.ts';
 import { loadConfig, type Config } from './config.ts';
+import { loadAdapters } from './infra/adapters.ts';
 import { systemClock } from './infra/clock.ts';
+import { createDockerClient } from './infra/docker/client.ts';
+import { createDoctor, maxAdapterStopTimeout, systemHostInputs } from './infra/doctor.ts';
 import { openDb } from './infra/db/db.ts';
 import { migrateToLatest } from './infra/db/migrate.ts';
 import { createActivityStore } from './infra/db/repos/activity.ts';
@@ -31,6 +35,7 @@ const USAGE = `Usage: gw <command>
 
 Commands:
   version                                     Print version, revision and core id
+  doctor                                      Check host settings and print a table
   token create --name <name> [--scope read]   Create a read-only API token and print it once
   token revoke <name>                         Revoke an API token by name
   operator reset-password                     Reset the Operator password and print the new password
@@ -40,6 +45,10 @@ Commands:
 export interface CliIo {
   stdout: (text: string) => void;
   stderr: (text: string) => void;
+}
+
+export interface CliOptions {
+  doctor?: (config: Config) => Doctor | Promise<Doctor>;
 }
 
 function errorMessage(error: unknown): string {
@@ -188,12 +197,59 @@ async function runOperatorCommand(args: string[], io: CliIo): Promise<number> {
   return 2;
 }
 
-export async function runCli(argv: string[], io: CliIo): Promise<number> {
+export function formatDoctorTable(checks: Check[]): string {
+  const header = ['ID', 'STATUS', 'DETAIL', 'FIX'];
+  const rows = checks.map((entry) => [entry.id, entry.status, entry.detail, entry.fix ?? '']);
+  const widths = header.map((title, index) => Math.max(title.length, ...rows.map((row) => row[index]?.length ?? 0)));
+  const line = (cells: string[]) =>
+    cells
+      .map((cell, index) => cell.padEnd(widths[index] ?? 0))
+      .join('  ')
+      .trimEnd();
+  return [line(header), ...rows.map(line)].join('\n') + '\n';
+}
+
+async function hostDoctorForConfig(config: Config): Promise<Doctor> {
+  const { adapters } = await loadAdapters({
+    builtinDir: config.adaptersDir,
+    localDir: path.join(config.dataDir, 'adapters'),
+  });
+  return createDoctor({
+    ...systemHostInputs,
+    docker: createDockerClient({ socketPath: config.dockerSocket }),
+    clock: systemClock,
+    coreId: config.coreId,
+    dataDir: config.dataDir,
+    maxStopTimeoutSec: maxAdapterStopTimeout(adapters),
+  });
+}
+
+async function runDoctorCommand(args: string[], io: CliIo, options: CliOptions): Promise<number> {
+  if (args.length > 0) {
+    io.stderr(`Usage: gw doctor\n\n${USAGE}`);
+    return 2;
+  }
+  try {
+    const config = loadConfig(process.env);
+    const doctor = options.doctor ? await options.doctor(config) : await hostDoctorForConfig(config);
+    const checks = await doctor.run();
+    io.stdout(formatDoctorTable(checks));
+    return checks.some((entry) => entry.status === 'fail') ? 1 : 0;
+  } catch (error) {
+    io.stderr(`${errorMessage(error)}\n`);
+    return 1;
+  }
+}
+
+export async function runCli(argv: string[], io: CliIo, options: CliOptions = {}): Promise<number> {
   const [command, ...rest] = argv;
   if (command === 'version') {
     const config = loadConfig(process.env);
     io.stdout(`${config.version} ${config.revision} ${config.coreId}\n`);
     return 0;
+  }
+  if (command === 'doctor') {
+    return runDoctorCommand(rest, io, options);
   }
   if (command === 'help') {
     io.stdout(USAGE);

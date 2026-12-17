@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { Check } from './app/ports.ts';
 import { runCli } from './cli.ts';
 import { openDb } from './infra/db/db.ts';
 import { migrateToLatest } from './infra/db/migrate.ts';
@@ -114,6 +115,59 @@ describe('gw CLI', () => {
 
     expect(code).toBe(2);
     expect(captured.stderr()).toContain('only "read" is supported');
+  });
+
+  it('doctor prints a table and exits 0 when no check fails', async () => {
+    const captured = captureIo();
+    const checks: Check[] = [
+      { id: 'docker-api', status: 'ok', detail: 'Docker Engine API 1.47' },
+      { id: 'memory', status: 'warn', detail: '1.5 GiB available' },
+    ];
+
+    const code = await runCli(['doctor'], captured.io, {
+      doctor: () => ({ run: () => Promise.resolve(checks) }),
+    });
+
+    expect(code).toBe(0);
+    expect(captured.stderr()).toBe('');
+    const lines = captured.stdout().trimEnd().split('\n');
+    expect(lines[0]).toMatch(/^ID\s+STATUS\s+DETAIL\s+FIX$/);
+    expect(lines[1]).toContain('docker-api');
+    expect(lines[1]).toContain('ok');
+    expect(lines[2]).toContain('memory');
+    expect(lines[2]).toContain('warn');
+    expect(lines[2]).toContain('1.5 GiB available');
+  });
+
+  it('doctor prints fixes and exits 1 when any check fails', async () => {
+    const captured = captureIo();
+    const checks: Check[] = [
+      {
+        id: 'live-restore',
+        status: 'fail',
+        detail: 'live-restore is on',
+        fix: 'set "live-restore": false in /etc/docker/daemon.json, restart Docker',
+      },
+    ];
+
+    const code = await runCli(['doctor'], captured.io, {
+      doctor: () => ({ run: () => Promise.resolve(checks) }),
+    });
+
+    expect(code).toBe(1);
+    expect(captured.stderr()).toBe('');
+    expect(captured.stdout()).toContain('live-restore');
+    expect(captured.stdout()).toContain('/etc/docker/daemon.json');
+  });
+
+  it('doctor rejects extra arguments with usage on stderr', async () => {
+    const captured = captureIo();
+
+    const code = await runCli(['doctor', 'extra'], captured.io);
+
+    expect(code).toBe(2);
+    expect(captured.stdout()).toBe('');
+    expect(captured.stderr()).toContain('Usage: gw doctor');
   });
 
   it('operator reset-password prints a new 20-character password and deletes all sessions', async () => {
