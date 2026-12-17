@@ -211,4 +211,31 @@ describe('InstanceQueues', () => {
     await queues.idle();
     expect(runs).toBe(3);
   });
+
+  it('close() drops waiting items, lets the running one finish and refuses new ones', async () => {
+    const queues = new InstanceQueues();
+    const first = gate();
+    const ran: string[] = [];
+    queues.enqueueJob(
+      'a',
+      job('one', async () => {
+        await first.promise;
+        ran.push('one');
+      }),
+    );
+    queues.enqueueJob(
+      'a',
+      job('two', () => Promise.resolve(void ran.push('two'))),
+    );
+    queues.close();
+    queues.enqueueJob(
+      'a',
+      job('three', () => Promise.resolve(void ran.push('three'))),
+    );
+    queues.enqueueConverge('b');
+    first.open();
+    await queues.idle();
+    expect(ran).toEqual(['one']);
+    expect(queues.snapshot()).toEqual([]);
+  });
 });

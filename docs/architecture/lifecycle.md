@@ -189,6 +189,15 @@ brings each instance to its desired state.
 
 Each trigger only queues a `converge`; the queue does the work.
 
+- Only container events `create`, `start`, `restart`, `die`, `kill`, `stop`, `oom`, `destroy`, `pause`, `unpause` and
+  `health_status*` trigger; `exec_*`, `attach` and `detach` arrive all the time and are ignored.
+- A lost or ended event stream reconnects after 1, 2, 5, 10, then 30 s, and queues a full reconcile each time it
+  reconnects; the delay resets once a stream stayed open 60 s. Docker being down never fails Core start.
+- `instance.recovered` is written once per instance per Core run, after a P11 `start` job succeeded for a container
+  that exited before `coreStartedAt` and whose exit Core had not acknowledged or counted.
+- Shutdown: stop HTTP, stop the reconciler (timers and stream), refuse new queue items and drop waiting ones, wait up
+  to 10 s for the running ones, close the database. A game is never started or stopped by it.
+
 ## 9. Console
 
 - One log follower per running container: Docker `logs` with `follow`, `timestamps`, `stdout`, `stderr` (S3). Opened

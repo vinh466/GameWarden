@@ -36,6 +36,7 @@ export class InstanceQueues {
   private readonly queues = new Map<string, InstanceQueue>();
   private readonly logger: Logger | undefined;
   private convergeHandler: ConvergeHandler | undefined;
+  private isClosed = false;
 
   constructor(logger?: Logger) {
     this.logger = logger;
@@ -47,6 +48,7 @@ export class InstanceQueues {
 
   /** Adds a `converge` unless one is already waiting for this instance. */
   enqueueConverge(instanceId: string): void {
+    if (this.isClosed) return;
     const queue = this.queueFor(instanceId);
     if (queue.waiting.some((item) => item.type === 'converge')) return;
     queue.waiting.push({ type: 'converge' });
@@ -54,6 +56,7 @@ export class InstanceQueues {
   }
 
   enqueueJob(instanceId: string, job: QueuedJob): void {
+    if (this.isClosed) return;
     const queue = this.queueFor(instanceId);
     queue.waiting.push({ type: 'job', job });
     this.drain(instanceId, queue);
@@ -65,6 +68,17 @@ export class InstanceQueues {
     if (!queue) return [];
     const dropped = queue.waiting.splice(0);
     return dropped.flatMap((item) => (item.type === 'job' ? [item.job] : []));
+  }
+
+  /** True once `close()` ran: shutdown is under way and nothing may start or stop a game. */
+  get closed(): boolean {
+    return this.isClosed;
+  }
+
+  /** Shutdown: refuses new items and drops the waiting ones; running items finish (see `idle`). */
+  close(): void {
+    this.isClosed = true;
+    for (const queue of this.queues.values()) queue.waiting.splice(0);
   }
 
   snapshot(): QueueSnapshot[] {

@@ -182,4 +182,24 @@ describe('FakeRuntime', () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toContain('invalid RFC 3339');
   });
+
+  it('endEvents ends open streams, throws the error when given, and later streams work', async () => {
+    const runtime = new FakeRuntime(new FakeClock());
+    const controller = new AbortController();
+    const quiet = runtime.events(controller.signal)[Symbol.asyncIterator]();
+    const next = quiet.next();
+    runtime.endEvents();
+    expect((await next).done).toBe(true);
+
+    const failing = runtime.events(controller.signal)[Symbol.asyncIterator]();
+    const pending = failing.next().catch((e: unknown) => e);
+    runtime.endEvents(new Error('socket closed'));
+    expect(((await pending) as Error).message).toBe('socket closed');
+
+    await runtime.ensure(ID, spec());
+    const again = runtime.events(controller.signal)[Symbol.asyncIterator]();
+    await runtime.start(ID);
+    expect((await again.next()).done).toBe(false);
+    controller.abort();
+  });
 });

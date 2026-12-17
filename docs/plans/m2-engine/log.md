@@ -83,3 +83,12 @@ follow-ups.
   `minimumReleaseAgeExclude` for `@fastify/cookie@11.1.6` (published the day before); the orchestrator removed it and
   waited until the package passed pnpm's 24-hour release-age policy. Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, two rounds (about 20 + 30 min).
+
+- **2026-12-17.** M2-07 done: `createCore` (one event bus and activity log), the reconciler (start, filtered Docker
+  events with back-off 1–30 s reset after 60 s, 30 s sweep, `lastPlan`), `instance.recovered` once per run after a
+  host or Core restart (not after an Operator stop), and a shutdown that never acts on games: the reconciler and queues
+  close before HTTP drains, an in-flight converge records but skips its action, running items get 10 s. Review fixes:
+  a failed `listen` made Core linger with no API (now exits 1; the orchestrator confirmed with two Cores on one port),
+  the in-flight converge and drain order above, tests for the recovered negative case and the back-off sequence.
+  Real-Docker smoke by the orchestrator: health, setup token, SIGTERM exit 0 in under a second. Worker: Claude Code
+  (`sonnet`), two rounds (about 6 + 2 min).
