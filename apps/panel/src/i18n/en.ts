@@ -30,6 +30,7 @@ export const en = {
   'activity.instance.start': 'started server {instance}',
   'activity.instance.stop': 'stopped server {instance}',
   'activity.instance.update-available': 'found a newer game build for server {instance}: {installed} → {available}',
+  'activity.instance.update-image': 'started an image update of server {instance}: {from} → {to}',
   'activity.instance.updated': 'updated server {instance}: {changed}',
   'activity.job.failed': '{kind} job failed for server {instance}: {error}',
   'activity.loadMore': 'Load more',

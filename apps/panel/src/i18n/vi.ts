@@ -33,6 +33,7 @@ export const vi: Dictionary = {
   'activity.instance.stop': 'đã dừng máy chủ {instance}',
   'activity.instance.update-available':
     'đã tìm thấy bản dựng game mới hơn cho máy chủ {instance}: {installed} → {available}',
+  'activity.instance.update-image': 'bắt đầu cập nhật image của máy chủ {instance}: {from} → {to}',
   'activity.instance.updated': 'đã cập nhật máy chủ {instance}: {changed}',
   'activity.job.failed': 'tác vụ {kind} đã thất bại cho máy chủ {instance}: {error}',
   'activity.loadMore': 'Tải thêm',
