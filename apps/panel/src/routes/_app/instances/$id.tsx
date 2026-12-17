@@ -15,6 +15,7 @@ import { Console } from '../../../components/Console.tsx';
 import { DeleteInstance } from '../../../components/DeleteInstance.tsx';
 import { InstanceActions } from '../../../components/InstanceActions.tsx';
 import { InstanceOverview } from '../../../components/InstanceOverview.tsx';
+import { SchedulesPanel } from '../../../components/SchedulesPanel.tsx';
 import { SecretsPanel } from '../../../components/SecretsPanel.tsx';
 import { SettingsForm } from '../../../components/SettingsForm.tsx';
 import { StateBadge } from '../../../components/StateBadge.tsx';
@@ -363,6 +364,7 @@ function InstancePage() {
           <Tabs.Tab value="overview">{t('instance.tabOverview')}</Tabs.Tab>
           <Tabs.Tab value="console">{t('console.tab')}</Tabs.Tab>
           <Tabs.Tab value="settings">{t('settings.tab')}</Tabs.Tab>
+          <Tabs.Tab value="schedules">{t('schedules.tab')}</Tabs.Tab>
           <Tabs.Tab value="secrets">{t('secrets.tab')}</Tabs.Tab>
           <Tabs.Tab value="delete">{t('delete.tab')}</Tabs.Tab>
         </Tabs.List>
@@ -374,6 +376,9 @@ function InstancePage() {
         </Tabs.Panel>
         <Tabs.Panel value="settings" pt="md">
           <InstanceSettings instance={instance} />
+        </Tabs.Panel>
+        <Tabs.Panel value="schedules" pt="md">
+          <SchedulesPanel instanceId={instance.id} />
         </Tabs.Panel>
         <Tabs.Panel value="secrets" pt="md">
           <SecretsPanel instanceId={instance.id} secretKeys={instance.secretKeys} />

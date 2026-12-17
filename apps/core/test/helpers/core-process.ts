@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { AdapterManifest } from '@gamewarden/contracts';
 
 import { createDockerClient, isNotFound } from '../../src/infra/docker/client.ts';
 
@@ -32,6 +33,10 @@ export interface StartCoreOptions {
   imageVersion?: string;
   /** The local adapter's readiness timeout in seconds (default: the manifest's). */
   readinessTimeoutSec?: number;
+  /** Tests only: commands/schedules merged into the local fake-game adapter override (M5-06 moves them to the repo adapter). */
+  localAdapter?: { commands?: AdapterManifest['commands']; schedules?: AdapterManifest['schedules'] };
+  /** Tests only: shorten the restart announcement window in milliseconds. */
+  announceWindowMs?: number;
   /** Tests only: shorten the wait for `/api/v1/health`. */
   healthTimeoutMs?: number;
   /** Tests only: observe the spawned pid (for failure-path assertions). */
@@ -177,6 +182,8 @@ function writeLocalAdapter(dataDir: string, options: StartCoreOptions): void {
   >;
   manifest.image = { repository: 'gamewarden-fake-game', version: options.imageVersion ?? 'test' };
   if (options.readinessTimeoutSec !== undefined) manifest.readiness = { timeoutSeconds: options.readinessTimeoutSec };
+  if (options.localAdapter?.commands !== undefined) manifest.commands = options.localAdapter.commands;
+  if (options.localAdapter?.schedules !== undefined) manifest.schedules = options.localAdapter.schedules;
   writeFileSync(path.join(adaptersDir, 'fake-game.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
@@ -208,6 +215,9 @@ export async function startCore(options: StartCoreOptions = {}): Promise<CorePro
       GW_ADAPTERS_DIR: ADAPTERS_DIR,
       GW_GAME_BIND: '127.0.0.1',
       GW_DOCKER_SOCKET: DOCKER_SOCKET,
+      ...(options.announceWindowMs === undefined
+        ? {}
+        : { GW_TEST_ANNOUNCE_WINDOW_MS: String(options.announceWindowMs) }),
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });

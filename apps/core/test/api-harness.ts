@@ -20,6 +20,7 @@ import { createActivityStore } from '../src/infra/db/repos/activity.ts';
 import { createInstanceStore } from '../src/infra/db/repos/instances.ts';
 import { createJobStore } from '../src/infra/db/repos/jobs.ts';
 import { createOperatorStore } from '../src/infra/db/repos/operator.ts';
+import { createScheduleStore } from '../src/infra/db/repos/schedules.ts';
 import { createSecretStore } from '../src/infra/db/repos/secrets.ts';
 import { createSessionStore } from '../src/infra/db/repos/sessions.ts';
 import { deleteSetting, getSetting, setSetting } from '../src/infra/db/repos/settings.ts';
@@ -88,6 +89,8 @@ export interface ApiHarnessOptions {
   publicHost?: string;
   logRing?: LogRing;
   doctor?: Doctor;
+  /** Tests only: shorten the restart announcement window. */
+  announceWindowMs?: number;
 }
 
 const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -120,6 +123,7 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
       gameBind: '0.0.0.0',
       defaultMemoryLimit: '',
       publicHost: config.publicHost,
+      timeZone: config.timeZone,
     },
     adapters: loaded.adapters,
     stores: {
@@ -127,6 +131,7 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
       secrets: createSecretStore(db),
       jobs: createJobStore(db),
       activity: activityStore,
+      schedules: createScheduleStore(db),
     },
     runtime,
     clock,
@@ -134,6 +139,7 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
     generateSecret,
     probe: { isFree: () => Promise.resolve(true) },
     coreStartedAt: clock.now(),
+    ...(options.announceWindowMs === undefined ? {} : { announceWindowMs: options.announceWindowMs }),
   });
   core.events.subscribe((event) => events.push(event));
   const settings: AccessSettingsStore = {

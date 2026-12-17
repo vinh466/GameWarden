@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { CoreEvent } from '@gamewarden/contracts';
 
 import { ActivityLog } from '../src/app/activity.ts';
+import { cancelJob } from '../src/app/cancel.ts';
 import { createCommands } from '../src/app/commands.ts';
 import { attachConverge } from '../src/app/converge.ts';
 import { createContext, type AppContext } from '../src/app/context.ts';
@@ -18,6 +19,7 @@ import { migrateToLatest } from '../src/infra/db/migrate.ts';
 import { createActivityStore } from '../src/infra/db/repos/activity.ts';
 import { createInstanceStore } from '../src/infra/db/repos/instances.ts';
 import { createJobStore } from '../src/infra/db/repos/jobs.ts';
+import { createScheduleStore } from '../src/infra/db/repos/schedules.ts';
 import { createSecretStore } from '../src/infra/db/repos/secrets.ts';
 import { generateSecret } from '../src/infra/secrets.ts';
 import { FakeClock } from './fake-clock.ts';
@@ -76,6 +78,7 @@ export async function createHarness(): Promise<Harness> {
     instances,
     secrets: createSecretStore(db),
     jobs,
+    schedules: createScheduleStore(db),
     runtime,
     runner: new JobRunner({ jobs, activity, events: bus, clock, newId }),
     queues: new InstanceQueues(),
@@ -111,9 +114,10 @@ export async function createHarness(): Promise<Harness> {
     await settle();
   }
 
+  const baseCommands = createCommands(ctx);
   return {
     ctx,
-    commands: createCommands(ctx),
+    commands: { ...baseCommands, cancelJob: (id: string) => cancelJob(ctx, id) },
     clock,
     runtime,
     events,

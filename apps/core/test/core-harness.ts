@@ -11,6 +11,7 @@ import { migrateToLatest } from '../src/infra/db/migrate.ts';
 import { createActivityStore } from '../src/infra/db/repos/activity.ts';
 import { createInstanceStore } from '../src/infra/db/repos/instances.ts';
 import { createJobStore } from '../src/infra/db/repos/jobs.ts';
+import { createScheduleStore } from '../src/infra/db/repos/schedules.ts';
 import { createSecretStore } from '../src/infra/db/repos/secrets.ts';
 import { generateSecret } from '../src/infra/secrets.ts';
 import { adapters, START } from './app-harness.ts';
@@ -42,6 +43,7 @@ export async function createCoreHarness(): Promise<CoreHarness> {
   const instances = createInstanceStore(db, clock);
   const jobs = createJobStore(db);
   const activity = createActivityStore(db);
+  const schedules = createScheduleStore(db);
   const cores: Core[] = [];
   let n = 0;
   return {
@@ -54,7 +56,7 @@ export async function createCoreHarness(): Promise<CoreHarness> {
       const core = createCore({
         settings: { gameBind: '0.0.0.0', defaultMemoryLimit: '', publicHost: 'play.example' },
         adapters,
-        stores: { instances, secrets: createSecretStore(db), jobs, activity },
+        stores: { instances, secrets: createSecretStore(db), jobs, activity, schedules },
         runtime,
         clock,
         newId: () => `rid${String(++n).padStart(5, '0')}`,
@@ -64,9 +66,15 @@ export async function createCoreHarness(): Promise<CoreHarness> {
         ...(options.consoleRingSize === undefined ? {} : { consoleRingSize: options.consoleRingSize }),
       });
       cores.push(core);
-      // `start()` here runs the reconciler only: the console watches runtime events on a stream of its own, which
-      // would add to the reconciler tests' event-stream counts. Console tests call `core.console.start()` themselves.
-      return { ...core, start: () => runStartup({ ctx: core.ctx, reconciler: core.reconciler }) };
+      // `start()` here runs the reconciler and scheduler only: the console watches runtime events on a stream of its
+      // own, which would add to the reconciler tests' event-stream counts.
+      return {
+        ...core,
+        start: async () => {
+          await runStartup({ ctx: core.ctx, reconciler: core.reconciler });
+          await core.scheduler.start();
+        },
+      };
     },
     async insertRunning() {
       const record: InstanceRecord = {

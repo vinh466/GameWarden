@@ -42,7 +42,7 @@ describe('migrateToLatest', () => {
 
     const applied = await migrateToLatest(database);
 
-    expect(applied).toEqual(['0001-initial']);
+    expect(applied).toEqual(['0001-initial', '0002-scheduler']);
     const result = await sql<{ name: string }>`select name from sqlite_master where type = 'table'`.execute(database);
     const names = result.rows.map((row) => row.name);
     expect(names).toEqual(expect.arrayContaining(mvpTables));

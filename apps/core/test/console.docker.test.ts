@@ -14,6 +14,7 @@ import { migrateToLatest } from '../src/infra/db/migrate.ts';
 import { createActivityStore } from '../src/infra/db/repos/activity.ts';
 import { createInstanceStore } from '../src/infra/db/repos/instances.ts';
 import { createJobStore } from '../src/infra/db/repos/jobs.ts';
+import { createScheduleStore } from '../src/infra/db/repos/schedules.ts';
 import { createSecretStore } from '../src/infra/db/repos/secrets.ts';
 import { generateSecret } from '../src/infra/secrets.ts';
 import type { ConsoleEntry, ConsoleMessage } from '../src/app/console.ts';
@@ -66,6 +67,7 @@ beforeAll(async () => {
       secrets: createSecretStore(db),
       jobs: createJobStore(db),
       activity: createActivityStore(db),
+      schedules: createScheduleStore(db),
     },
     runtime,
     clock: systemClock,

@@ -72,6 +72,13 @@ const SAMPLES: readonly Sample[] = [
     instanceId: 'palworld-main',
     details: { installedBuildId: '100', availableBuildId: '101' },
   },
+  {
+    action: 'instance.update-failed',
+    actor: 'scheduler',
+    instanceId: 'palworld-main',
+    details: { installedBuildId: '100', availableBuildId: '101' },
+    result: 'failed',
+  },
   { action: 'instance.auto-stopped', actor: 'system', instanceId: 'palworld-main', details: {} },
   {
     action: 'job.failed',
@@ -178,6 +185,8 @@ describe('activity mapping', () => {
     expect(renderAction('instance.update-image', 'vi')).toContain('cập nhật image');
     expect(renderAction('instance.update-available')).toContain('100');
     expect(renderAction('instance.update-available')).toContain('101');
+    expect(renderAction('instance.update-failed')).toContain('100');
+    expect(renderAction('instance.update-failed')).toContain('101');
     expect(renderAction('job.failed')).toContain('Install');
     expect(renderAction('secret.revealed')).toContain('serverPassword');
     expect(renderAction('mcp.call')).toContain('list_instances');

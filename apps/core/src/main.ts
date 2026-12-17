@@ -19,6 +19,7 @@ import { createActivityStore } from './infra/db/repos/activity.ts';
 import { createInstanceStore } from './infra/db/repos/instances.ts';
 import { createJobStore } from './infra/db/repos/jobs.ts';
 import { createOperatorStore } from './infra/db/repos/operator.ts';
+import { createScheduleStore } from './infra/db/repos/schedules.ts';
 import { createSecretStore } from './infra/db/repos/secrets.ts';
 import { createSessionStore } from './infra/db/repos/sessions.ts';
 import { deleteSetting, getSetting, setSetting } from './infra/db/repos/settings.ts';
@@ -36,6 +37,15 @@ import {
   sha256Hex,
   verifyPassword,
 } from './infra/passwords.ts';
+
+/** Tests only (startCore): shorten the restart announcement window. Never set in production. */
+function testAnnounceWindowMs(): { announceWindowMs?: number } {
+  const raw = process.env.GW_TEST_ANNOUNCE_WINDOW_MS;
+  if (raw === undefined || raw === '') return {};
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return {};
+  return { announceWindowMs: value };
+}
 
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
@@ -130,6 +140,7 @@ async function main(): Promise<void> {
         gameBind: config.gameBind,
         defaultMemoryLimit: config.defaultMemoryLimit,
         publicHost: config.publicHost,
+        timeZone: config.timeZone,
       },
       adapters,
       stores: {
@@ -137,6 +148,7 @@ async function main(): Promise<void> {
         secrets: createSecretStore(database),
         jobs: createJobStore(database),
         activity: createActivityStore(database),
+        schedules: createScheduleStore(database),
       },
       runtime,
       clock: systemClock,
@@ -145,6 +157,7 @@ async function main(): Promise<void> {
       probe: createHostPortProbe(),
       coreStartedAt,
       logger,
+      ...testAnnounceWindowMs(),
     });
     core = instanceCore;
     const { activity } = instanceCore;

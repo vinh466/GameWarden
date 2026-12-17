@@ -66,6 +66,8 @@ export interface InstanceRecord {
   memoryLimit: string | null;
   installedAt: Date | null;
   buildId: string | null;
+  /** The available build id that already triggered a restart (loop guard, M5-02). */
+  availableBuildId?: string | null;
   faultedReason: string | null;
   faultedAt: Date | null;
   crashCount: number;
@@ -88,6 +90,25 @@ export interface InstanceStore {
   /** Applies the patch; `updatedAt` is set from the clock unless the patch has it. Undefined when no such row. */
   update(id: string, patch: InstancePatch): Promise<InstanceRecord | undefined>;
   delete(id: string): Promise<void>;
+}
+
+export type ScheduleKind = 'restart' | 'update-check';
+
+export interface ScheduleRecord {
+  instanceId: string;
+  kind: ScheduleKind;
+  enabled: boolean;
+  timeOfDay: string | null;
+  intervalMinutes: number | null;
+  timeZone: string | null;
+  nextRunAt: Date | null;
+  lastRunAt: Date | null;
+}
+
+export interface ScheduleStore {
+  get(instanceId: string, kind: ScheduleKind): Promise<ScheduleRecord | undefined>;
+  list(instanceId?: string): Promise<ScheduleRecord[]>;
+  upsert(schedule: ScheduleRecord): Promise<void>;
 }
 
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';

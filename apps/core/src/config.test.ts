@@ -57,6 +57,11 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ GW_CORE_ID: 'Bad' })).toThrow(/GW_CORE_ID/);
   });
 
+  it('accepts an IANA time zone and rejects an unknown one naming GW_TIME_ZONE', () => {
+    expect(loadConfig({ GW_TIME_ZONE: 'Asia/Ho_Chi_Minh' }).timeZone).toBe('Asia/Ho_Chi_Minh');
+    expect(() => loadConfig({ GW_TIME_ZONE: 'Mars/Olympus' })).toThrow(/GW_TIME_ZONE/);
+  });
+
   it('rejects port 0 and names the variable', () => {
     expect(() => loadConfig({ GW_PORT: '0' })).toThrow(/GW_PORT/);
   });

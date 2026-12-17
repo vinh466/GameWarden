@@ -27,7 +27,7 @@ Core reads only these, once at start, validated with zod; a bad value stops Core
 | `GW_ALLOW` | `127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7` | Client address ranges that get an answer; others get `403` (REQ-ACC-003). Loopback and the host's own address are always allowed |
 | `GW_PUBLIC_HOST` | empty | Host name or address players use; the panel shows `<host>:<port>` as the connect address (REQ-VIS-001) |
 | `GW_GAME_BIND` | `0.0.0.0` | Address game ports are published on |
-| `GW_TIME_ZONE` | `UTC` | Default time zone for new schedules (REQ-BK-004) |
+| `GW_TIME_ZONE` | `UTC` | Default time zone for new schedules (REQ-BK-004); must pass `Intl.DateTimeFormat` time zone validation |
 | `GW_DEFAULT_MEMORY_LIMIT` | empty | Memory limit for new instances when the adapter sets none, such as `6g`; the dev stack sets it (REQ-OPS-007) |
 | `GW_AUTO_STOP_HOURS` | `0` (off) | Stop an instance this many hours after its last start; the dev stack sets it (REQ-OPS-007) |
 | `GW_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
