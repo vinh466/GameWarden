@@ -55,6 +55,38 @@ Vietnamese strings, and the app shell.
 
 - `pnpm check` passes; `pnpm build` builds the panel; `pnpm build:core` then running the image serves the shell at `/`.
 
+## Preflight additions (2026-12-17)
+
+Decided by the orchestrator after a spec review with the pinned versions; they override the Spec above where they
+differ.
+
+- `apps/panel/tsconfig.json`: `"module": "esnext"`, `"moduleResolution": "bundler"`, `"lib": ["es2025", "dom",
+  "dom.iterable"]`, `"jsx": "react-jsx"`, `"types": ["vite/client"]`. With `nodenext` the router's route types become
+  `any` without an error (`<Link to="/nope">` typechecks).
+- Root scripts: `typecheck` also runs `tsc -p apps/panel`; `format:check` covers `*.tsx`; `.prettierignore` and the
+  ESLint ignores list `apps/panel/src/api/schema.d.ts` and `apps/panel/src/routeTree.gen.ts`.
+- i18n: flat keys; `Dictionary = Record<keyof typeof en, string>`; `vi: Dictionary` (not `typeof en`, which would
+  demand the English text). Prove it: removing one key from `vi` makes `pnpm typecheck` fail (say so in the report).
+- API client: the generated paths already contain `/api/v1`, so `baseUrl` is empty and calls use `/api/v1/...`. Errors
+  are not typed by OpenAPI (it declares 2xx only): `ApiError` parses the body from `unknown`; a non-JSON body becomes
+  code `internal`; an unknown code shows the server's message.
+- A global 401 sends the user to `/login` except for requests to `/auth/login`, `/setup` and `/auth/me`, and when
+  already on `/login` or `/setup` (a wrong password and a wrong setup token are also 401; those pages show their own
+  text).
+- Vite dev proxy: `{ target: 'http://127.0.0.1:8380', changeOrigin: false }` and `server.host: '127.0.0.1'`. With a
+  string target Vite rewrites `Host` but not `Origin`, and every write then fails Core's CSRF check.
+- Routes: the shell is `src/routes/_app.tsx` (pathless layout), not `__root.tsx`. Create placeholder pages for every
+  later route now, under `_app/`: `index`, `instances/new`, `instances/$id`, `jobs`, `activity`, `settings`, plus
+  `setup` and `login` outside `_app`, so links typecheck and later packets only fill pages. A build must leave
+  `routeTree.gen.ts` unchanged (`git diff --exit-code` after `pnpm build`).
+- Core static serving: `/assets/*` misses answer 404 (not `index.html`), so an old tab after an update reloads instead
+  of failing; make the dist path injectable and test `/jobs` (index.html), a missing asset (404) and `/api/v1/nope`
+  (404 JSON).
+- `@gamewarden/contracts` is a `workspace:*` **dev** dependency used for types only (SSE event types); lint allows only
+  `import type` from it. The panel trusts Core's own responses and events (same release, already validated there).
+- The error-string test reads the codes from the Errors table of `docs/architecture/contracts/api.md`, not from a list
+  copied into the test.
+
 ## Out of scope
 
 - Real pages (M4-02 to M4-06).

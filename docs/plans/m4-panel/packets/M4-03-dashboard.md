@@ -39,6 +39,20 @@ One page lists every server with its live state and the actions that make sense 
 
 - `pnpm check` passes; a screenshot at 390 px and at 1280 px in the PR.
 
+## Preflight additions (2026-12-17)
+
+Decided by the orchestrator after a spec review with the pinned versions; they override the Spec above where they
+differ.
+
+- Busy means an exclusive job only: `install`, `restart`, `update-image`, `delete`. `start`, `stop` and `update-check`
+  jobs show a badge but do not disable actions. Test every job kind.
+- Actions: Install when `not-installed` (a failed install would otherwise be a dead end); Start when `stopped` or
+  `faulted`; Stop when `running`, `starting`, or `stopped` with desired `running` (crash back-off); Restart when
+  `running` or `starting`.
+- Notifications: a small toaster built on Mantine core's `Notification` component (no new dependency).
+- Copy buttons: `navigator.clipboard` needs a secure context and is missing over plain HTTP on a VPN address; fall
+  back to a hidden textarea with `document.execCommand('copy')`. Put it in `src/lib/clipboard.ts` (M4-05 reuses it).
+
 ## Out of scope
 
 - Create flow (M4-04), instance page (M4-05).

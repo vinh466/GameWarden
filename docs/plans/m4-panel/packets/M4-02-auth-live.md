@@ -47,6 +47,23 @@ shows a banner and recovers by itself.
 
 - `pnpm check` passes; the manual steps are described in the PR.
 
+## Preflight additions (2026-12-17)
+
+Decided by the orchestrator after a spec review with the pinned versions; they override the Spec above where they
+differ.
+
+- `EventSource` stops for good on any non-200 answer (502 from the Vite proxy while Core is down, 401 after the
+  session ends). On `error` with `readyState === EventSource.CLOSED`: call `GET /auth/me`; 401 → `/login`; otherwise
+  open a new EventSource after 3 s. Test with a fake EventSource.
+- `job.updated` also patches `activeJob` in the `['instances']` and `['instance', id]` caches and clears it when that
+  job reaches a final state (Core emits no `instance.updated` for progress).
+- `job.log` appends to the `['job', id]` cache by `seq`; it never invalidates a query.
+- `instance.updated` inserts unknown ids into the list, merges into the detail and invalidates `['instance', id]`
+  (the summary has no crash or `faulted` details).
+- Guard: after setup or login reset the `['setup']` and `['me']` queries; on logout `queryClient.clear()`; `next`
+  is accepted only when it starts with a single `/`.
+- Router redirects use `redirect({ …, throw: true })` (the lint rule `only-throw-error` refuses `throw redirect()`).
+
 ## Out of scope
 
 - Data pages (M4-03 onwards).

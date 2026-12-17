@@ -36,6 +36,10 @@ host doctor.
 
 - `pnpm check` passes; screenshots of the three pages in the PR.
 
+## Preflight additions (2026-12-17)
+
+- Started and duration come from `createdAt`, `startedAt` and `finishedAt` on `JobSummary` (added in M2-09).
+
 ## Out of scope
 
 - Dev mode switch (REQ-AG-005, `NEXT`).
