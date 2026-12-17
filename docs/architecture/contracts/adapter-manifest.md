@@ -14,9 +14,11 @@ sources:
 An adapter is one JSON file that describes a game to Core ([ADR-0008](../../decisions/0008-adapter-and-image-contract.md)).
 "v2" because v1 had its own adapter format; nothing of it is kept.
 
-Once `packages/contracts` exists, its zod schema is the source: the JSON Schema is generated from it and published,
-and this page explains the fields and links to the generated file instead of listing them (ADR-0001, principle 7).
-Until then the list below is the draft that code starts from.
+The zod schema in [`packages/contracts/src/adapter.ts`](../../../packages/contracts/src/adapter.ts) is the source: the
+JSON Schema is generated from it by `pnpm gen` and published as
+[`packages/contracts/generated/adapter.schema.json`](../../../packages/contracts/generated/adapter.schema.json). This
+page explains where adapters live and links to the generated file instead of listing the fields (ADR-0001,
+principle 7).
 
 ## Where adapters live
 
@@ -24,25 +26,12 @@ Until then the list below is the draft that code starts from.
 - Local: `<data root>/adapters/<game-id>.json`; overrides a built-in with the same id (REQ-AD-002).
 - An invalid manifest is rejected with the path of the bad field (REQ-AD-001).
 
-## Fields (draft)
+## Fields
 
-| Field | Meaning |
-| --- | --- |
-| `schemaVersion` | `2`. |
-| `id`, `name` | Game id (`palworld`) and display name. |
-| `supportLevel` | L0 to L3 ([glossary](../../product/glossary.md)). |
-| `image` | Repository and pinned version or digest (REQ-LC-003). |
-| `ports[]` | Name, container port, protocol, default host port, whether it is published. |
-| `volumes[]` | Name, mount path, purpose (`server` or `data`). |
-| `settings[]` | Key, type, default, labels and help in `en` and `vi`, the environment variable it sets (REQ-AD-003, REQ-AD-005). |
-| `secrets[]` | Key, environment variable, how to generate it (for example a password of a given length). |
-| `stop.timeoutSeconds` | Grace before a kill; Palworld 150. |
-| `readiness.timeoutSeconds` | How long `starting` may last before the start fails. |
-| `resources` | Minimum and recommended memory, default memory limit (REQ-LC-011). |
-| `backups` | Paths of the game's own backups and its saves inside the data volume (REQ-BK-001). |
-| `schedules` | Recommended restart time and update check interval (REQ-BK-004). |
-| `console.stdin` | Whether the game reads commands on stdin (fake game `true`, Palworld `false`) (REQ-VIS-002). |
-| `commands` | Image commands Core may run with `exec`: `updateCheck`, `players`, `announce`, each an argv array ([image contract](image.md#proposed-additions)). |
+The fields and their validation rules are defined by `AdapterManifest` in
+[`packages/contracts/src/adapter.ts`](../../../packages/contracts/src/adapter.ts) and published in
+[`packages/contracts/generated/adapter.schema.json`](../../../packages/contracts/generated/adapter.schema.json). This
+page does not restate them (ADR-0001, principle 7).
 
 Not in v2: hooks (REQ-AD-008, `LATER`), settings files (REQ-AD-004, `NEXT`), mods. Each is added as an optional
 field when its requirement is built.
@@ -65,7 +54,7 @@ field when its requirement is built.
     { "key": "serverName", "type": "string", "default": "Friends", "env": "SERVER_NAME",
       "label": { "en": "Server name", "vi": "Tên server" } }
   ],
-  "secrets": [{ "key": "adminPassword", "env": "ADMIN_PASSWORD", "generate": { "password": 24 } }],
+  "secrets": [{ "key": "adminPassword", "env": "ADMIN_PASSWORD", "generate": { "length": 24 } }],
   "stop": { "timeoutSeconds": 150 },
   "readiness": { "timeoutSeconds": 900 },
   "console": { "stdin": false },
