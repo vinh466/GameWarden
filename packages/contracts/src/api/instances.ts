@@ -88,6 +88,8 @@ export const InstanceDetailSchema = InstanceSummarySchema.extend({
   /** The newest `update-image` job's failure (`rolled-back`, `rollback-failed`, …); null after a successful update. */
   lastImageUpdateError: z.object({ code: z.string(), message: z.string(), at: z.string().nullable() }).nullable(),
   console: z.object({ stdin: z.boolean() }),
+  /** When `GW_AUTO_STOP_HOURS` stops the instance; null when off or not meant to run. */
+  autoStopAt: z.string().nullable(),
 });
 export type InstanceDetail = z.infer<typeof InstanceDetailSchema>;
 

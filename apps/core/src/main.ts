@@ -8,6 +8,7 @@ import { loadConfig } from './config.ts';
 import { buildServer } from './api/server.ts';
 import { loadAdapters, type LoadAdaptersResult } from './infra/adapters.ts';
 import { systemClock } from './infra/clock.ts';
+import { assertCoreId, CORE_ID_SETTING } from './infra/core-id-guard.ts';
 import { createDockerClient } from './infra/docker/client.ts';
 import { DockerRuntime } from './infra/docker/runtime.ts';
 import { createLogger } from './infra/log.ts';
@@ -99,6 +100,8 @@ async function main(): Promise<void> {
       log: app.log,
     });
     await migrateToLatest(database);
+    // A data folder started with another Core id could stop that Core's containers: refuse before anything runs.
+    await assertCoreId(database, config.coreId, config.dataDir);
 
     const settings: AccessSettingsStore = {
       get: (key) => getSetting<string>(database, key),
@@ -134,11 +137,14 @@ async function main(): Promise<void> {
       coreId: config.coreId,
       dataDir: config.dataDir,
       maxStopTimeoutSec: maxAdapterStopTimeout(adapters),
+      instanceIds: async () => (await createInstanceStore(database, systemClock).list()).map((row) => row.id),
+      storedCoreId: () => getSetting<string>(database, CORE_ID_SETTING),
     });
     const instanceCore = createCore({
       settings: {
         gameBind: config.gameBind,
         defaultMemoryLimit: config.defaultMemoryLimit,
+        autoStopHours: config.autoStopHours,
         publicHost: config.publicHost,
         timeZone: config.timeZone,
       },

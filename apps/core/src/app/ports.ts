@@ -17,6 +17,9 @@ export interface RuntimeInstance {
   info: ContainerInfo;
 }
 
+/** A container or volume labelled with this Core's id and an instance id (the row may be gone). */
+export type OwnedResource = { kind: 'container' | 'volume'; name: string; instanceId: string };
+
 export interface NodeRuntime {
   list(): Promise<RuntimeInstance[]>;
   /**
@@ -41,6 +44,8 @@ export interface NodeRuntime {
   stdin(instanceId: string): Promise<{ write(line: string): Promise<void>; close(): void }>;
   exec(instanceId: string, argv: string[], opts: { timeoutSec: number; signal?: AbortSignal }): Promise<ExecResult>;
   events(signal: AbortSignal): AsyncIterable<{ instanceId: string; action: string }>;
+  /** Every container and volume carrying this Core's id, whether or not an instance row exists. */
+  ownedResources(): Promise<OwnedResource[]>;
   usedHostPorts(): Promise<Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }>>;
 }
 

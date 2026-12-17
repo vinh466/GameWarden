@@ -991,6 +991,7 @@ export interface paths {
                                 adapterId: string;
                                 adapterImage: string | null;
                                 adapterName: string;
+                                autoStopAt: string | null;
                                 buildId: string | null;
                                 connectAddress: string | null;
                                 console: {

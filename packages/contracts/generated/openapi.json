@@ -2360,6 +2360,12 @@
                         "adapterName": {
                           "type": "string"
                         },
+                        "autoStopAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "buildId": {
                           "type": [
                             "string",
@@ -2616,7 +2622,8 @@
                         "imageUpdate",
                         "adapterImage",
                         "lastImageUpdateError",
-                        "console"
+                        "console",
+                        "autoStopAt"
                       ],
                       "type": "object"
                     }

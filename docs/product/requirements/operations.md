@@ -72,7 +72,9 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 - **Tier:** MVP
 - **Requirement:** Two Cores run on one host, each with its own Core id, data folder and port; each lists and changes
   only the containers and volumes labelled with its id. The dev Core runs `core:edge`, updated by a host timer, and
-  its instances have a memory limit and stop after an idle time by default.
+  its instances have a memory limit (swap included) and stop after an idle time by default. A Core never mounts or
+  recreates a container or volume of its id that has no instance row: `create` refuses the name and the doctor reports
+  them (`orphan-resources`).
 - **Why:** Try a build and debug with the agent on the real host without touching the friends' server (owner,
   2026-12-16; [ADR-0011](../../decisions/0011-delivery-and-lean-ci.md)).
 - **Acceptance:** Stopping every instance from the dev Core leaves the prod Core's Palworld server running.

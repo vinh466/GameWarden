@@ -82,6 +82,8 @@ export const vi: Dictionary = {
   'create.settings': 'Cài đặt',
   'create.startAfterInstall': 'Khởi động sau khi cài đặt',
   'create.submit': 'Tạo máy chủ',
+  'create.nameTakenResource':
+    '{kind} "{resource}" của một máy chủ đã xóa vẫn đang giữ tên này. Hãy gỡ nó bằng `docker {command} {resource}` hoặc chọn tên khác.',
   'create.supportLevel': 'Mức hỗ trợ {level}',
   'create.useAdapter': 'Dùng {name}',
   'dashboard.create': 'Tạo máy chủ',
@@ -90,7 +92,8 @@ export const vi: Dictionary = {
   'delete.button': 'Xóa máy chủ',
   'delete.cancel': 'Hủy',
   'delete.confirmLabel': 'Nhập {name} để xác nhận',
-  'delete.dangerHint': 'Xóa sẽ gỡ container của máy chủ. Chọn ô để xóa luôn thế giới và tệp game.',
+  'delete.dangerHint':
+    'Xóa sẽ gỡ container của máy chủ. Chọn ô để xóa luôn thế giới và tệp game. Nếu không chọn, tên vẫn bị giữ cho đến khi dữ liệu được gỡ.',
   'delete.dangerTitle': 'Vùng nguy hiểm',
   'delete.description': 'Xóa máy chủ {name}? Không thể hoàn tác.',
   'delete.open': 'Xóa máy chủ',
@@ -167,6 +170,7 @@ export const vi: Dictionary = {
   'instance.deletedHint': 'Máy chủ này không còn tồn tại.',
   'instance.game': 'Game',
   'instance.health': 'Tình trạng',
+  'instance.autoStopAt': 'Tự động dừng lúc {time}',
   'instance.healthy': 'Khỏe mạnh',
   'instance.image': 'Image',
   'instance.installedAt': 'Cài đặt lúc',

@@ -111,7 +111,8 @@ export function createCore(deps: CoreDeps): Core {
     onPlan: (instanceId, action, at) => lateReconciler.current?.recordPlan(instanceId, action, at),
   });
   attachConverge(ctx);
-  const created = createReconciler(ctx);
+  const commands = createCommands(ctx);
+  const created = createReconciler(ctx, { stopInstance: (instanceId) => commands.stop(instanceId, 'system') });
   lateReconciler.current = created;
   const scheduler = createScheduler(ctx);
   ctx.scheduler = scheduler;

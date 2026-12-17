@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import type { AdapterManifest } from '@gamewarden/contracts';
 
 import type { Check, CheckStatus, Clock, Doctor } from '../app/ports.ts';
+import { coreIdMismatchMessage } from './core-id-guard.ts';
+import { listOwnedResources } from './docker/owned.ts';
 import type { DockerClient } from './docker/types.ts';
 
 export const CORE_LABEL = 'io.github.vinh466.gamewarden.core';
@@ -21,7 +23,7 @@ const MIN_MEMORY_BYTES = 2 * 1024 ** 3;
 const MIN_DISK_BYTES = 5 * 1024 ** 3;
 const DEFAULT_SYSTEMD_TIMEOUT_SEC = 90;
 
-export type DoctorDocker = Pick<DockerClient, 'ping' | 'version' | 'info' | 'listContainers'>;
+export type DoctorDocker = Pick<DockerClient, 'ping' | 'version' | 'info' | 'listContainers' | 'listVolumes'>;
 
 export type DockerDropins = { kind: 'missing' } | { kind: 'files'; files: Array<{ name: string; text: string }> };
 
@@ -32,6 +34,10 @@ export interface DoctorDeps {
   dataDir: string;
   /** The largest adapter stop timeout in use, in seconds. */
   maxStopTimeoutSec: number;
+  /** Instance ids in the database; without it `orphan-resources` reports `warn` (unknown). */
+  instanceIds?: () => Promise<string[]>;
+  /** The Core id stored in the data folder's database (first start); a different `coreId` fails `core-id`. */
+  storedCoreId?: () => Promise<string | undefined>;
   readMeminfo: () => Promise<string>;
   readDockerDropins: () => Promise<DockerDropins>;
   statfs: (path: string) => Promise<{ bavail: number; bsize: number }>;
@@ -267,7 +273,29 @@ function stripSlash(name: string): string {
   return name.startsWith('/') ? name.slice(1) : name;
 }
 
+/** The Core id stored in the data folder must equal `GW_CORE_ID`; otherwise the folder belongs to another Core. */
+async function checkStoredCoreId(deps: DoctorDeps): Promise<Check | null> {
+  try {
+    const stored = await deps.storedCoreId?.();
+    if (stored === undefined || stored === deps.coreId) return null;
+    return check(
+      'core-id',
+      'fail',
+      coreIdMismatchMessage(stored, deps.coreId, deps.dataDir),
+      'set GW_CORE_ID to the stored id, or use another GW_DATA_DIR',
+    );
+  } catch (error) {
+    return check('core-id', 'fail', `cannot read the stored Core id: ${errorMessage(error)}`);
+  }
+}
+
 async function checkCoreId(deps: DoctorDeps): Promise<Check> {
+  // Start the Docker call first: its timeout timer must exist before the fake clock moves in tests.
+  const labels = checkCoreLabels(deps);
+  return (await checkStoredCoreId(deps)) ?? (await labels);
+}
+
+async function checkCoreLabels(deps: DoctorDeps): Promise<Check> {
   try {
     const containers = await withDockerTimeout(
       deps.clock,
@@ -300,9 +328,36 @@ async function checkCoreId(deps: DoctorDeps): Promise<Check> {
   }
 }
 
+/** Containers and volumes labelled with this Core id and an instance id that has no database row (REQ-OPS-007). */
+async function checkOrphanResources(deps: DoctorDeps): Promise<Check> {
+  if (!deps.instanceIds) return check('orphan-resources', 'warn', 'unknown: the instance list is not available');
+  try {
+    const listing = withDockerTimeout(deps.clock, listOwnedResources(deps.docker, deps.coreId));
+    const [ids, resources] = await Promise.all([deps.instanceIds(), listing]);
+    const known = new Set(ids);
+    const orphans = resources.filter((resource) => !known.has(resource.instanceId));
+    if (orphans.length === 0)
+      return check('orphan-resources', 'ok', `every resource of core ${deps.coreId} has an instance`);
+    const names = orphans.map((resource) => `${resource.kind} ${resource.name}`).join(', ');
+    return check(
+      'orphan-resources',
+      'fail',
+      `${names} ${orphans.length === 1 ? 'carries' : 'carry'} core ${deps.coreId} but no instance row exists: creating an instance of that name is refused`,
+      `usually left by a delete without purge: remove with ${orphans
+        .map((resource) =>
+          resource.kind === 'volume' ? `docker volume rm ${resource.name}` : `docker rm ${resource.name}`,
+        )
+        .join(' and ')}, or restore the database that owned them`,
+    );
+  } catch (error) {
+    if (error instanceof DockerTimeoutError) return check('orphan-resources', 'fail', DOCKER_TIMEOUT_DETAIL);
+    return check('orphan-resources', 'fail', `cannot list resources: ${errorMessage(error)}`);
+  }
+}
+
 /** Runs every host check; each row reports its own error rather than rejecting. */
 export async function runDoctor(deps: DoctorDeps): Promise<Check[]> {
-  const [dockerApi, dockerSocket, liveRestore, stopTimeout, memory, disk, coreId] = await Promise.all([
+  const [dockerApi, dockerSocket, liveRestore, stopTimeout, memory, disk, coreId, orphans] = await Promise.all([
     checkDockerApi(deps),
     checkDockerSocket(deps),
     checkLiveRestore(deps),
@@ -310,8 +365,9 @@ export async function runDoctor(deps: DoctorDeps): Promise<Check[]> {
     checkMemory(deps),
     checkDisk(deps),
     checkCoreId(deps),
+    checkOrphanResources(deps),
   ]);
-  return [dockerApi, dockerSocket, liveRestore, stopTimeout, memory, disk, coreId];
+  return [dockerApi, dockerSocket, liveRestore, stopTimeout, memory, disk, coreId, orphans];
 }
 
 /** The `Doctor` port: callers (debug API, MCP) invoke the same checks as Core start and `gw doctor`. */

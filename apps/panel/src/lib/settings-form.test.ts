@@ -12,6 +12,7 @@ import {
   issuesToFieldErrors,
   manualSecrets,
   matchPortConflict,
+  parseLeftoverResource,
   parsePortConflict,
   parsePortValue,
   publishedPorts,
@@ -413,5 +414,17 @@ describe('ports', () => {
     expect(matchPortConflict(synthetic, { game: 9002 }, null)).toBeUndefined();
     expect(parsePortConflict({ port: 9002, protocol: 'udp', holder: 'pal-one' })).toEqual(details);
     expect(parsePortConflict({ port: '9002', protocol: 'udp', holder: 'pal-one' })).toBeUndefined();
+  });
+});
+
+describe('parseLeftoverResource', () => {
+  it('reads the leftover kind and name of a name-taken error, and nothing else', () => {
+    expect(parseLeftoverResource({ kind: 'volume', resource: 'gw-main-pal-data' })).toEqual({
+      kind: 'volume',
+      resource: 'gw-main-pal-data',
+    });
+    expect(parseLeftoverResource({ kind: 'network', resource: 'x' })).toBeUndefined();
+    expect(parseLeftoverResource({ kind: 'volume' })).toBeUndefined();
+    expect(parseLeftoverResource(undefined)).toBeUndefined();
   });
 });

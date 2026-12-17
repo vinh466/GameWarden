@@ -1,5 +1,6 @@
 import type { ConvergeAction } from '../domain/converge.ts';
-import type { AppContext } from './context.ts';
+import { activeJobOf, type AppContext } from './context.ts';
+import type { InstanceRecord } from './ports.ts';
 
 /** Container events that can change a plan; health checks and attaches also send `exec_*`, `attach`, `detach`. */
 const TRIGGER_ACTIONS = new Set([
@@ -20,6 +21,18 @@ const SWEEP_MS = 30_000;
 /** A stream that stayed open this long resets the back-off. */
 const STABLE_MS = 60_000;
 
+/** When `GW_AUTO_STOP_HOURS` stops the instance (REQ-OPS-007); `null` when off or when it is not meant to run. */
+export function autoStopAt(autoStopHours: number | undefined, instance: InstanceRecord): Date | null {
+  if (autoStopHours === undefined || autoStopHours <= 0) return null;
+  if (instance.desired !== 'running' || instance.lastStartedAt === null) return null;
+  return new Date(instance.lastStartedAt.getTime() + autoStopHours * 3_600_000);
+}
+
+export interface ReconcilerOptions {
+  /** The `stop` command with actor `system`; without it the auto-stop sweep does nothing. */
+  stopInstance?: (instanceId: string) => Promise<unknown>;
+}
+
 export interface LastPlan {
   action: ConvergeAction;
   at: Date;
@@ -39,7 +52,7 @@ export interface Reconciler {
 
 const isTrigger = (action: string): boolean => TRIGGER_ACTIONS.has(action) || action.startsWith('health_status');
 
-export function createReconciler(ctx: AppContext): Reconciler {
+export function createReconciler(ctx: AppContext, options: ReconcilerOptions = {}): Reconciler {
   const plans = new Map<string, LastPlan>();
   let running = false;
   let abort: AbortController | null = null;
@@ -74,9 +87,37 @@ export function createReconciler(ctx: AppContext): Reconciler {
     }
   }
 
+  /** Stops every instance that has run `GW_AUTO_STOP_HOURS` since its last start, unless a job is active for it. */
+  async function autoStopSweep(): Promise<void> {
+    const stopInstance = options.stopInstance;
+    if (!stopInstance || !(ctx.settings.autoStopHours ?? 0)) return;
+    try {
+      for (const instance of await ctx.instances.list()) {
+        if (!running) return;
+        const at = autoStopAt(ctx.settings.autoStopHours, instance);
+        if (at === null || instance.state !== 'running' || ctx.clock.now().getTime() < at.getTime()) continue;
+        if (await activeJobOf(ctx, instance.id)) continue;
+        try {
+          await stopInstance(instance.id);
+          await ctx.activity.record({
+            actor: 'system',
+            action: 'instance.auto-stopped',
+            instanceId: instance.id,
+            result: 'ok',
+            details: { hours: ctx.settings.autoStopHours },
+          });
+        } catch (error) {
+          ctx.logger?.warn({ instanceId: instance.id, error: String(error) }, 'auto-stop failed');
+        }
+      }
+    } catch (error) {
+      ctx.logger?.error({ error: String(error) }, 'auto-stop: listing instances failed');
+    }
+  }
+
   function scheduleSweep(): void {
     timer(SWEEP_MS, () => {
-      void reconcileAll();
+      void autoStopSweep().then(reconcileAll);
       scheduleSweep();
     });
   }
