@@ -42,7 +42,11 @@ that volumes were matched by name alone, so a purge could have deleted a volume 
 
 At most three workers at once, never two whose packets' **Paths** overlap, and only packets whose **Depends on** are
 merged. Before a parallel dispatch, compare the two **Paths** lists file by file; a shared file such as `main.ts`
-counts (it was missed once, 2026-12-17).
+counts (it was missed once, 2026-12-17). Some files are hot (`app/reads.ts`, `app/commands.ts`, the e2e helper
+`core-process.ts`, `openapi.json`, the panel dictionaries): when two parallel packets need one, name its owner in
+both rulings, allow the other at most an append at a stated place, regenerate generated files after merging, and
+treat the dictionaries as shared append-only files. A fix round counts as a worker: on 2026-12-18 a fix round still
+editing `reads.ts` nearly overlapped a new dispatch.
 
 ## The loop, per packet
 
@@ -74,7 +78,9 @@ counts (it was missed once, 2026-12-17).
    Core id.
 6. **Review** per Routing, against the packet's Spec and Tests and the [reviewing](implementing.md#reviewing-a-packet)
    checklist. A test of a guard (auth, redaction, ownership, fail-closed defaults) counts only if it fails with the
-   guard turned off; the reviewer checks this (the M2-09 redaction test passed with redaction removed). For packets
+   guard turned off; the reviewer checks this (the M2-09 redaction test passed with redaction removed). For anything a
+   token or another agent can reach, the reviewer probes like an attacker (oversized or hostile input, values derived
+   from secrets, text that flows to other agents) instead of reading only; every M3 finding came from such a probe. For packets
    that wire a runtime path end to end (API, reconciler, streams), the orchestrator also runs Core against real
    Docker; since M2-11 the e2e suite in `pnpm test:docker` does this. For panel packets the orchestrator runs the
    packet's manual steps in headless Chrome against a real Core (test Core id, temporary data folder), with
@@ -121,3 +127,4 @@ so, and writes a lesson in [lessons](../lessons.md) when one generalises to othe
 | --- | --- | --- | --- | --- | --- |
 | M1 (2026-12-17) | 7 (6 packets + R-01) / 0 | 4 of 7 | 1.4 | 3 should-fix bugs, all by the Claude reviewer on medium-risk packets (non-transactional SQLite migrations, a Docker `ARG` cache bust worth ~250 MB per `edge` build, release asset names GitHub renames); CI never failed | `check-docs` skips worktrees; the dispatch script prints durations; Paths compared file by file before parallel dispatch; a `shared` layer for redaction; worker time ~63 min total |
 | M2 (2026-12-18) | 12 (11 packets + FIX-1): 7 / 5 | 1 of 12 | 2.2 | 5 blockers, all by Claude reviewers: volumes matched by name (could purge a foreign volume), an access guard failing open, console lines lost on resume, an unhandled rejection crashing Core, an e2e helper leaking a live Core on failure; plus a redaction test that passed with redaction removed. The orchestrator's real-Docker smoke found an empty-body 400. CI caught Docker 28 vs 29 once, after a bad merge | `ship.sh` (merge gate as a script), spec preflight before each batch, the guard-off rule for security tests, `verify.sh`, Claude workers briefed by file; Claude workers took 4–13 min a round, opencode 8–33, and both needed a fix round about as often, so routing by risk buys speed and depth of reasoning, not a first pass |
+| M3 (2026-12-18) | 4: 4 / 0 | 0 of 4 | 2.0 | No blocker; 4 security should-fix, each proved by a reviewer's probe: mutable log-ring entries, a spec-hash label (an unkeyed hash over secret values) that let a read token guess a password offline, a client-chosen MCP tool name written into activity (1 MiB of prompt-injection text for other agents), no audit row when a client disconnects. The orchestrator caught a startup hang (M3-02). The preflight caught four fail-open defaults before any code (a redaction hook skipped on `no-store`, the setup token reachable through the log ring, no MCP auth mode for tokens, hijacked replies skipping redaction) | Reviewers asked to probe, not only read; real-Core smoke for MCP; `verify.sh` leftovers scoped to its own run; owners of hot shared files named in both rulings when packets run in parallel |
