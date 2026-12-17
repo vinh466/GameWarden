@@ -20,3 +20,15 @@ follow-ups.
   query client retried 401/404 three times and was not in router context, no shared `errorText`, `lang` never
   updated. Fixed in round 2, which also added `queryKeys.ts` and accessibility labels. Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, two rounds (about 22 + 10 min).
+
+- **2026-12-18.** M4-02 done: `/setup` and `/login` with Core's rules checked per field (errors on the input, focus on
+  the first invalid one), the `_app` guard as a tested `requireSignedIn()` (setup needed → `/setup`; 401 →
+  `/login?next=…`; any other error re-thrown, never a redirect loop), `next` accepted only as a same-origin path,
+  sign-out clears the cache, and one `EventSource` whose events update the query caches through a pure, tested
+  `applyEvent()`; a closed stream checks `/auth/me` and reopens after 3 s; the banner shows after 2 s in error.
+  Review (Claude, risk medium): a wrong password showed "Please sign in." (Core answers `unauthenticated`), the guard
+  had no test, and a job Core queues without `instance.updated` was lost from `activeJob`; fixed in round 2. The
+  orchestrator ran the manual steps in headless Chrome against a real Core (17 checks: setup, wrong token, sign out
+  and in with `next`, open redirect refused, throttling after five wrong passwords, banner on Core restart, `lang`)
+  and added `aria-invalid` to password inputs, which Mantine 9.9 `PasswordInput` does not set. Worker: opencode
+  `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 11 + 6 min).
