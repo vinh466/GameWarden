@@ -1,4 +1,4 @@
-import type { Kysely, Selectable, Updateable } from 'kysely';
+import { sql, type Kysely, type Selectable, type Updateable } from 'kysely';
 
 import type { JobFilter, JobLogEntry, JobPatch, JobRecord, JobStore, JobWithLog } from '../../../app/ports.ts';
 import type { DB, JobTable } from '../schema.ts';
@@ -97,7 +97,7 @@ export function createJobStore(db: Kysely<DB>): JobStore {
           ? query.where('state', 'in', filter.state)
           : query.where('state', '=', filter.state);
       }
-      query = query.orderBy('created_at', 'desc').orderBy('id', 'desc');
+      query = query.orderBy('created_at', 'desc').orderBy(sql`rowid`, 'desc');
       if (filter.limit !== undefined) query = query.limit(filter.limit);
       return (await query.execute()).map(toRecord);
     },

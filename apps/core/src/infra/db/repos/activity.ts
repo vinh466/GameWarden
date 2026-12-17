@@ -1,4 +1,4 @@
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 
 import type { ActivityEntry, ActivityFilter, ActivityStore } from '../../../app/ports.ts';
 import type { ActivityTable, DB } from '../schema.ts';
@@ -36,7 +36,7 @@ export function createActivityStore(db: Kysely<DB>): ActivityStore {
     async list(filter: ActivityFilter = {}) {
       let query = db.selectFrom('activity').selectAll();
       if (filter.instanceId !== undefined) query = query.where('instance_id', '=', filter.instanceId);
-      query = query.orderBy('at', 'desc').orderBy('id', 'desc');
+      query = query.orderBy('at', 'desc').orderBy(sql`rowid`, 'desc');
       if (filter.limit !== undefined) query = query.limit(filter.limit);
       return (await query.execute()).map(toEntry);
     },

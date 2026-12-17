@@ -184,4 +184,25 @@ describe('repositories', () => {
     expect((await store.list({ instanceId: 'a' })).map((e) => e.id)).toEqual(['a1']);
     expect((await store.list({ limit: 1 })).map((e) => e.id)).toEqual(['a2']);
   });
+
+  it('newest first within one clock tick (rowid tie-break)', async () => {
+    const tick = at('2026-01-01T00:00:00.000Z');
+    const jobsStore = createJobStore(db);
+    for (const id of ['zz', 'aa', 'mm']) await jobsStore.insert(job(id, { createdAt: tick }));
+    expect((await jobsStore.list()).map((j) => j.id)).toEqual(['mm', 'aa', 'zz']);
+    const activityStore = createActivityStore(db);
+    for (const id of ['zz', 'aa', 'mm']) {
+      await activityStore.insert({
+        id,
+        at: tick,
+        actor: 'system',
+        action: 'x',
+        instanceId: null,
+        jobId: null,
+        result: 'ok',
+        details: null,
+      });
+    }
+    expect((await activityStore.list()).map((e) => e.id)).toEqual(['mm', 'aa', 'zz']);
+  });
 });

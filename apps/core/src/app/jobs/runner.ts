@@ -23,10 +23,6 @@ export interface JobRunnerDeps {
 
 export type CancelResult = 'cancelled' | 'aborting' | 'noop';
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === 'AbortError';
-}
-
 /** Per-job write queue: log lines and state changes reach the store and the bus in call order. */
 class Serial {
   private chain: Promise<void> = Promise.resolve();
@@ -115,6 +111,7 @@ export class JobRunner {
   /** Core start: every unfinished job becomes `failed` / `core-restarted` (lifecycle §7). Returns how many. */
   async markInterrupted(): Promise<number> {
     const unfinished = await this.deps.jobs.listUnfinished();
+    let count = 0;
     for (const job of unfinished) {
       const patch: JobPatch = {
         state: 'failed',
@@ -124,6 +121,7 @@ export class JobRunner {
       };
       const updated = await this.deps.jobs.update(job.id, patch);
       if (!updated) continue;
+      count += 1;
       this.deps.events.emit({ type: 'job.updated', data: toJobSummary(updated) });
       await this.deps.activity.record({
         actor: 'system',
@@ -134,7 +132,7 @@ export class JobRunner {
         details: { kind: job.kind, errorCode: 'core-restarted' },
       });
     }
-    return unfinished.length;
+    return count;
   }
 }
 
@@ -144,6 +142,7 @@ class Execution {
   private seq = 0;
   private dropped = 0;
   private lastProgressAt = Number.NEGATIVE_INFINITY;
+  private pendingProgress: number | null = null;
 
   private readonly deps: JobRunnerDeps;
   private readonly steps: JobStep[];
@@ -168,7 +167,7 @@ class Execution {
         await this.runSteps(from, attempt);
         return await this.finish({ state: 'succeeded' });
       } catch (error) {
-        if (this.controller.signal.aborted || isAbortError(error)) {
+        if (this.controller.signal.aborted) {
           return await this.finish({ state: 'cancelled' });
         }
         if (attempt > retries) return await this.fail(error);
@@ -199,6 +198,7 @@ class Execution {
         signal,
         attempt,
       });
+      this.flushProgress();
       await this.serial.flush();
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     }
@@ -254,6 +254,7 @@ class Execution {
   }
 
   private async finish(patch: JobPatch): Promise<JobRecord> {
+    this.flushProgress();
     if (this.dropped > 0) {
       this.writeLog(`… ${this.dropped} lines dropped`);
       this.dropped = 0;
@@ -278,9 +279,24 @@ class Execution {
 
   private progress(pct: number): void {
     const now = this.deps.clock.now().getTime();
-    if (now - this.lastProgressAt < PROGRESS_INTERVAL_MS) return;
-    this.lastProgressAt = now;
     const value = Math.max(0, Math.min(100, Math.round(pct)));
+    if (now - this.lastProgressAt < PROGRESS_INTERVAL_MS) {
+      this.pendingProgress = value;
+      return;
+    }
+    this.lastProgressAt = now;
+    this.writeProgress(value);
+  }
+
+  /** Writes the last value the throttle skipped, so the final progress of a step is never lost. */
+  private flushProgress(): void {
+    if (this.pendingProgress === null) return;
+    const value = this.pendingProgress;
+    this.writeProgress(value);
+  }
+
+  private writeProgress(value: number): void {
+    this.pendingProgress = null;
     this.serial.push(async () => {
       const updated = await this.deps.jobs.update(this.current.id, { progress: value });
       if (!updated) return;

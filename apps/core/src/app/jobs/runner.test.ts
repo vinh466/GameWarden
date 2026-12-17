@@ -299,4 +299,52 @@ describe('JobRunner', () => {
     expect(activity.entries.map((entry) => entry.action)).toEqual(['job.failed', 'job.failed']);
     expect(events.filter((e) => e.type === 'job.updated' && e.data.state === 'failed')).toHaveLength(2);
   });
+
+  it('an AbortError the job did not ask for (a step timeout) is retried, then fails', async () => {
+    const job = await create();
+    let calls = 0;
+    const steps: JobStep[] = [
+      {
+        name: 'pull',
+        run: () => {
+          calls += 1;
+          return Promise.reject(new DOMException('step timeout', 'AbortError'));
+        },
+      },
+    ];
+    const result = runner.runJob(job, steps, { retries: 3, backoffSec: [15] });
+    for (let i = 0; i < 3; i += 1) {
+      await settle();
+      clock.advance(15_000);
+    }
+    const done = await result;
+    expect(calls).toBe(4);
+    expect(done.state).toBe('failed');
+    expect(activity.entries.map((entry) => entry.action)).toEqual(['job.failed']);
+  });
+
+  it('the last progress value skipped by the throttle is written before the step ends', async () => {
+    const job = await create();
+    await runner.runJob(job, [
+      {
+        name: 'pull',
+        run: (ctx) => {
+          ctx.progress(10);
+          ctx.progress(100);
+          return Promise.resolve();
+        },
+      },
+    ]);
+    const progress = events.flatMap((event) =>
+      event.type === 'job.updated' && event.data.progress !== null ? [event.data.progress] : [],
+    );
+    expect(progress.slice(0, 2)).toEqual([10, 100]);
+  });
+
+  it('markInterrupted counts only the jobs it updated', async () => {
+    const job = await create();
+    const original = jobs.update.bind(jobs);
+    jobs.update = (id, patch) => (id === job.id ? Promise.resolve(undefined) : original(id, patch));
+    expect(await runner.markInterrupted()).toBe(0);
+  });
 });

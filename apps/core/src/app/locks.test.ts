@@ -46,13 +46,13 @@ describe('AsyncLock', () => {
     const waiting = lock.acquire(controller.signal);
     const after = lock.acquire();
     controller.abort();
-    await expect(waiting).rejects.toBeDefined();
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
     release();
     (await after)();
   });
 
   it('rejects at once with an aborted signal', async () => {
     const lock = new AsyncLock();
-    await expect(lock.acquire(AbortSignal.abort())).rejects.toBeDefined();
+    await expect(lock.acquire(AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

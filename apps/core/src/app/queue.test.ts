@@ -163,4 +163,52 @@ describe('InstanceQueues', () => {
     await queues.idle();
     expect(ran).toBe(true);
   });
+
+  it('never runs two items at once on one instance, even when an item enqueues synchronously', async () => {
+    const queues = new InstanceQueues();
+    let active = 0;
+    let maxActive = 0;
+    const track = async (body: () => void): Promise<void> => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      body();
+      await Promise.resolve();
+      await Promise.resolve();
+      active -= 1;
+    };
+    queues.setConvergeHandler(() =>
+      track(() =>
+        queues.enqueueJob(
+          'a',
+          job('j3', () => track(() => {})),
+        ),
+      ),
+    );
+    queues.enqueueJob(
+      'a',
+      job('j1', () => track(() => queues.enqueueConverge('a'))),
+    );
+    expect(queues.snapshot()[0]?.running).toEqual({ type: 'job', jobId: 'j1', kind: 'start' });
+    await queues.idle();
+    expect(maxActive).toBe(1);
+    expect(queues.snapshot()).toEqual([]);
+  });
+
+  it('a converge is added again once the waiting one has started running', async () => {
+    const queues = new InstanceQueues();
+    const g = gate();
+    let runs = 0;
+    queues.setConvergeHandler(async () => {
+      runs += 1;
+      if (runs <= 2) await g.promise;
+    });
+    queues.enqueueConverge('a');
+    queues.enqueueConverge('a');
+    g.open();
+    await queues.idle();
+    expect(runs).toBe(2);
+    queues.enqueueConverge('a');
+    await queues.idle();
+    expect(runs).toBe(3);
+  });
 });

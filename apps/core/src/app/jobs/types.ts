@@ -12,6 +12,10 @@ export interface StepContext {
   attempt: number;
 }
 
+/**
+ * Every long call in `run` must take `ctx.signal`: a step that ignores it keeps the job running after a cancel and
+ * blocks the instance's queue.
+ */
 export interface JobStep {
   name: string;
   run(ctx: StepContext): Promise<void>;

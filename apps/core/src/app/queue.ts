@@ -20,6 +20,8 @@ export interface QueueSnapshot {
 interface InstanceQueue {
   running: Item | null;
   waiting: Item[];
+  /** Set synchronously when a loop starts, so an item that enqueues before its first await cannot start a second one. */
+  busy: boolean;
   draining: Promise<void> | null;
 }
 
@@ -85,14 +87,15 @@ export class InstanceQueues {
   private queueFor(instanceId: string): InstanceQueue {
     let queue = this.queues.get(instanceId);
     if (!queue) {
-      queue = { running: null, waiting: [], draining: null };
+      queue = { running: null, waiting: [], busy: false, draining: null };
       this.queues.set(instanceId, queue);
     }
     return queue;
   }
 
   private drain(instanceId: string, queue: InstanceQueue): void {
-    if (queue.draining) return;
+    if (queue.busy) return;
+    queue.busy = true;
     queue.draining = this.loop(instanceId, queue);
   }
 
@@ -107,6 +110,7 @@ export class InstanceQueues {
       }
       queue.running = null;
     }
+    queue.busy = false;
     queue.draining = null;
     this.queues.delete(instanceId);
   }
