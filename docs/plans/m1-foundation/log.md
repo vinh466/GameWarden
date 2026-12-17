@@ -24,3 +24,13 @@ follow-ups.
   `shared` layer every layer may import (ESLint rule and conventions updated); `app/errors.ts` keeps only `AppError`.
   No behaviour change. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, one round, about 2 min; review by the
   orchestrator, no findings.
+
+- **2026-12-17.** M1-04 done: `node:sqlite` under Kysely with the S2 adapter, `core.db` with WAL, busy timeout, foreign
+  keys, modes 700/600; migration `0001-initial` with every MVP table; `VACUUM INTO` snapshot before pending migrations,
+  newest 5 kept; settings repository; startup wiring in `main.ts`. The Claude review found a gap in the spec, not the
+  code: Kysely's SQLite adapter runs migrations without a transaction, so a failed migration left partial changes and a
+  restart loop would have pruned the clean snapshot. Fixed: a dialect whose adapter enables transactional DDL, and no
+  second snapshot for the same version; regression tests for both. Accepted additions to the packet's table: cascading
+  `session.operator_id` and `job_log.job_id` foreign keys, defaults `job.attempt` 1 and `schedule.enabled` 1. Worker:
+  opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 12 + 4.5 min); review: Claude reviewer (opus), one
+  should-fix and two nits, all addressed.
