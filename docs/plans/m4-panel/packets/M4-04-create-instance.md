@@ -43,6 +43,11 @@ clearly, and lands on the new server's page watching its install.
 
 - `pnpm check` passes; a manual create of a fake-game server in the PR (screenshot of the form at 390 px).
 
+## Preflight additions (2026-12-17)
+
+- `new` is reserved (it would collide with `/instances/new`): Core's create validation refuses it with `400 invalid`
+  at `name`. This packet may touch `apps/core/src/app/commands.ts` for that one rule and its test.
+
 ## Out of scope
 
 - Editing an existing server (M4-05).
