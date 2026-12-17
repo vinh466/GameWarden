@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 
 import { AppError } from '../app/errors.ts';
-import { redact } from '../shared/redact.ts';
+import { redactSecrets } from '../shared/redact.ts';
 
 export const ERROR_STATUS = {
   invalid: 400,
@@ -13,6 +13,8 @@ export const ERROR_STATUS = {
   csrf: 403,
   'not-found': 404,
   busy: 409,
+  'adapter-missing': 409,
+  'not-cancellable': 409,
   'port-conflict': 409,
   'name-taken': 409,
   'not-installed': 409,
@@ -39,7 +41,7 @@ export function sendError(
   details?: unknown,
 ): FastifyReply {
   const error = details === undefined ? { code, message } : { code, message, details };
-  return reply.code(status).send(redact({ error }));
+  return reply.code(status).send(redactSecrets({ error }));
 }
 
 function issuePath(instancePath: string): string {
@@ -47,6 +49,31 @@ function issuePath(instancePath: string): string {
     .split('/')
     .filter((segment) => segment.length > 0)
     .join('.');
+}
+
+function validationIssues(
+  validation: Array<{ keyword?: string; instancePath: string; message?: string; params?: unknown }>,
+): Array<{ path: string; message: string }> {
+  const issues: Array<{ path: string; message: string }> = [];
+  for (const issue of validation) {
+    const base = issuePath(issue.instancePath);
+    const message = issue.message ?? 'Invalid value';
+    if (issue.keyword === 'unrecognized_keys') {
+      const keys =
+        typeof issue.params === 'object' && issue.params !== null
+          ? (issue.params as { keys?: unknown }).keys
+          : undefined;
+      if (Array.isArray(keys) && keys.length > 0) {
+        for (const key of keys) {
+          if (typeof key !== 'string') continue;
+          issues.push({ path: base === '' ? key : `${base}.${key}`, message });
+        }
+        continue;
+      }
+    }
+    issues.push({ path: base, message });
+  }
+  return issues;
 }
 
 function clientError(error: unknown): { statusCode: number; message: string } | undefined {
@@ -68,10 +95,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
     }
 
     if (hasZodFastifySchemaValidationErrors(error)) {
-      const issues = error.validation.map((issue) => ({
-        path: issuePath(issue.instancePath),
-        message: issue.message,
-      }));
+      const issues = validationIssues(error.validation);
       return sendError(reply, 400, 'invalid', 'Invalid request', { issues });
     }
 

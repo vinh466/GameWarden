@@ -1,5 +1,6 @@
 import type { CoreEvent } from '@gamewarden/contracts';
 
+import { redactSecrets } from '../shared/redact.ts';
 import type { Logger } from './ports.ts';
 
 export type EventListener = (event: CoreEvent) => void;
@@ -15,9 +16,10 @@ export class EventBus {
   }
 
   emit(event: CoreEvent): void {
+    const safe = redactSecrets(event);
     for (const listener of [...this.listeners]) {
       try {
-        listener(event);
+        listener(safe);
       } catch (error) {
         this.logger?.error({ event: event.type, error: String(error) }, 'event subscriber threw');
       }

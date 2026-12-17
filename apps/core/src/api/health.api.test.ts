@@ -19,6 +19,7 @@ describe('health API', () => {
   it('GET /api/v1/health returns 200 with version, revision and core id', async () => {
     app = buildServer({
       config: testConfig({ GW_VERSION: '1.2.3', GW_REVISION: 'abc1234', GW_CORE_ID: 'test-core' }),
+      allowUnconfigured: true,
     });
 
     const response = await app.inject({ method: 'GET', url: '/api/v1/health' });
@@ -32,8 +33,12 @@ describe('health API', () => {
     });
   });
 
+  it('refuses to build production without access, core and catalog', () => {
+    expect(() => buildServer({ config: testConfig() })).toThrow(/requires access, core, catalog/);
+  });
+
   it('GET /api/v1/openapi.json serves the generated OpenAPI 3.1 document', async () => {
-    app = buildServer({ config: testConfig({ GW_VERSION: '1.2.3' }) });
+    app = buildServer({ config: testConfig({ GW_VERSION: '1.2.3' }), allowUnconfigured: true });
 
     const response = await app.inject({ method: 'GET', url: '/api/v1/openapi.json' });
 
@@ -49,7 +54,7 @@ describe('health API', () => {
   });
 
   it('GET / serves the not-built one-line page when the panel is absent', async () => {
-    app = buildServer({ config: testConfig() });
+    app = buildServer({ config: testConfig(), allowUnconfigured: true });
 
     const response = await app.inject({ method: 'GET', url: '/' });
 

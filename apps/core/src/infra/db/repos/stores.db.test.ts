@@ -185,6 +185,34 @@ describe('repositories', () => {
     expect((await store.list({ limit: 1 })).map((e) => e.id)).toEqual(['a2']);
   });
 
+  it('activity before cursor orders by (at, rowid), not rowid alone, when at and insertion order differ', async () => {
+    const store = createActivityStore(db);
+    await store.insert({
+      id: 'newer-first',
+      at: at('2026-01-01T00:00:02.000Z'),
+      actor: 'system',
+      action: 'x',
+      instanceId: null,
+      jobId: null,
+      result: 'ok',
+      details: null,
+    });
+    await store.insert({
+      id: 'older-second',
+      at: at('2026-01-01T00:00:01.000Z'),
+      actor: 'system',
+      action: 'x',
+      instanceId: null,
+      jobId: null,
+      result: 'ok',
+      details: null,
+    });
+
+    expect((await store.list()).map((entry) => entry.id)).toEqual(['newer-first', 'older-second']);
+    expect((await store.list({ before: 'newer-first' })).map((entry) => entry.id)).toEqual(['older-second']);
+    expect(await store.list({ before: 'older-second' })).toEqual([]);
+  });
+
   it('newest first within one clock tick (rowid tie-break)', async () => {
     const tick = at('2026-01-01T00:00:00.000Z');
     const jobsStore = createJobStore(db);

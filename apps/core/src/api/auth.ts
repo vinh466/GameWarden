@@ -167,6 +167,13 @@ export interface AccessHookOptions {
   getAccess: () => AccessService;
 }
 
+/** The activity actor of an authenticated request. */
+export function actorOf(request: FastifyRequest): string {
+  const auth = request.auth;
+  if (!auth) throw new AppError('unauthenticated', 'Authentication required');
+  return auth.kind === 'operator' ? 'operator' : `token:${auth.name}`;
+}
+
 export function isProtectedPath(url: string | undefined): boolean {
   if (!url) return false;
   const path = url.split('?')[0] ?? url;

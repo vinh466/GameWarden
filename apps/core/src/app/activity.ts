@@ -2,7 +2,7 @@ import type { ActivityRow } from '@gamewarden/contracts';
 
 import { redact } from '../shared/redact.ts';
 import type { EventBus } from './events.ts';
-import type { ActivityEntry, ActivityStore, Clock } from './ports.ts';
+import type { ActivityEntry, ActivityFilter, ActivityStore, Clock } from './ports.ts';
 
 export interface RecordActivity {
   actor: string;
@@ -44,5 +44,9 @@ export class ActivityLog {
     await this.store.insert(entry);
     this.events.emit({ type: 'activity.created', data: toActivityRow(entry) });
     return entry;
+  }
+
+  async list(filter: ActivityFilter = {}): Promise<ActivityEntry[]> {
+    return this.store.list(filter);
   }
 }

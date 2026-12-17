@@ -58,6 +58,7 @@ export function registerTokenRoutes(app: FastifyInstance, getAccess: () => Acces
         scope: request.body.scope,
       });
       reply.code(201);
+      reply.header('cache-control', 'no-store');
       return { ...serializeToken(result.summary), token: result.token };
     },
   );

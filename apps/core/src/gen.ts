@@ -28,7 +28,7 @@ function sortKeys(value: unknown): unknown {
 }
 
 async function generateOpenApi(): Promise<string> {
-  const app = buildServer({ config: loadConfig({}) });
+  const app = buildServer({ config: loadConfig({}), allowUnconfigured: true });
   await app.ready();
   const document = app.swagger();
   await app.close();

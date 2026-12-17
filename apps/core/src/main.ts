@@ -6,7 +6,7 @@ import { AccessService, type AccessSettingsStore } from './app/access.ts';
 import { createCore, type Core } from './app/core.ts';
 import { loadConfig } from './config.ts';
 import { buildServer } from './api/server.ts';
-import { loadAdapters } from './infra/adapters.ts';
+import { loadAdapters, type LoadAdaptersResult } from './infra/adapters.ts';
 import { systemClock } from './infra/clock.ts';
 import { createDockerClient } from './infra/docker/client.ts';
 import { DockerRuntime } from './infra/docker/runtime.ts';
@@ -39,11 +39,17 @@ import {
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
   let access: AccessService | undefined;
-  const app = buildServer({ config, access: () => access });
   let db: Kysely<DB> | undefined;
   let core: Core | undefined;
+  let catalog: LoadAdaptersResult | undefined;
   let doctor: ReturnType<typeof createDoctor> | undefined;
   let closing = false;
+  const app = buildServer({
+    config,
+    access: () => access,
+    core: () => core,
+    catalog: () => catalog,
+  });
 
   async function shutdown(): Promise<void> {
     if (closing) {
@@ -90,12 +96,17 @@ async function main(): Promise<void> {
       warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message),
       error: (fields: Record<string, unknown>, message: string) => app.log.error(fields, message),
     };
-    const { adapters, errors: adapterErrors } = await loadAdapters({
+    const loaded = await loadAdapters({
       builtinDir: config.adaptersDir,
       localDir: path.join(config.dataDir, 'adapters'),
     });
+    catalog = loaded;
+    const { adapters, errors: adapterErrors } = loaded;
     for (const error of adapterErrors) {
-      app.log.warn({ file: error.file, issues: error.issues }, 'Adapter not loaded');
+      app.log.warn(
+        { file: error.file, source: error.source, id: error.id, issues: error.issues },
+        'Adapter not loaded',
+      );
     }
     const dockerClient = createDockerClient({ socketPath: config.dockerSocket });
     const runtime = new DockerRuntime(dockerClient, {

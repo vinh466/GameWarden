@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, settle, type Harness } from '../../test/app-harness.ts';
 import { specHash } from '../domain/spec-hash.ts';
 import { loadSecrets } from './context.ts';
+import { deletePlan } from './jobs/delete.ts';
 import { buildSpec } from './spec.ts';
 
 let h: Harness;
@@ -291,27 +292,34 @@ describe('delete', () => {
     expect(await h.ctx.instances.get('fake-one')).toBeUndefined();
   });
 
-  it('purging an instance whose adapter is not loaded fails the job but removes the container', async () => {
+  it('refuses a purge up front when the adapter is not loaded, before anything is queued', async () => {
     await h.insertInstance({ id: 'gone-one', name: 'gone-one', adapterId: 'gone-game', installedAt: h.clock.now() });
-    const spec = {
-      image: 'x:1',
-      env: {},
-      ports: [],
-      volumes: [],
-      memoryLimitBytes: null,
-      stopTimeoutSec: 1,
-      labels: {},
-    };
-    await h.runtime.ensure('gone-one', spec);
-    const { jobId } = await h.commands.delete('gone-one', { purge: true, confirmName: 'gone-one' }, 'operator');
-    await h.drive();
-    const job = await h.ctx.jobs.get(jobId);
-    expect(job).toMatchObject({
-      state: 'failed',
-      errorMessage: 'adapter gone-game is not loaded; volumes were not purged',
+    let caught: unknown;
+    try {
+      await h.commands.delete('gone-one', { purge: true, confirmName: 'gone-one' }, 'operator');
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({
+      code: 'adapter-missing',
+      message: 'adapter gone-game is not loaded; load it or delete without purge',
     });
-    expect(await container('gone-one')).toBeUndefined();
+    expect(await h.ctx.jobs.list({ instanceId: 'gone-one' })).toEqual([]);
     expect(await h.ctx.instances.get('gone-one')).toBeDefined();
+  });
+
+  it('keeps the job-level failure as a second guard in the delete plan', async () => {
+    const plan = deletePlan(h.ctx, 'gone-one', undefined, true, 'gone-game');
+    const removeVolumes = plan.steps.find((step) => step.name === 'remove-volumes');
+    expect(removeVolumes).toBeDefined();
+    await expect(
+      removeVolumes?.run({
+        log: () => undefined,
+        progress: () => undefined,
+        signal: new AbortController().signal,
+        attempt: 1,
+      }),
+    ).rejects.toThrow('adapter gone-game is not loaded; volumes were not purged');
   });
 
   it('a foreign volume or container refusal fails the delete job with the message', async () => {

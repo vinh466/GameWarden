@@ -87,12 +87,13 @@ describe('loadAdapters', () => {
     expect(errors[0]).toMatchObject({
       file: localFile,
       id: 'palworld',
+      source: 'local',
       issues: [{ path: 'ports.0.protocol' }],
     });
     expect(adapters.get('palworld')).toMatchObject({ name: 'Built-in', source: 'builtin' });
   });
 
-  it('reports a local file whose name differs from its id as an error', async () => {
+  it('reports a local file whose name differs from its id as an error with the expected id', async () => {
     const root = await tempDir();
     const builtinDir = join(root, 'builtin');
     const localDir = join(root, 'local');
@@ -102,10 +103,41 @@ describe('loadAdapters', () => {
     const { adapters, errors } = await loadAdapters({ builtinDir, localDir });
 
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ file: localFile, id: 'other-game' });
+    expect(errors[0]).toMatchObject({
+      file: localFile,
+      id: 'palworld',
+      source: 'local',
+      declaredId: 'other-game',
+    });
     expect(errors[0]?.issues.length).toBeGreaterThan(0);
     expect(adapters.get('palworld')).toMatchObject({ source: 'builtin' });
     expect(adapters.has('other-game')).toBe(false);
+  });
+
+  it('carries source and expected folder/filename ids for broken built-ins and local files', async () => {
+    const root = await tempDir();
+    const builtinDir = join(root, 'builtin');
+    const localDir = join(root, 'local');
+    await writeAdapter(builtinDir, 'alpha/adapter.json', '{ not json');
+    const betaFile = await writeAdapter(builtinDir, 'beta/adapter.json', manifest('beta', 'Beta', 'sctp'));
+    const localFile = await writeAdapter(localDir, 'gamma.json', '{ not json');
+
+    const { errors } = await loadAdapters({ builtinDir, localDir });
+
+    expect(errors).toHaveLength(3);
+    expect(errors.find((error) => error.id === 'alpha')).toMatchObject({
+      source: 'builtin',
+      file: join(builtinDir, 'alpha', 'adapter.json'),
+    });
+    expect(errors.find((error) => error.id === 'beta')).toMatchObject({
+      source: 'builtin',
+      file: betaFile,
+      issues: [{ path: 'ports.0.protocol' }],
+    });
+    expect(errors.find((error) => error.id === 'gamma')).toMatchObject({
+      source: 'local',
+      file: localFile,
+    });
   });
 
   it('reports a JSON syntax error as one issue with path empty', async () => {

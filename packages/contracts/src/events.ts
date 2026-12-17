@@ -61,6 +61,9 @@ export const JobSummarySchema = z.object({
   step: z.string().nullable(),
   progress: z.number().nullable(),
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
+  createdAt: z.string(),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
 });
 
 export const JobLogDataSchema = z.object({

@@ -50,5 +50,8 @@ export function toJobSummary(job: JobRecord): JobSummary {
     step: job.step,
     progress: job.progress,
     error: job.errorCode === null ? null : { code: job.errorCode, message: job.errorMessage ?? '' },
+    createdAt: job.createdAt.toISOString(),
+    startedAt: job.startedAt === null ? null : job.startedAt.toISOString(),
+    finishedAt: job.finishedAt === null ? null : job.finishedAt.toISOString(),
   };
 }

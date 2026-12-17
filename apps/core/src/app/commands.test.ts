@@ -113,6 +113,22 @@ describe('commands: refusals', () => {
     }
   });
 
+  it('install, restart and update with an unloaded adapter → adapter-missing', async () => {
+    await h.insertInstance({ id: 'gone-one', name: 'gone-one', adapterId: 'gone-game', installedAt: null });
+    const install = await rejection(h.commands.install('gone-one', 'operator'));
+    expect(install.code).toBe('adapter-missing');
+
+    await h.commands.create({ name: 'fake-run', adapterId: 'fake-game' }, 'operator');
+    await h.drive();
+    await h.commands.start('fake-run', 'operator');
+    await h.drive();
+    await h.ctx.instances.update('fake-run', { adapterId: 'gone-game' });
+    const restart = await rejection(h.commands.restart('fake-run', 'operator'));
+    expect(restart.code).toBe('adapter-missing');
+    const update = await rejection(h.commands.update('fake-run', { memoryLimit: '2g' }, 'operator'));
+    expect(update.code).toBe('adapter-missing');
+  });
+
   it('purge with a wrong name → confirm-name', async () => {
     await h.insertInstance();
     const error = await rejection(h.commands.delete('plain-one', { purge: true, confirmName: 'nope' }, 'operator'));

@@ -36,6 +36,15 @@ export function createActivityStore(db: Kysely<DB>): ActivityStore {
     async list(filter: ActivityFilter = {}) {
       let query = db.selectFrom('activity').selectAll();
       if (filter.instanceId !== undefined) query = query.where('instance_id', '=', filter.instanceId);
+      if (filter.before !== undefined) {
+        const anchor = await db
+          .selectFrom('activity')
+          .select([sql<string>`at`.as('at'), sql<number>`rowid`.as('rowid')])
+          .where('id', '=', filter.before)
+          .executeTakeFirst();
+        if (!anchor) return [];
+        query = query.where(sql<boolean>`(at < ${anchor.at} or (at = ${anchor.at} and rowid < ${anchor.rowid}))`);
+      }
       query = query.orderBy('at', 'desc').orderBy(sql`rowid`, 'desc');
       if (filter.limit !== undefined) query = query.limit(filter.limit);
       return (await query.execute()).map(toEntry);
