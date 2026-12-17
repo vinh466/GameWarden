@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc -p packages/contracts && tsc -p apps/core",
     "lint": "eslint .",
-    "format:check": "prettier --check \"apps/**/*.{ts,js,json,md,yaml,yml}\" \"packages/**/*.{ts,js,json,md,yaml,yml}\" \"*.json\" \"*.js\" \"*.ts\" \"*.yaml\" .prettierrc.json",
+    "format:check": "prettier --check \"apps/**/*.{ts,js,json,md,yaml,yml}\" \"packages/**/*.{ts,js,json,md,yaml,yml}\" \"adapters/**/*.json\" \"*.json\" \"*.js\" \"*.ts\" \"*.yaml\" .prettierrc.json",
     "test": "vitest run --project unit",
     "test:docker": "vitest run --project docker --passWithNoTests",
     "gen": "node apps/core/src/gen.ts",
