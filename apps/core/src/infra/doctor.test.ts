@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { FakeClock } from '../../test/fake-clock.ts';
 import type { Check } from '../app/ports.ts';
 import {
   CORE_LABEL,
   DOCKER_DROPIN_DIR,
   DOCKER_SOCKET_FIX,
+  DOCKER_TIMEOUT_DETAIL,
+  DOCKER_TIMEOUT_MS,
   LIVE_RESTORE_FIX,
   STOP_TIMEOUT_FIX,
   createDoctor,
@@ -18,7 +21,7 @@ import type { ContainerSummary } from './docker/types.ts';
 
 const GiB = 1024 ** 3;
 
-function baseDeps(): DoctorDeps {
+function baseDeps(clock: FakeClock = new FakeClock()): DoctorDeps {
   return {
     docker: {
       ping: () => Promise.resolve(),
@@ -33,6 +36,7 @@ function baseDeps(): DoctorDeps {
         }),
       listContainers: () => Promise.resolve([]),
     },
+    clock,
     coreId: 'main',
     dataDir: '/data',
     maxStopTimeoutSec: 150,
@@ -169,18 +173,19 @@ describe('runDoctor', () => {
     expect(result.detail).toContain(DOCKER_DROPIN_DIR);
   });
 
-  it('docker-stop-timeout: the last TimeoutStopSec in name order wins', async () => {
+  it('docker-stop-timeout: the last TimeoutStopSec in file-name order wins across two files', async () => {
     const deps = baseDeps();
     deps.readDockerDropins = () =>
       Promise.resolve({
         kind: 'files',
         files: [
-          { name: '20-gw.conf', text: '[Service]\nTimeoutStopSec=180\n' },
-          { name: '10-old.conf', text: '[Service]\nTimeoutStopSec=90s\n' },
+          { name: '20-gw.conf', text: '[Service]\nTimeoutStopSec=90s\n' },
+          { name: '10-old.conf', text: '[Service]\nTimeoutStopSec=180\n' },
         ],
       });
     const result = await checkById(deps, 'docker-stop-timeout');
-    expect(result.status).toBe('ok');
+    expect(result.status).toBe('fail');
+    expect(result.detail).toContain('90s');
   });
 
   it('memory: ok when MemAvailable is at least 2 GiB', async () => {
@@ -240,6 +245,27 @@ describe('runDoctor', () => {
     const checks = await createDoctor(baseDeps()).run();
     expect(checks).toHaveLength(7);
     expect(checks.map((entry) => entry.id)).toContain('docker-stop-timeout');
+  });
+
+  it('every Docker call times out as a fail check after 5 s', async () => {
+    const clock = new FakeClock();
+    const deps = baseDeps(clock);
+    const never = (): Promise<never> => new Promise<never>(() => undefined);
+    deps.docker.ping = never;
+    deps.docker.version = never;
+    deps.docker.info = never;
+    deps.docker.listContainers = never;
+
+    const pending = runDoctor(deps);
+    clock.advance(DOCKER_TIMEOUT_MS);
+    const checks = await pending;
+
+    for (const id of ['docker-api', 'docker-socket', 'live-restore', 'core-id']) {
+      const result = checks.find((entry) => entry.id === id);
+      expect(result?.status).toBe('fail');
+      expect(result?.detail).toBe(DOCKER_TIMEOUT_DETAIL);
+    }
+    expect(DOCKER_TIMEOUT_DETAIL).toBe('Docker did not answer in 5 s');
   });
 });
 

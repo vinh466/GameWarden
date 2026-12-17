@@ -42,6 +42,7 @@ async function main(): Promise<void> {
   const app = buildServer({ config, access: () => access });
   let db: Kysely<DB> | undefined;
   let core: Core | undefined;
+  let doctor: ReturnType<typeof createDoctor> | undefined;
   let closing = false;
 
   async function shutdown(): Promise<void> {
@@ -100,9 +101,10 @@ async function main(): Promise<void> {
     const runtime = new DockerRuntime(dockerClient, {
       coreId: config.coreId,
     });
-    const doctor = createDoctor({
+    doctor = createDoctor({
       ...systemHostInputs,
       docker: dockerClient,
+      clock: systemClock,
       coreId: config.coreId,
       dataDir: config.dataDir,
       maxStopTimeoutSec: maxAdapterStopTimeout(adapters),
@@ -153,19 +155,6 @@ async function main(): Promise<void> {
     });
     await accessService.initialize();
     access = accessService;
-    // Host doctor never fails startup: one warn line per non-ok check, then Core keeps going (REQ-OPS-006).
-    for (const check of await doctor.run()) {
-      if (check.status === 'ok') continue;
-      app.log.warn(
-        {
-          check: check.id,
-          status: check.status,
-          detail: check.detail,
-          ...(check.fix === undefined ? {} : { fix: check.fix }),
-        },
-        'Host doctor check not ok',
-      );
-    }
     // Docker being down never fails startup: converge errors are logged and the 30 s sweep retries (lifecycle §8).
     await instanceCore.start();
   } catch (error) {
@@ -188,6 +177,28 @@ async function main(): Promise<void> {
   app.log.info(
     `GameWarden Core ${config.version} (${config.coreId}) listening on http://${config.bind}:${config.port}`,
   );
+  // The host doctor runs after listen, never awaited: one warn line per non-ok check and Core keeps serving.
+  if (doctor) {
+    void doctor
+      .run()
+      .then((checks) => {
+        for (const check of checks) {
+          if (check.status === 'ok') continue;
+          app.log.warn(
+            {
+              check: check.id,
+              status: check.status,
+              detail: check.detail,
+              ...(check.fix === undefined ? {} : { fix: check.fix }),
+            },
+            'Host doctor check not ok',
+          );
+        }
+      })
+      .catch((error: unknown) => {
+        app.log.warn({ err: error }, 'Host doctor failed');
+      });
+  }
 }
 
 try {

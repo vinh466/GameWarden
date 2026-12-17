@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import type { AdapterManifest } from '@gamewarden/contracts';
 
-import type { Check, CheckStatus, Doctor } from '../app/ports.ts';
+import type { Check, CheckStatus, Clock, Doctor } from '../app/ports.ts';
 import type { DockerClient } from './docker/types.ts';
 
 export const CORE_LABEL = 'io.github.vinh466.gamewarden.core';
@@ -14,6 +14,8 @@ export const DOCKER_DROPIN_DIR = '/host/docker.service.d';
 export const STOP_TIMEOUT_FIX = 'install the drop-in from images/palworld/extras/systemd/docker-timeout.conf';
 export const LIVE_RESTORE_FIX = 'set "live-restore": false in /etc/docker/daemon.json, restart Docker';
 export const DOCKER_SOCKET_FIX = 'add the docker group id as DOCKER_GID';
+export const DOCKER_TIMEOUT_MS = 5_000;
+export const DOCKER_TIMEOUT_DETAIL = 'Docker did not answer in 5 s';
 
 const MIN_MEMORY_BYTES = 2 * 1024 ** 3;
 const MIN_DISK_BYTES = 5 * 1024 ** 3;
@@ -25,6 +27,7 @@ export type DockerDropins = { kind: 'missing' } | { kind: 'files'; files: Array<
 
 export interface DoctorDeps {
   docker: DoctorDocker;
+  clock: Clock;
   coreId: string;
   dataDir: string;
   /** The largest adapter stop timeout in use, in seconds. */
@@ -34,12 +37,35 @@ export interface DoctorDeps {
   statfs: (path: string) => Promise<{ bavail: number; bsize: number }>;
 }
 
+class DockerTimeoutError extends Error {
+  constructor() {
+    super(DOCKER_TIMEOUT_DETAIL);
+    this.name = 'DockerTimeoutError';
+  }
+}
+
 function check(id: string, status: CheckStatus, detail: string, fix?: string): Check {
   return fix === undefined ? { id, status, detail } : { id, status, detail, fix };
 }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The M2-03 client's ping/version/info/listContainers take no `signal`, so bound each doctor call with a timer on the
+ * Clock port instead. The timer is cleared as soon as the call settles.
+ */
+function withDockerTimeout<T>(clock: Clock, promise: Promise<T>): Promise<T> {
+  let cancel: () => void = () => undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    cancel = clock.setTimer(new Date(clock.now().getTime() + DOCKER_TIMEOUT_MS), () => {
+      reject(new DockerTimeoutError());
+    });
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    cancel();
+  });
 }
 
 const UNIT_SECONDS: Record<string, number> = {
@@ -132,33 +158,38 @@ function apiAtLeast(version: string, minimum: string): boolean {
   return actual[0] > wanted[0] || (actual[0] === wanted[0] && actual[1] >= wanted[1]);
 }
 
-async function checkDockerApi(docker: DoctorDocker): Promise<Check> {
+async function checkDockerApi(deps: DoctorDeps): Promise<Check> {
   try {
-    const version = await docker.version();
+    const version = await withDockerTimeout(deps.clock, deps.docker.version());
     if (apiAtLeast(version.ApiVersion, DOCKER_API_MIN)) {
       return check('docker-api', 'ok', `Docker Engine API ${version.ApiVersion}`);
     }
     return check('docker-api', 'fail', `Docker Engine too old: ${version.ApiVersion}`);
   } catch (error) {
+    if (error instanceof DockerTimeoutError) return check('docker-api', 'fail', DOCKER_TIMEOUT_DETAIL);
     return check('docker-api', 'fail', `cannot read Docker API version: ${errorMessage(error)}`);
   }
 }
 
-async function checkDockerSocket(docker: DoctorDocker): Promise<Check> {
+async function checkDockerSocket(deps: DoctorDeps): Promise<Check> {
   try {
-    await docker.ping();
+    await withDockerTimeout(deps.clock, deps.docker.ping());
     return check('docker-socket', 'ok', 'ping ok');
   } catch (error) {
+    if (error instanceof DockerTimeoutError) {
+      return check('docker-socket', 'fail', DOCKER_TIMEOUT_DETAIL, DOCKER_SOCKET_FIX);
+    }
     return check('docker-socket', 'fail', errorMessage(error), DOCKER_SOCKET_FIX);
   }
 }
 
-async function checkLiveRestore(docker: DoctorDocker): Promise<Check> {
+async function checkLiveRestore(deps: DoctorDeps): Promise<Check> {
   try {
-    const info = await docker.info();
+    const info = await withDockerTimeout(deps.clock, deps.docker.info());
     if (!info.LiveRestoreEnabled) return check('live-restore', 'ok', 'live-restore is off');
     return check('live-restore', 'fail', 'live-restore is on', LIVE_RESTORE_FIX);
   } catch (error) {
+    if (error instanceof DockerTimeoutError) return check('live-restore', 'fail', DOCKER_TIMEOUT_DETAIL);
     return check('live-restore', 'fail', `cannot read Docker info: ${errorMessage(error)}`);
   }
 }
@@ -176,7 +207,7 @@ async function checkDockerStopTimeout(deps: DoctorDeps): Promise<Check> {
   }
 
   let raw: string | null = null;
-  for (const file of [...dropins.files].sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const file of [...dropins.files].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     const value = extractTimeoutStopSec(file.text);
     if (value !== null) raw = value;
   }
@@ -238,10 +269,13 @@ function stripSlash(name: string): string {
 
 async function checkCoreId(deps: DoctorDeps): Promise<Check> {
   try {
-    const containers = await deps.docker.listContainers({
-      all: true,
-      labels: { [CORE_LABEL]: deps.coreId },
-    });
+    const containers = await withDockerTimeout(
+      deps.clock,
+      deps.docker.listContainers({
+        all: true,
+        labels: { [CORE_LABEL]: deps.coreId },
+      }),
+    );
     const prefix = `gw-${deps.coreId}-`;
     const conflicts = containers.filter(
       (container) => !container.Names.some((name) => stripSlash(name).startsWith(prefix)),
@@ -261,6 +295,7 @@ async function checkCoreId(deps: DoctorDeps): Promise<Check> {
       `container ${names} has core label ${deps.coreId} but is not named ${prefix}*: two Cores may share an id`,
     );
   } catch (error) {
+    if (error instanceof DockerTimeoutError) return check('core-id', 'fail', DOCKER_TIMEOUT_DETAIL);
     return check('core-id', 'fail', `cannot list containers: ${errorMessage(error)}`);
   }
 }
@@ -268,9 +303,9 @@ async function checkCoreId(deps: DoctorDeps): Promise<Check> {
 /** Runs every host check; each row reports its own error rather than rejecting. */
 export async function runDoctor(deps: DoctorDeps): Promise<Check[]> {
   const [dockerApi, dockerSocket, liveRestore, stopTimeout, memory, disk, coreId] = await Promise.all([
-    checkDockerApi(deps.docker),
-    checkDockerSocket(deps.docker),
-    checkLiveRestore(deps.docker),
+    checkDockerApi(deps),
+    checkDockerSocket(deps),
+    checkLiveRestore(deps),
     checkDockerStopTimeout(deps),
     checkMemory(deps),
     checkDisk(deps),

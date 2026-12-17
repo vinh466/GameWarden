@@ -217,6 +217,7 @@ async function hostDoctorForConfig(config: Config): Promise<Doctor> {
   return createDoctor({
     ...systemHostInputs,
     docker: createDockerClient({ socketPath: config.dockerSocket }),
+    clock: systemClock,
     coreId: config.coreId,
     dataDir: config.dataDir,
     maxStopTimeoutSec: maxAdapterStopTimeout(adapters),

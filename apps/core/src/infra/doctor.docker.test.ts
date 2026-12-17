@@ -1,6 +1,7 @@
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 
+import { systemClock } from './clock.ts';
 import { createDockerClient } from './docker/client.ts';
 import { runDoctor, systemHostInputs } from './doctor.ts';
 
@@ -10,6 +11,7 @@ describe('doctor against the real Docker daemon', () => {
     const checks = await runDoctor({
       ...systemHostInputs,
       docker,
+      clock: systemClock,
       coreId: 'test-doctor-read',
       dataDir: tmpdir(),
       maxStopTimeoutSec: 150,
