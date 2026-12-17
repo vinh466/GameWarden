@@ -9,8 +9,16 @@ Docker's stop timeout. That folder must exist on the host: if it is missing, Doc
 the doctor reports the stop timeout as `unknown`. The drop-in from
 `images/palworld/extras/systemd/docker-timeout.conf` goes there.
 
-The commands below copy from a repository checkout under `deploy/`; with the GitHub Release assets, use the downloaded
-files instead.
+Release assets are flat and cannot start with a dot, so their names match the installed files; from a repository
+checkout use the `deploy/...` path instead:
+
+| Release asset | Installed path |
+| --- | --- |
+| `compose.yaml` | `/opt/gamewarden/compose.yaml` |
+| `env.example` | `/opt/gamewarden/.env.example` |
+| `compose.dev.yaml` | `/opt/gamewarden-dev/compose.yaml` |
+| `env.dev.example` | `/opt/gamewarden-dev/.env.example` |
+| `gamewarden-dev-pull.service`, `gamewarden-dev-pull.timer` | `/opt/gamewarden-dev/`, then `/etc/systemd/system/` |
 
 ## Prod stack
 
@@ -20,10 +28,23 @@ files instead.
    sudo install -d -o 1000 -g 1000 -m 700 /opt/gamewarden /opt/gamewarden/data
    ```
 
-2. Copy `deploy/compose.yaml` and `deploy/.env.example` into `/opt/gamewarden/`, then copy `.env.example` to `.env`:
+2. Copy the compose file and env example into `/opt/gamewarden/` as `compose.yaml` and `.env.example`. From the
+   release assets:
+
+   ```sh
+   sudo cp compose.yaml /opt/gamewarden/compose.yaml
+   sudo cp env.example /opt/gamewarden/.env.example
+   ```
+
+   From a repository checkout instead:
 
    ```sh
    sudo cp deploy/compose.yaml deploy/.env.example /opt/gamewarden/
+   ```
+
+   Then copy `.env.example` to `.env` and restrict it:
+
+   ```sh
    sudo cp /opt/gamewarden/.env.example /opt/gamewarden/.env
    sudo chmod 600 /opt/gamewarden/.env
    ```
@@ -52,14 +73,26 @@ files instead.
    sudo install -d -o 1000 -g 1000 -m 700 /opt/gamewarden-dev /opt/gamewarden-dev/data
    ```
 
-6. Copy `deploy/dev/compose.yaml`, `deploy/dev/.env.example`,
-   `deploy/dev/systemd/gamewarden-dev-pull.service` and `deploy/dev/systemd/gamewarden-dev-pull.timer` from the release
-   assets or a repository checkout (the commands below use a repository checkout) into `/opt/gamewarden-dev/`, then
-   copy `.env.example` to `.env`:
+6. Copy the dev compose, env example and two systemd units into `/opt/gamewarden-dev/` as `compose.yaml`,
+   `.env.example`, `gamewarden-dev-pull.service` and `gamewarden-dev-pull.timer`. From the release assets:
 
    ```sh
-   sudo cp deploy/dev/compose.yaml deploy/dev/.env.example \
-     deploy/dev/systemd/gamewarden-dev-pull.service deploy/dev/systemd/gamewarden-dev-pull.timer /opt/gamewarden-dev/
+   sudo cp compose.dev.yaml /opt/gamewarden-dev/compose.yaml
+   sudo cp env.dev.example /opt/gamewarden-dev/.env.example
+   sudo cp gamewarden-dev-pull.service gamewarden-dev-pull.timer /opt/gamewarden-dev/
+   ```
+
+   From a repository checkout instead:
+
+   ```sh
+   sudo cp deploy/dev/compose.yaml deploy/dev/.env.example /opt/gamewarden-dev/
+   sudo cp deploy/dev/systemd/gamewarden-dev-pull.service \
+     deploy/dev/systemd/gamewarden-dev-pull.timer /opt/gamewarden-dev/
+   ```
+
+   Then copy `.env.example` to `.env` and restrict it:
+
+   ```sh
    sudo cp /opt/gamewarden-dev/.env.example /opt/gamewarden-dev/.env
    sudo chmod 600 /opt/gamewarden-dev/.env
    ```
