@@ -3,21 +3,28 @@ import path from 'node:path';
 import type { Kysely } from 'kysely';
 
 import { AccessService, type AccessSettingsStore } from './app/access.ts';
-import { ActivityLog } from './app/activity.ts';
-import { EventBus } from './app/events.ts';
+import { createCore, type Core } from './app/core.ts';
 import { loadConfig } from './config.ts';
 import { buildServer } from './api/server.ts';
+import { loadAdapters } from './infra/adapters.ts';
 import { systemClock } from './infra/clock.ts';
+import { createDockerClient } from './infra/docker/client.ts';
+import { DockerRuntime } from './infra/docker/runtime.ts';
+import { createHostPortProbe } from './infra/host-ports.ts';
 import { openDb } from './infra/db/db.ts';
 import { migrateToLatest } from './infra/db/migrate.ts';
 import { createActivityStore } from './infra/db/repos/activity.ts';
+import { createInstanceStore } from './infra/db/repos/instances.ts';
+import { createJobStore } from './infra/db/repos/jobs.ts';
 import { createOperatorStore } from './infra/db/repos/operator.ts';
+import { createSecretStore } from './infra/db/repos/secrets.ts';
 import { createSessionStore } from './infra/db/repos/sessions.ts';
 import { deleteSetting, getSetting, setSetting } from './infra/db/repos/settings.ts';
 import { createTokenStore } from './infra/db/repos/tokens.ts';
 import type { DB } from './infra/db/schema.ts';
 import { snapshotBeforeMigrate } from './infra/db/snapshot.ts';
 import { randomId } from './infra/ids.ts';
+import { generateSecret } from './infra/secrets.ts';
 import {
   generateApiToken,
   generatePassword,
@@ -33,6 +40,7 @@ async function main(): Promise<void> {
   let access: AccessService | undefined;
   const app = buildServer({ config, access: () => access });
   let db: Kysely<DB> | undefined;
+  let core: Core | undefined;
   let closing = false;
 
   async function shutdown(): Promise<void> {
@@ -41,6 +49,8 @@ async function main(): Promise<void> {
     }
     closing = true;
     await app.close();
+    // Stops the reconciler, refuses new queue items, waits up to 10 s; never stops a game (REQ-LC-008).
+    await core?.stop();
     await db?.destroy();
     process.exit(0);
   }
@@ -70,12 +80,42 @@ async function main(): Promise<void> {
       set: (key, value) => setSetting(database, key, value),
       delete: (key) => deleteSetting(database, key),
     };
-    const activity = new ActivityLog({
-      store: createActivityStore(database),
-      events: new EventBus(),
+    // Read once, after migrations: the plans, the reconciler and the API all use this moment.
+    const coreStartedAt = systemClock.now();
+    const logger = {
+      warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message),
+      error: (fields: Record<string, unknown>, message: string) => app.log.error(fields, message),
+    };
+    const { adapters } = await loadAdapters({
+      builtinDir: config.adaptersDir,
+      localDir: path.join(config.dataDir, 'adapters'),
+    });
+    const runtime = new DockerRuntime(createDockerClient({ socketPath: config.dockerSocket }), {
+      coreId: config.coreId,
+    });
+    const instanceCore = createCore({
+      settings: {
+        gameBind: config.gameBind,
+        defaultMemoryLimit: config.defaultMemoryLimit,
+        publicHost: config.publicHost,
+      },
+      adapters,
+      stores: {
+        instances: createInstanceStore(database, systemClock),
+        secrets: createSecretStore(database),
+        jobs: createJobStore(database),
+        activity: createActivityStore(database),
+      },
+      runtime,
       clock: systemClock,
       newId: randomId,
+      generateSecret,
+      probe: createHostPortProbe(),
+      coreStartedAt,
+      logger,
     });
+    core = instanceCore;
+    const { activity } = instanceCore;
     const accessService = new AccessService({
       stores: {
         operator: createOperatorStore(database),
@@ -94,14 +134,13 @@ async function main(): Promise<void> {
         generatePassword,
       },
       clock: systemClock,
-      logger: {
-        warn: (fields, message) => app.log.warn(fields, message),
-        error: (fields, message) => app.log.error(fields, message),
-      },
+      logger,
       newId: randomId,
     });
     await accessService.initialize();
     access = accessService;
+    // Docker being down never fails startup: converge errors are logged and the 30 s sweep retries (lifecycle §8).
+    await instanceCore.start();
   } catch (error) {
     app.log.error({ err: error }, 'Database startup failed');
     await db?.destroy();

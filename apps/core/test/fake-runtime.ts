@@ -62,6 +62,8 @@ function timestamp(date: Date): string {
  *   rejects unless the container is running.
  * - `addForeignPort(port, protocol, holder)`: adds a non-fake-container holder to `usedHostPorts()`.
  * - `setImageLabels(image, labels)`: labels returned by `imageLabels(image)`; default `null`.
+ * - `endEvents(error?)`: ends every open `events()` stream; with `error` the stream throws it, otherwise it ends
+ *   normally. New streams open afterwards work as usual.
  * - `calls`: every NodeRuntime method call, as `{ method, args }`.
  */
 export class FakeRuntime implements NodeRuntime {
@@ -73,6 +75,7 @@ export class FakeRuntime implements NodeRuntime {
   private readonly execResults = new Map<string, ExecResult>();
   private readonly imageLabelMap = new Map<string, Record<string, string> | null>();
   private readonly eventListeners = new Set<(event: FakeRuntimeEvent) => void>();
+  private readonly eventEnders = new Set<(error?: Error) => void>();
   private readonly foreignPorts: Array<{ port: number; protocol: 'tcp' | 'udp'; holder: string }> = [];
   private startDelayMs = 0;
   private nextContainerId = 1;
@@ -254,6 +257,7 @@ export class FakeRuntime implements NodeRuntime {
     const queue: FakeRuntimeEvent[] = [];
     let wake: (() => void) | null = null;
     let closed = signal.aborted;
+    let failure: Error | undefined;
     const notify = () => {
       if (wake) {
         const resolve = wake;
@@ -265,8 +269,15 @@ export class FakeRuntime implements NodeRuntime {
       queue.push(event);
       notify();
     };
+    const end = (error?: Error) => {
+      failure = error;
+      closed = true;
+      cleanup();
+      notify();
+    };
     const cleanup = () => {
       this.eventListeners.delete(listener);
+      this.eventEnders.delete(end);
       signal.removeEventListener('abort', onAbort);
     };
     const onAbort = () => {
@@ -275,6 +286,7 @@ export class FakeRuntime implements NodeRuntime {
       notify();
     };
     this.eventListeners.add(listener);
+    this.eventEnders.add(end);
     if (!signal.aborted) signal.addEventListener('abort', onAbort, { once: true });
     const iterator: AsyncIterator<FakeRuntimeEvent> = {
       async next(): Promise<IteratorResult<FakeRuntimeEvent>> {
@@ -283,6 +295,11 @@ export class FakeRuntime implements NodeRuntime {
           if (event !== undefined) return { value: event, done: false };
           if (closed) {
             cleanup();
+            if (failure) {
+              const error = failure;
+              failure = undefined;
+              throw error;
+            }
             return { value: undefined, done: true };
           }
           await new Promise<void>((resolve) => {
@@ -323,6 +340,10 @@ export class FakeRuntime implements NodeRuntime {
     container.finishedAt = this.clock.now();
     this.notifyLogWaiters(container);
     this.emit(instanceId, 'die');
+  }
+
+  endEvents(error?: Error): void {
+    for (const end of [...this.eventEnders]) end(error);
   }
 
   setHealth(instanceId: string, health: Health): void {

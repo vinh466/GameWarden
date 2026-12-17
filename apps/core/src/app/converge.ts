@@ -81,11 +81,15 @@ async function convergeOnce(ctx: AppContext, instanceId: string): Promise<void> 
     specHash: specHash(spec),
   });
 
+  ctx.onPlan?.(instanceId, action, ctx.clock.now());
+
   switch (action.kind) {
     case 'none':
       return;
     case 'start': {
+      const recovering = isRecovery(ctx, instance, container);
       const job = await runJobNow(ctx, instanceId, 'start', SYSTEM, startPlan(ctx, instanceId, adapter));
+      if (recovering && job.state === 'succeeded') await recordRecovered(ctx, instanceId, container);
       if (job.state === 'failed') await onStartFailed(ctx, instance, adapter, job);
       return;
     }
@@ -105,6 +109,30 @@ async function convergeOnce(ctx: AppContext, instanceId: string): Promise<void> 
       await storeCrashRecord(ctx, instanceId, resetCrashes(toCrashRecord(instance)));
       return;
   }
+}
+
+/**
+ * A P11 start of a container that exited before this Core run and that Core had not seen exit: a host or Core
+ * restart took the game down (REQ-LC-009).
+ */
+function isRecovery(ctx: AppContext, instance: InstanceRecord, container: ContainerInfo | null): boolean {
+  if (ctx.recovered.has(instance.id) || container?.finishedAt == null) return false;
+  if (container.status !== 'exited' && container.status !== 'dead') return false;
+  const finished = container.finishedAt.getTime();
+  return (
+    finished < ctx.coreStartedAt.getTime() && (instance.lastExitAt === null || finished > instance.lastExitAt.getTime())
+  );
+}
+
+async function recordRecovered(ctx: AppContext, instanceId: string, container: ContainerInfo | null): Promise<void> {
+  ctx.recovered.add(instanceId);
+  await ctx.activity.record({
+    actor: SYSTEM,
+    action: 'instance.recovered',
+    instanceId,
+    result: 'ok',
+    details: { exitCode: container?.exitCode ?? null, finishedAt: container?.finishedAt?.toISOString() ?? null },
+  });
 }
 
 function crashPatch(record: CrashRecord): InstancePatch {

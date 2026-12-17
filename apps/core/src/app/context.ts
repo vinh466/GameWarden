@@ -1,5 +1,6 @@
 import type { AdapterManifest, InstanceSummary } from '@gamewarden/contracts';
 
+import type { ConvergeAction } from '../domain/converge.ts';
 import { deriveState } from '../domain/state.ts';
 import { registerSecret } from '../shared/redact.ts';
 import type { ActivityLog } from './activity.ts';
@@ -49,15 +50,19 @@ export interface AppDeps {
   /** Core's start time: exits before it are never counted as crashes (lifecycle §4, P9). */
   coreStartedAt: Date;
   logger?: Logger;
+  /** Told every plan the converge executor made (the reconciler keeps `lastPlan` from it). */
+  onPlan?: (instanceId: string, action: ConvergeAction, at: Date) => void;
 }
 
 export interface AppContext extends AppDeps {
   /** One pending `wait` timer per instance (lifecycle §6); a newer one replaces it. */
   timers: Map<string, () => void>;
+  /** Instances whose `instance.recovered` was already written in this Core run. */
+  recovered: Set<string>;
 }
 
 export function createContext(deps: AppDeps): AppContext {
-  return { ...deps, timers: new Map() };
+  return { ...deps, timers: new Map(), recovered: new Set() };
 }
 
 export function requireAdapter(ctx: AppContext, adapterId: string): AdapterManifest {
