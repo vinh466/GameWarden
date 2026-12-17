@@ -1,5 +1,15 @@
-import { createContext, createElement, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
+import { ApiError } from '../api/client.ts';
 import { en, type Dictionary } from './en.ts';
 import { vi } from './vi.ts';
 
@@ -45,6 +55,14 @@ export function errorKey(code: string): TranslationKey | undefined {
   return key in en ? (key as TranslationKey) : undefined;
 }
 
+export function errorText(t: TFunction, err: unknown): string {
+  if (err instanceof ApiError) {
+    const key = errorKey(err.code);
+    return key === undefined ? err.message : t(key);
+  }
+  return t('error.internal');
+}
+
 export interface I18nValue {
   language: Language;
   setLanguage: (language: Language) => void;
@@ -63,6 +81,9 @@ export function I18nProvider({ children }: { children: ReactNode }): ReactNode {
       // Storage may be unavailable; the switch still works for this page.
     }
   }, []);
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.lang = language;
+  }, [language]);
   const value = useMemo<I18nValue>(
     () => ({ language, setLanguage, t: createTranslator(language) }),
     [language, setLanguage],

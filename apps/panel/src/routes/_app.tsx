@@ -25,7 +25,8 @@ function AppLayout() {
               onClick={() => setOpened((value) => !value)}
               hiddenFrom="sm"
               size="sm"
-              aria-label={t('nav.menu')}
+              aria-expanded={opened}
+              aria-label={t('nav.toggle')}
             />
             <Text fw={700}>{t('app.name')}</Text>
           </Group>

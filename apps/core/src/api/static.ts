@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
@@ -28,6 +28,7 @@ function isMcpPath(url: string): boolean {
 
 export function registerStatic(app: FastifyInstance, panelDist: string = PANEL_DIST): void {
   const hasDist = existsSync(join(panelDist, 'index.html'));
+  const assetsDir = `${join(panelDist, 'assets')}${sep}`;
 
   if (hasDist) {
     // @fastify/static has no route config option; the access onRoute hook marks these non-/api, non-/mcp routes public.
@@ -36,6 +37,11 @@ export function registerStatic(app: FastifyInstance, panelDist: string = PANEL_D
       prefix: '/',
       wildcard: true,
       allowedPath: (_pathName, _root, request) => !isApiPath(request.url) && !isMcpPath(request.url),
+      setHeaders: (reply, filePath) => {
+        if (filePath.startsWith(assetsDir)) {
+          reply.header('cache-control', 'public, max-age=31536000, immutable');
+        }
+      },
     });
   }
 

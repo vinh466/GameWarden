@@ -126,9 +126,16 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          patterns: ['**/apps/core/**', '@gamewarden/core', '@gamewarden/core/*'],
+          patterns: [
+            '**/apps/core/**',
+            '@gamewarden/core',
+            '@gamewarden/core/*',
+            '**/packages/contracts/**',
+            '**/core/src/**',
+          ],
         },
       ],
+      '@typescript-eslint/no-import-type-side-effects': 'error',
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import apiContract from '../../../../docs/architecture/contracts/api.md?raw';
+import { ApiError } from '../api/client.ts';
 import { en } from './en.ts';
-import { createTranslator, resolveLanguage } from './index.ts';
+import { createTranslator, errorText, resolveLanguage } from './index.ts';
 import { vi } from './vi.ts';
 
 function errorCodesFromApiDoc(markdown: string): string[] {
@@ -57,5 +58,13 @@ describe('i18n', () => {
       expect(enMessages[key], key).toBeTruthy();
       expect(vi[key as keyof typeof vi], key).toBeTruthy();
     }
+  });
+
+  it('turns errors into localized text, keeping the server message for an unknown code', () => {
+    const t = createTranslator('en');
+
+    expect(errorText(t, new ApiError('not-found', 'Server text', undefined))).toBe(t('error.not-found'));
+    expect(errorText(t, new ApiError('brand-new-code', 'Server explains it', undefined))).toBe('Server explains it');
+    expect(errorText(t, new TypeError('Failed to fetch'))).toBe(t('error.internal'));
   });
 });

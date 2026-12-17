@@ -7,6 +7,7 @@ export function LanguageSwitch() {
   return (
     <SegmentedControl
       size="xs"
+      aria-label={t('language.label')}
       value={language}
       onChange={(value) => {
         if (value === 'en' || value === 'vi') setLanguage(value);

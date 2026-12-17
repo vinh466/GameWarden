@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { ApiError, apiErrorFromResponse, parseApiError, shouldRedirectToLogin, urlPathname } from './client.ts';
+import {
+  ApiError,
+  apiErrorFromResponse,
+  loginRedirectUrl,
+  parseApiError,
+  shouldRedirectToLogin,
+  urlPathname,
+} from './client.ts';
 
 describe('API client errors', () => {
   it('parses code, message and details from the error body', async () => {
@@ -38,6 +45,13 @@ describe('API client errors', () => {
 describe('401 redirect', () => {
   it('redirects from a normal page on a normal request', () => {
     expect(shouldRedirectToLogin('/api/v1/instances', '/instances/palworld-main')).toBe(true);
+  });
+
+  it('keeps the current path and search as the encoded next parameter', () => {
+    expect(loginRedirectUrl('/instances/palworld-main', '?tab=console')).toBe(
+      '/login?next=%2Finstances%2Fpalworld-main%3Ftab%3Dconsole',
+    );
+    expect(loginRedirectUrl('/', '')).toBe('/login?next=%2F');
   });
 
   it('never redirects auth login, setup or auth me requests', () => {

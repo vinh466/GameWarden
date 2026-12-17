@@ -57,13 +57,17 @@ export function shouldRedirectToLogin(requestPath: string, currentPath: string):
   return true;
 }
 
+export function loginRedirectUrl(pathname: string, search: string): string {
+  return `/login?next=${encodeURIComponent(`${pathname}${search}`)}`;
+}
+
 const errorMiddleware: Middleware = {
   async onResponse({ request, response }) {
     if (response.ok) return undefined;
     const error = await apiErrorFromResponse(response);
     if (response.status === 401 && typeof window !== 'undefined') {
       if (shouldRedirectToLogin(urlPathname(request.url), window.location.pathname)) {
-        window.location.assign('/login');
+        window.location.assign(loginRedirectUrl(window.location.pathname, window.location.search));
       }
     }
     throw error;

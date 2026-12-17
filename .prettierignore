@@ -2,7 +2,7 @@ docs/
 archive/
 images/
 spikes/
-scripts/
+/scripts/
 .claude/
 .worktrees/
 .orchestrator/

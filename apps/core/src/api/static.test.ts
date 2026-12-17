@@ -67,4 +67,20 @@ describe('static panel serving', () => {
     expect(response.headers['content-type']).toContain('application/json');
     expect(response.json<ErrorBody>().error.code).toBe('not-found');
   });
+
+  it('caches hashed assets immutably and keeps HTML revalidating with an ETag', async () => {
+    const server = makeServer();
+
+    const asset = await server.inject({ method: 'GET', url: '/assets/app.js' });
+    expect(asset.statusCode).toBe(200);
+    expect(asset.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(asset.headers.etag).toBeTruthy();
+
+    for (const url of ['/', '/jobs']) {
+      const page = await server.inject({ method: 'GET', url });
+      expect(page.statusCode, url).toBe(200);
+      expect(page.headers['cache-control'], url).toBe('public, max-age=0');
+      expect(page.headers.etag, url).toBeTruthy();
+    }
+  });
 });
