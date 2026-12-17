@@ -59,17 +59,19 @@ counts (it was missed once, 2026-12-17).
 4. **Verify** in the worktree, never trusting the report alone: `.orchestrator/report.md` says `done`;
    `pnpm install --frozen-lockfile && pnpm check` (and `pnpm test:docker` when the packet says so) pass; the diff
    (`git diff --stat origin/main...HEAD`) stays inside the packet's **Paths**; no new dependency outside ADR-0012.
-5. **Review** per Routing, against the packet's Spec and Tests and the [reviewing](implementing.md#reviewing-a-packet)
+5. **Fail first**: for a fix round of a bug, put the old file back for a moment and see the new test fail, then
+   restore it (the M2-05 queue race test was checked this way).
+6. **Review** per Routing, against the packet's Spec and Tests and the [reviewing](implementing.md#reviewing-a-packet)
    checklist. Findings go into a fix brief (`.orchestrator/briefs/<id>-fix<n>.md`: only the findings, each with file,
    problem and expected behaviour) and back to step 3.
-6. **Ship**: merge `origin/main` into the branch; add one commit that sets the packet's state to `done (date)` in the
+7. **Ship**: merge `origin/main` into the branch; add one commit that sets the packet's state to `done (date)` in the
    milestone `plan.md` and appends the report's log entry (with worker, model and rounds) to `log.md`; push; open
    the PR with the report as body (PR template fields); then `scripts/orchestrator/ship.sh <pr>`, which waits for
    the checks and squash-merges only when every check passed (it also removes the local branch and its worktree).
    Never chain a merge after a pipe: on 2026-12-17 `gh pr checks … | awk … && gh pr merge` merged PR #36 with a
    failed check, because the pipe's exit code was awk's. Update the ledger. Ship one packet at a time, so the plan and log never
    conflict.
-7. **Blocked** report: read the blocker. If the spec answers it, write the ruling into `{{EXTRA}}` and re-dispatch; if
+8. **Blocked** report: read the blocker. If the spec answers it, write the ruling into `{{EXTRA}}` and re-dispatch; if
    it needs the owner (a contract, a dependency, a requirement), stop that packet and ask; others continue.
 
 ## Merging
