@@ -97,7 +97,8 @@ export function createCore(deps: CoreDeps): Core {
     onPlan: (instanceId, action, at) => lateReconciler.current?.recordPlan(instanceId, action, at),
   });
   attachConverge(ctx);
-  const created = createReconciler(ctx);
+  const commands = createCommands(ctx);
+  const created = createReconciler(ctx, { stopInstance: (instanceId) => commands.stop(instanceId, 'system') });
   lateReconciler.current = created;
   const consoleService = createConsole(
     ctx,
@@ -105,7 +106,7 @@ export function createCore(deps: CoreDeps): Core {
   );
 
   return {
-    commands: createCommands(ctx),
+    commands,
     reconciler: created,
     events,
     activity,

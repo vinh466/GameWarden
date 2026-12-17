@@ -162,6 +162,7 @@ export const en = {
   'instance.deletedHint': 'This server no longer exists.',
   'instance.game': 'Game',
   'instance.health': 'Health',
+  'instance.autoStopAt': 'Stops automatically at {time}',
   'instance.healthy': 'Healthy',
   'instance.image': 'Image',
   'instance.installedAt': 'Installed at',

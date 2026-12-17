@@ -26,7 +26,7 @@ export interface CoreHarness {
   jobs: JobStore;
   activity: ActivityStore;
   /** A new Core on the same database, runtime and clock (as after a Core restart). */
-  newCore(coreStartedAt?: Date, options?: { consoleRingSize?: number }): Core;
+  newCore(coreStartedAt?: Date, options?: { consoleRingSize?: number; autoStopHours?: number }): Core;
   /** Inserts the installed instance `plain-one`, desired `running`. */
   insertRunning(): Promise<void>;
   /** Stops every Core (running the clock until the 10 s wait is over) and removes the database. */
@@ -52,7 +52,12 @@ export async function createCoreHarness(): Promise<CoreHarness> {
     activity,
     newCore(coreStartedAt = clock.now(), options = {}) {
       const core = createCore({
-        settings: { gameBind: '0.0.0.0', defaultMemoryLimit: '', publicHost: 'play.example' },
+        settings: {
+          gameBind: '0.0.0.0',
+          defaultMemoryLimit: '',
+          publicHost: 'play.example',
+          ...(options.autoStopHours === undefined ? {} : { autoStopHours: options.autoStopHours }),
+        },
         adapters,
         stores: { instances, secrets: createSecretStore(db), jobs, activity },
         runtime,

@@ -13,6 +13,7 @@ import { createDockerClient } from './infra/docker/client.ts';
 import { createDoctor, maxAdapterStopTimeout, systemHostInputs } from './infra/doctor.ts';
 import { openDb } from './infra/db/db.ts';
 import { migrateToLatest } from './infra/db/migrate.ts';
+import { createInstanceStore } from './infra/db/repos/instances.ts';
 import { createActivityStore } from './infra/db/repos/activity.ts';
 import { createOperatorStore } from './infra/db/repos/operator.ts';
 import { createSessionStore } from './infra/db/repos/sessions.ts';
@@ -221,6 +222,16 @@ async function hostDoctorForConfig(config: Config): Promise<Doctor> {
     coreId: config.coreId,
     dataDir: config.dataDir,
     maxStopTimeoutSec: maxAdapterStopTimeout(adapters),
+    instanceIds: async () => {
+      const file = path.join(config.dataDir, 'core.db');
+      if (!existsSync(file)) return [];
+      const database = openDb(file);
+      try {
+        return (await createInstanceStore(database, systemClock).list()).map((row) => row.id);
+      } finally {
+        await database.destroy();
+      }
+    },
   });
 }
 

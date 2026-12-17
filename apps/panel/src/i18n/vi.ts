@@ -165,6 +165,7 @@ export const vi: Dictionary = {
   'instance.deletedHint': 'Máy chủ này không còn tồn tại.',
   'instance.game': 'Game',
   'instance.health': 'Tình trạng',
+  'instance.autoStopAt': 'Tự động dừng lúc {time}',
   'instance.healthy': 'Khỏe mạnh',
   'instance.image': 'Image',
   'instance.installedAt': 'Cài đặt lúc',

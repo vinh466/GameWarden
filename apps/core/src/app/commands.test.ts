@@ -80,6 +80,17 @@ describe('commands: create', () => {
     expect(error.code).toBe('name-taken');
   });
 
+  it('REQ-OPS-007: a container or volume of this Core id without a row → name-taken, nothing created', async () => {
+    h.runtime.addOrphanResource('volume', 'pal-one');
+    const error = await rejection(h.commands.create({ name: 'pal-one', adapterId: 'palworld' }, 'operator'));
+    expect(error.code).toBe('name-taken');
+    expect(error.details).toMatchObject({ kind: 'volume' });
+    expect(await h.ctx.instances.list()).toHaveLength(0);
+    expect(h.runtime.calls.some((call) => call.method === 'ensure')).toBe(false);
+    // Another name is not affected.
+    await h.commands.create({ name: 'pal-two', adapterId: 'palworld' }, 'operator');
+  });
+
   it('inserts a not-installed instance, queues install and records activity', async () => {
     const { instance, jobId } = await h.commands.create(
       { name: 'pal-one', adapterId: 'palworld', settings: { maxPlayers: 4 } },

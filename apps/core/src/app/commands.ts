@@ -92,6 +92,15 @@ export function createCommands(ctx: AppContext) {
     if (await ctx.instances.get(input.name)) {
       throw new AppError('name-taken', `An instance named "${input.name}" already exists`);
     }
+    // Resources of this Core id without a row (a lost database, a shared id): never mount or recreate them.
+    const leftover = (await ctx.runtime.ownedResources()).find((resource) => resource.instanceId === input.name);
+    if (leftover) {
+      throw new AppError(
+        'name-taken',
+        `A ${leftover.kind} "${leftover.name}" of this Core already exists without an instance; remove it or pick another name`,
+        { kind: leftover.kind, resource: leftover.name },
+      );
+    }
     const settings = validateSettings(adapter, input.settings);
     const secretKeys = new Set(adapter.secrets.map((secret) => secret.key));
     for (const [key, value] of Object.entries(input.secrets ?? {})) {

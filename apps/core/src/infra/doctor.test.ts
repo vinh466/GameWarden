@@ -35,7 +35,9 @@ function baseDeps(clock: FakeClock = new FakeClock()): DoctorDeps {
           MemTotal: 8 * GiB,
         }),
       listContainers: () => Promise.resolve([]),
+      listVolumes: () => Promise.resolve([]),
     },
+    instanceIds: () => Promise.resolve([]),
     clock,
     coreId: 'main',
     dataDir: '/data',
@@ -67,6 +69,37 @@ function container(name: string): ContainerSummary {
   };
 }
 
+describe('orphan-resources (REQ-OPS-007)', () => {
+  const instanceLabel = 'io.github.vinh466.gamewarden.instance';
+
+  it('fail names a container and a volume of this Core id whose instance has no row', async () => {
+    const deps = baseDeps();
+    deps.instanceIds = () => Promise.resolve(['kept']);
+    deps.docker.listContainers = () =>
+      Promise.resolve([
+        { ...container('gw-main-kept'), Labels: { [CORE_LABEL]: 'main', [instanceLabel]: 'kept' } },
+        { ...container('gw-main-lost'), Labels: { [CORE_LABEL]: 'main', [instanceLabel]: 'lost' } },
+      ]);
+    deps.docker.listVolumes = () =>
+      Promise.resolve([{ name: 'gw-main-lost-data', labels: { [CORE_LABEL]: 'main', [instanceLabel]: 'lost' } }]);
+    const result = await checkById(deps, 'orphan-resources');
+    expect(result.status).toBe('fail');
+    expect(result.detail).toContain('container gw-main-lost');
+    expect(result.detail).toContain('volume gw-main-lost-data');
+    expect(result.detail).not.toContain('gw-main-kept');
+  });
+
+  it('ok when every labelled resource has a row; warn when the instance list is unavailable', async () => {
+    const deps = baseDeps();
+    deps.instanceIds = () => Promise.resolve(['kept']);
+    deps.docker.listContainers = () =>
+      Promise.resolve([{ ...container('gw-main-kept'), Labels: { [CORE_LABEL]: 'main', [instanceLabel]: 'kept' } }]);
+    expect((await checkById(deps, 'orphan-resources')).status).toBe('ok');
+    delete deps.instanceIds;
+    expect((await checkById(deps, 'orphan-resources')).status).toBe('warn');
+  });
+});
+
 describe('runDoctor', () => {
   it('returns every check in the table order, all ok with safe inputs', async () => {
     const checks = await runDoctor(baseDeps());
@@ -78,6 +111,7 @@ describe('runDoctor', () => {
       'memory',
       'disk',
       'core-id',
+      'orphan-resources',
     ]);
     expect(checks.every((entry) => entry.status === 'ok')).toBe(true);
   });
@@ -229,7 +263,7 @@ describe('runDoctor', () => {
     };
     const result = await checkById(deps, 'core-id');
     expect(result.status).toBe('ok');
-    expect(seen).toEqual([{ [CORE_LABEL]: 'main' }]);
+    expect(seen).toContainEqual({ [CORE_LABEL]: 'main' });
   });
 
   it('core-id: warn when a container with the core id label has another name', async () => {
@@ -243,7 +277,7 @@ describe('runDoctor', () => {
 
   it('createDoctor implements the Doctor port with the same checks', async () => {
     const checks = await createDoctor(baseDeps()).run();
-    expect(checks).toHaveLength(7);
+    expect(checks).toHaveLength(8);
     expect(checks.map((entry) => entry.id)).toContain('docker-stop-timeout');
   });
 
@@ -255,12 +289,13 @@ describe('runDoctor', () => {
     deps.docker.version = never;
     deps.docker.info = never;
     deps.docker.listContainers = never;
+    deps.docker.listVolumes = never;
 
     const pending = runDoctor(deps);
     clock.advance(DOCKER_TIMEOUT_MS);
     const checks = await pending;
 
-    for (const id of ['docker-api', 'docker-socket', 'live-restore', 'core-id']) {
+    for (const id of ['docker-api', 'docker-socket', 'live-restore', 'core-id', 'orphan-resources']) {
       const result = checks.find((entry) => entry.id === id);
       expect(result?.status).toBe('fail');
       expect(result?.detail).toBe(DOCKER_TIMEOUT_DETAIL);

@@ -110,4 +110,40 @@ describe('two Cores against real Docker', { timeout: 120_000 }, () => {
       volumeB,
     );
   });
+
+  it('a Core with the same id and a lost database refuses the name: the running container is not touched', async () => {
+    const coreA = await startCore();
+    processes.push(coreA);
+    const name = 'orphan-one';
+    const created = await coreA.post<CreateInstanceResponse>('/api/v1/instances', {
+      name,
+      adapterId: 'fake-game',
+      startAfterInstall: true,
+    });
+    const id = created.instance.id;
+    await until(
+      'the instance to be running',
+      async () => {
+        const { instance } = await coreA.get<InstanceDetailResponse>(`/api/v1/instances/${id}`);
+        return instance.state === 'running' && instance.activeJob === null ? instance : undefined;
+      },
+      60_000,
+    );
+    const container = `gw-${coreA.coreId}-${id}`;
+    const before = await docker.inspectContainer(container);
+
+    // The same Core id with an empty data folder: the container and volume have no row there.
+    const lost = await startCore({ coreId: coreA.coreId });
+    processes.push(lost);
+    const refused = await lost.request('POST', '/api/v1/instances', { name, adapterId: 'fake-game' });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ error: { code: 'name-taken' } });
+    const doctor = await lost.get<Array<{ id: string; status: string }>>('/api/v1/debug/doctor');
+    expect(doctor.find((check) => check.id === 'orphan-resources')?.status).toBe('fail');
+
+    const after = await docker.inspectContainer(container);
+    expect(after.State.Running).toBe(true);
+    expect(after.Id).toBe(before.Id);
+    expect(after.State.StartedAt).toBe(before.State.StartedAt);
+  });
 });

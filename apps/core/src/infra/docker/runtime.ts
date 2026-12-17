@@ -1,13 +1,12 @@
 // DockerRuntime: implements app's NodeRuntime port with Core-id labels and names on the Docker Engine API.
-import type { ExecResult, LogLine, NodeRuntime, RuntimeInstance } from '../../app/ports.ts';
+import type { ExecResult, LogLine, NodeRuntime, OwnedResource, RuntimeInstance } from '../../app/ports.ts';
 import { specHash } from '../../domain/spec-hash.ts';
 import type { ContainerInfo, ContainerSpec, ContainerStatus, Health } from '../../domain/types.ts';
 import { isNotFound } from './client.ts';
+import { CORE_LABEL, INSTANCE_LABEL, listOwnedResources } from './owned.ts';
 import type { ContainerCreateBody, ContainerInspect, DockerClient, LogsOptions, PortBindings } from './types.ts';
 
 const PREFIX = 'io.github.vinh466.gamewarden';
-const CORE_LABEL = `${PREFIX}.core`;
-const INSTANCE_LABEL = `${PREFIX}.instance`;
 const MANAGED_LABEL = `${PREFIX}.managed`;
 const SPEC_HASH_LABEL = `${PREFIX}.spec-hash`;
 
@@ -245,6 +244,10 @@ export class DockerRuntime implements NodeRuntime {
     }
   }
 
+  ownedResources(): Promise<OwnedResource[]> {
+    return listOwnedResources(this.client, this.coreId);
+  }
+
   async usedHostPorts(): Promise<UsedHostPort[]> {
     const summaries = await this.client.listContainers({ all: true, labels: {} });
     const ports: UsedHostPort[] = [];
@@ -345,6 +348,8 @@ export class DockerRuntime implements NodeRuntime {
           Target: volume.mountPath,
         })),
         Memory: spec.memoryLimitBytes ?? 0,
+        // Without it Docker adds as much swap again as the limit.
+        MemorySwap: spec.memoryLimitBytes ?? 0,
         RestartPolicy: { Name: 'no' },
         LogConfig: { Type: 'json-file', Config: { 'max-size': '10m', 'max-file': '3' } },
       },

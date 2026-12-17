@@ -28,6 +28,8 @@ export interface AppSettings {
   gameBind: string;
   /** `GW_DEFAULT_MEMORY_LIMIT`; empty means none. */
   defaultMemoryLimit: string;
+  /** `GW_AUTO_STOP_HOURS`; 0 or missing means off. */
+  autoStopHours?: number;
   /** `GW_PUBLIC_HOST`; empty means the connect address is unknown. */
   publicHost: string;
 }

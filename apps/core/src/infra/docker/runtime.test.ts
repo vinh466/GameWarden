@@ -45,6 +45,41 @@ describe('toDockerSince', () => {
   });
 });
 
+describe('DockerRuntime.ensure memory limit (REQ-OPS-007)', () => {
+  const spec = (memoryLimitBytes: number | null) => ({
+    image: 'img:1',
+    env: {},
+    ports: [],
+    volumes: [],
+    memoryLimitBytes,
+    stopTimeoutSec: 10,
+    labels: {},
+  });
+
+  async function createdBody(memoryLimitBytes: number | null): Promise<Record<string, unknown>> {
+    let body: Record<string, unknown> = {};
+    const client = {
+      inspectContainer: () => Promise.reject(new DockerError(404, 'No such container')),
+      listVolumes: () => Promise.resolve([]),
+      createContainer: (_name: string, created: Record<string, unknown>) => {
+        body = created;
+        return Promise.resolve();
+      },
+    } as unknown as DockerClient;
+    await new DockerRuntime(client, { coreId: 'core-a' }).ensure('one', spec(memoryLimitBytes));
+    return body.HostConfig as Record<string, unknown>;
+  }
+
+  it('MemorySwap equals Memory when a limit is set, so swap adds nothing', async () => {
+    const gib = 1024 ** 3;
+    expect(await createdBody(6 * gib)).toMatchObject({ Memory: 6 * gib, MemorySwap: 6 * gib });
+  });
+
+  it('no limit leaves both at 0 (unlimited)', async () => {
+    expect(await createdBody(null)).toMatchObject({ Memory: 0, MemorySwap: 0 });
+  });
+});
+
 describe('DockerRuntime.inspect', () => {
   const coreLabel = 'io.github.vinh466.gamewarden.core';
   const instanceLabel = 'io.github.vinh466.gamewarden.instance';

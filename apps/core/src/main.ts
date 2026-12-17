@@ -124,11 +124,13 @@ async function main(): Promise<void> {
       coreId: config.coreId,
       dataDir: config.dataDir,
       maxStopTimeoutSec: maxAdapterStopTimeout(adapters),
+      instanceIds: async () => (await createInstanceStore(database, systemClock).list()).map((row) => row.id),
     });
     const instanceCore = createCore({
       settings: {
         gameBind: config.gameBind,
         defaultMemoryLimit: config.defaultMemoryLimit,
+        autoStopHours: config.autoStopHours,
         publicHost: config.publicHost,
       },
       adapters,
