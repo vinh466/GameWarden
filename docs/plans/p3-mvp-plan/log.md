@@ -17,3 +17,14 @@ Append-only. Newest last.
   `node:26-trixie-slim` digest. Agent proposals marked `[A]` in the specs: Core port 8380 (dev 8381), host networking
   for Core, crash and install timings, ring sizes, the Palworld adapter's default player count and join password
   length, the doctor's thresholds, the dev stack's pull interval and auto-stop. Written by the master, no worker.
+- **2026-12-17.** Owner: "bạn có thể setup bạn tự orchestrator luôn k, hay có skill orchestrator nào học đc k, tôi
+  muốn bạn có thể dùng trực tiesp opencode để worker lun, bạn sẽ biets được lúc nào spawn worker opencde hay
+  Claudecode" ("can you set yourself up as the orchestrator, or is there an orchestrator skill to learn from; I want
+  you to use opencode directly as workers, and know when to spawn an opencode or a Claude Code worker"). Agent: the
+  [orchestrating guide](../../guides/orchestrating.md), the `orchestrate` skill, `opencode.json` (agent `gw-worker`),
+  `scripts/orchestrator/`. Learned from superpowers' `subagent-driven-development` skill (MIT, version 7.1.0, the
+  owner's opencode plugin cache). Checked with opencode 2.5.1 on the dev machine: `opencode run` works headless
+  (a read-only run in 8 s); session ids must start with `ses`; a named session continues across runs; permission
+  rules use the action `shell` (not `bash`): with it, `gh` and `--remove-orphans` were refused and `git status`
+  allowed. Routing (agent decision, reversible): risk high → Claude Code worker on `sonnet`; otherwise opencode
+  on `opencode-go/deepseek-v4.1-flash`; two fix rounds, one escalation, then the owner.

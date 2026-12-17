@@ -5,6 +5,10 @@ and packets in [docs/plans/](../plans/roadmap.md); each packet is one file under
 `docs/plans/<milestone>/packets/` and says everything it needs. This guide is how to work through one. It applies to
 any implementing agent (an opencode session, a Claude worker) and to people.
 
+When an orchestrator runs you (your brief says so), its brief overrides three things here: you do not edit the
+milestone's `plan.md` or `log.md`, you do not push or open the pull request, and you write `.orchestrator/report.md`
+instead ([orchestrating](orchestrating.md)).
+
 ## Before you start
 
 1. Read [AGENTS.md](../../AGENTS.md), this guide, then the packet file. Then only the docs the packet's
