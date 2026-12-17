@@ -195,7 +195,7 @@ export function createDockerClient(options: DockerClientOptions): DockerClient {
           ...(r.State.Health ? { Health: { Status: r.State.Health.Status } } : {}),
         },
         Config: { Image: r.Config.Image, Labels: r.Config.Labels ?? {} },
-        HostConfig: { Memory: r.HostConfig.Memory },
+        HostConfig: { Memory: r.HostConfig.Memory, PortBindings: r.HostConfig.PortBindings },
       };
     },
 
