@@ -17,12 +17,20 @@ const tracked: Array<{ coreId: string; instanceId: string; volumes: string[] }> 
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function until<T>(what: string, fn: () => Promise<T | undefined>, timeoutMs = 60_000): Promise<T> {
+async function until<T>(
+  what: string,
+  fn: () => Promise<T | undefined>,
+  timeoutMs = 60_000,
+  detail?: () => unknown,
+): Promise<T> {
   const end = Date.now() + timeoutMs;
   for (;;) {
     const value = await fn();
     if (value !== undefined) return value;
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    if (Date.now() > end) {
+      const extra = detail ? `; seen: ${JSON.stringify(detail())}` : '';
+      throw new Error(`timed out waiting for ${what}${extra}`);
+    }
     await sleep(250);
   }
 }
@@ -381,10 +389,16 @@ describe('DockerRuntime against the fake-game image', () => {
       return instance?.info.status === 'running' ? instance : undefined;
     });
 
-    const seen = await until('used host port from B', async () => {
-      const ports = await runtimeB.usedHostPorts();
-      return ports.find((p) => p.port === hostPort && p.protocol === 'tcp');
-    });
+    let lastPorts: Awaited<ReturnType<DockerRuntime['usedHostPorts']>> = [];
+    const seen = await until(
+      'used host port from B',
+      async () => {
+        lastPorts = await runtimeB.usedHostPorts();
+        return lastPorts.find((p) => p.port === hostPort && p.protocol === 'tcp');
+      },
+      60_000,
+      () => lastPorts,
+    );
     expect(seen).toEqual({ port: hostPort, protocol: 'tcp', holder: `gw-${CORE_A}-${instanceId}` });
 
     const own = await runtimeA.usedHostPorts();
@@ -392,6 +406,25 @@ describe('DockerRuntime against the fake-game image', () => {
       port: hostPort,
       protocol: 'tcp',
       holder: instanceId,
+    });
+  });
+
+  it("usedHostPorts from B sees A's declared port before A starts the container", async () => {
+    const runtimeA = new DockerRuntime(docker, { coreId: CORE_A });
+    const runtimeB = new DockerRuntime(docker, { coreId: CORE_B });
+    const instanceId = 'epsilon';
+    const hostPort = await freeTcpPort();
+    const containerSpec = spec({
+      ports: [{ host: hostPort, container: 8080, protocol: 'tcp', bindAddress: '127.0.0.1' }],
+    });
+    track(CORE_A, instanceId, containerSpec);
+    await runtimeA.ensure(instanceId, containerSpec);
+
+    const ports = await runtimeB.usedHostPorts();
+    expect(ports.find((p) => p.port === hostPort && p.protocol === 'tcp')).toEqual({
+      port: hostPort,
+      protocol: 'tcp',
+      holder: `gw-${CORE_A}-${instanceId}`,
     });
   });
 });
