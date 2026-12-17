@@ -6,6 +6,7 @@ import { useI18n, useT, type TranslationKey } from '../i18n/index.ts';
 import { jobKindKey } from '../lib/actions.ts';
 import { copyText } from '../lib/clipboard.ts';
 import { EMPTY_VALUE, faultedReasonText, formatTimestamp } from '../lib/instance.ts';
+import { ImageUpdate } from './ImageUpdate.tsx';
 import { useToaster } from './Toaster.tsx';
 
 function CopyIcon() {
@@ -85,6 +86,7 @@ export function InstanceOverview({ instance }: { instance: InstanceDetail }) {
           {t('faulted.alert', { reason: faultedReasonText(t, instance.faultedReason) })}
         </Alert>
       ) : null}
+      <ImageUpdate instance={instance} />
       {unhealthy ? (
         <Alert color="yellow" p="xs" role="status">
           {t('instance.unhealthy')}
