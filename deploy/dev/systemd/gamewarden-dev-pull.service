@@ -1,0 +1,9 @@
+[Unit]
+Description=Pull and update the GameWarden dev stack
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/gamewarden-dev
+ExecStart=/usr/bin/docker compose -f /opt/gamewarden-dev/compose.yaml up -d --pull always

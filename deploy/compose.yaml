@@ -1,0 +1,14 @@
+# GameWarden Core, prod stack. Install in /opt/gamewarden; see README.md.
+services:
+  core:
+    image: ghcr.io/vinh466/gamewarden/core:${GW_IMAGE_VERSION:?set GW_IMAGE_VERSION}
+    container_name: gamewarden-core
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 30s
+    group_add: ["${DOCKER_GID:?}"]
+    env_file: .env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/data
+      - /etc/systemd/system/docker.service.d:/host/docker.service.d:ro
