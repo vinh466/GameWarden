@@ -39,6 +39,12 @@ describe('commands: create', () => {
     expect(unknown.code).toBe('invalid');
   });
 
+  it('refuses the reserved name "new" as invalid at name', async () => {
+    const error = await rejection(h.commands.create({ name: 'new', adapterId: 'palworld' }, 'operator'));
+    expect(error).toMatchObject({ code: 'invalid', details: { issues: [{ path: 'name' }] } });
+    expect(await h.ctx.instances.list()).toHaveLength(0);
+  });
+
   it('taken port → port-conflict naming the holder (foreign container, other instance, host program)', async () => {
     h.runtime.addForeignPort(8211, 'udp', 'someone-elses-container');
     const foreign = await rejection(

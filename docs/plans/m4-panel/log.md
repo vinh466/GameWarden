@@ -50,3 +50,15 @@ follow-ups.
   card appearing live, install → running → stop → start, restart disabling actions, copy, a refused action's
   notification, 390 px without overflow, Vietnamese); no finding. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`,
   one round (about 18 min).
+
+- **2026-12-18.** M4-04 done: `/instances/new` lists valid adapters as cards (each button named after its game,
+  the support level as text), then a form built from the manifest by `lib/settings-form.ts` (`formModel`,
+  `toRequestValues` turning number inputs into numbers, `validateSettingValues`, `issuesToFieldErrors` returning field
+  errors plus form-level messages so no issue is lost). Ports start empty with "auto (default N)" and only typed ports
+  are sent; `port-conflict` lands under the matching port with its holder; secrets without `generate` are empty or at
+  least 8 characters; `name-taken` and the reserved name `new` (now also refused by Core and documented) land on the
+  name field. The theme fixes Mantine's default contrast (dimmed text 8.2:1). Review (Claude, risk medium): number
+  strings reached Core, unknown issue paths were lost, card buttons had identical names; fixed in round 2. Browser run
+  against a real Core with the fake game: 19 checks (Core proposing a free port, a typed taken port, `"08"` sent as 8,
+  focus and `aria-invalid`, 390 px, Vietnamese). Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds
+  (about 11 + 7 min).

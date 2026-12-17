@@ -132,7 +132,7 @@ refused with `409 busy` and the job's id (REQ-VIS-003).
 
 | Command | Allowed when | Effect | Refused |
 | --- | --- | --- | --- |
-| `create` | always | Validate (adapter exists, name free, ports free, settings valid), generate secrets, insert the instance (desired `stopped`, `not-installed`), queue `install` | `400 invalid`, `409 port-conflict` (names the holder), `409 name-taken` |
+| `create` | always | Validate (name matches `^[a-z0-9][a-z0-9-]{2,31}$` and is not the reserved `new`, adapter exists, name free, ports free, settings valid), generate secrets, insert the instance (desired `stopped`, `not-installed`), queue `install` | `400 invalid`, `409 port-conflict` (names the holder), `409 name-taken` |
 | `install` | `not-installed` | Queue `install` | `409 already-installed`; `409 adapter-missing`; busy |
 | `start` | installed | Desired `running`; clear `faulted` and crash counters; queue `converge` | `409 not-installed`; busy |
 | `stop` | installed | Desired `stopped`; queue `converge` | busy |
