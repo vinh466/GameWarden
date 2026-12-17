@@ -9,7 +9,7 @@ import type { Config } from '../config.ts';
 
 export const SESSION_COOKIE = 'gw_session';
 
-export type AuthMode = 'public' | 'any' | 'session';
+export type AuthMode = 'public' | 'any' | 'session' | 'token';
 
 export type AuthContext =
   | { kind: 'operator'; operatorId: string; username: string }
@@ -231,6 +231,21 @@ export function registerAccessHooks(app: FastifyInstance, options: AccessHookOpt
     if (mode === 'public') return;
 
     const access = options.getAccess();
+    if (mode === 'token') {
+      const bearer = parseBearer(request.headers.authorization);
+      const tokenIdentity = bearer === undefined ? undefined : await access.authenticateToken(bearer);
+      if (!tokenIdentity) {
+        throw new AppError('unauthenticated', 'Authentication required');
+      }
+      request.auth = {
+        kind: 'token',
+        tokenId: tokenIdentity.id,
+        name: tokenIdentity.name,
+        scope: tokenIdentity.scope,
+      };
+      return;
+    }
+
     const sessionIdentity = await access.authenticateSession(sessionToken);
     if (sessionIdentity) {
       if (sessionIdentity.renewed && sessionToken !== undefined) {

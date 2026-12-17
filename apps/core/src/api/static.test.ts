@@ -68,6 +68,20 @@ describe('static panel serving', () => {
     expect(response.json<ErrorBody>().error.code).toBe('not-found');
   });
 
+  it('answers /.well-known/* with 404, not index.html', async () => {
+    const server = makeServer();
+
+    for (const url of [
+      '/.well-known/oauth-protected-resource',
+      '/.well-known/oauth-authorization-server',
+      '/.well-known/openid-configuration',
+    ]) {
+      const response = await server.inject({ method: 'GET', url });
+      expect(response.statusCode, url).toBe(404);
+      expect(response.body, url).not.toContain('<div id="root"></div>');
+    }
+  });
+
   it('caches hashed assets immutably and keeps HTML revalidating with an ETag', async () => {
     const server = makeServer();
 

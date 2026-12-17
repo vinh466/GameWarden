@@ -41,6 +41,8 @@ export interface ConsoleService {
     send: (message: ConsoleMessage) => void,
   ): ConsoleSubscription;
   sendLine(instanceId: string, line: string, actor: string): Promise<void>;
+  /** Copies of the ring's last `lines` entries; never subscribes or creates an instance state. */
+  tail(instanceId: string, lines: number): ConsoleEntry[];
 }
 
 interface IdParts {
@@ -428,6 +430,14 @@ export function createConsole(ctx: AppContext, options: { ringSize?: number } = 
       }
       await writeLine(instanceId, line);
       await ctx.activity.record({ actor, action: 'instance.console', instanceId, result: 'ok', details: { line } });
+    },
+
+    tail(instanceId, lines) {
+      const state = instances.get(instanceId);
+      if (!state) return [];
+      const count = Number.isFinite(lines) ? Math.max(0, Math.trunc(lines)) : 0;
+      if (count === 0) return [];
+      return state.ring.slice(-count).map((entry) => ({ ...entry }));
     },
   };
 }
