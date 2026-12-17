@@ -1,5 +1,6 @@
 import { ActionIcon, Alert, Anchor, Card, Group, Progress, Stack, Text } from '@mantine/core';
 import type { InstanceDetail } from '@gamewarden/contracts';
+import { useLinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import { useI18n, useT, type TranslationKey } from '../i18n/index.ts';
@@ -78,6 +79,10 @@ export function InstanceOverview({ instance }: { instance: InstanceDetail }) {
       : instance.ports.map((port) => `${port.host}/${port.protocol}`).join(', ');
   const activeJob = instance.activeJob;
   const activeProgress = activeJob === null ? null : progressPercent(activeJob.progress);
+  const activeJobLinkProps = useLinkProps({
+    to: '/jobs',
+    search: activeJob === null ? {} : { job: activeJob.id },
+  });
 
   return (
     <Stack gap="md">
@@ -162,7 +167,7 @@ export function InstanceOverview({ instance }: { instance: InstanceDetail }) {
               <Text size="sm" c="dimmed">
                 {t('instance.activeJob')}
               </Text>
-              <Anchor href={`/jobs?job=${encodeURIComponent(activeJob.id)}`} size="sm">
+              <Anchor {...activeJobLinkProps} size="sm">
                 {t('instance.openJob')}
               </Anchor>
             </Group>

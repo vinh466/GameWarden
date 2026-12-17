@@ -5,7 +5,9 @@ import { EMPTY_VALUE } from './instance.ts';
 
 export type JobState = JobSummary['state'];
 export type JobKind = JobSummary['kind'];
-export type CancellableJob = Pick<JobSummary, 'state' | 'kind'>;
+export type CancellableJob = Pick<JobSummary, 'state' | 'kind' | 'step'>;
+
+const UPDATE_IMAGE_CANCELLABLE_STEPS: readonly string[] = ['pull', 'check-contract', 'wait-healthy'];
 
 const JOB_STATE_KEYS: Record<JobState, TranslationKey> = {
   queued: 'job.state.queued',
@@ -23,15 +25,28 @@ const JOB_STATE_COLORS: Record<JobState, 'gray' | 'blue' | 'green' | 'red'> = {
   cancelled: 'gray',
 };
 
-/** Queued jobs always cancel; running jobs cancel only when they are install or update-image (lifecycle §7). */
+/**
+ * Queued jobs always cancel. Running jobs follow lifecycle §7: install in any step, update-image only in
+ * pull/check-contract/wait-healthy, and restart only in announce.
+ */
 export function canCancel(job: CancellableJob): boolean {
   if (job.state === 'queued') return true;
-  return job.state === 'running' && (job.kind === 'install' || job.kind === 'update-image');
+  if (job.state !== 'running') return false;
+  switch (job.kind) {
+    case 'install':
+      return true;
+    case 'update-image':
+      return job.step !== null && UPDATE_IMAGE_CANCELLABLE_STEPS.includes(job.step);
+    case 'restart':
+      return job.step === 'announce';
+    default:
+      return false;
+  }
 }
 
 /** A running install or update-image stops its container when cancelled (REQ-QUAL-004), so ask first. */
 export function cancelNeedsConfirm(job: CancellableJob): boolean {
-  return job.state === 'running' && (job.kind === 'install' || job.kind === 'update-image');
+  return job.state === 'running' && (job.kind === 'install' || job.kind === 'update-image') && canCancel(job);
 }
 
 export function jobStateKey(state: JobState): TranslationKey {

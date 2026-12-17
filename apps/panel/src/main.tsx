@@ -1,5 +1,5 @@
 import '@mantine/core/styles.css';
-import { MantineProvider, defaultCssVariablesResolver, type CSSVariablesResolver } from '@mantine/core';
+import { MantineProvider, darken, defaultCssVariablesResolver, type CSSVariablesResolver } from '@mantine/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
@@ -11,9 +11,20 @@ import { router } from './router.ts';
 
 const cssVariablesResolver: CSSVariablesResolver = (theme) => {
   const variables = defaultCssVariablesResolver(theme);
+  const light: Record<string, string> = {
+    ...variables.light,
+    '--mantine-color-dimmed': 'var(--mantine-color-gray-7)',
+  };
+  // Mantine's default light-variant text on shade 1 misses AA for several palette colours (green, yellow, …).
+  for (const [name, palette] of Object.entries(theme.colors)) {
+    const darkest = palette[9];
+    if (typeof darkest === 'string') {
+      light[`--mantine-color-${name}-light-color`] = darken(darkest, 0.3);
+    }
+  }
   return {
     ...variables,
-    light: { ...variables.light, '--mantine-color-dimmed': 'var(--mantine-color-gray-7)' },
+    light,
     dark: { ...variables.dark, '--mantine-color-dimmed': 'var(--mantine-color-dark-1)' },
   };
 };

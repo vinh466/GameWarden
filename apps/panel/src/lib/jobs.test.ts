@@ -23,27 +23,60 @@ const KINDS: readonly JobKind[] = ['install', 'start', 'stop', 'restart', 'delet
 describe('canCancel and cancelNeedsConfirm', () => {
   it('cancels queued jobs of any kind without asking', () => {
     for (const kind of KINDS) {
-      const job: CancellableJob = { state: 'queued', kind };
-      expect(canCancel(job), `queued ${kind}`).toBe(true);
-      expect(cancelNeedsConfirm(job), `queued ${kind}`).toBe(false);
+      for (const step of [null, 'pull', 'wait-healthy']) {
+        const job: CancellableJob = { state: 'queued', kind, step };
+        expect(canCancel(job), `queued ${kind} ${step}`).toBe(true);
+        expect(cancelNeedsConfirm(job), `queued ${kind} ${step}`).toBe(false);
+      }
     }
   });
 
-  it('cancels running install and update-image only, and asks first', () => {
-    for (const kind of KINDS) {
-      const job: CancellableJob = { state: 'running', kind };
-      const cancellable = kind === 'install' || kind === 'update-image';
-      expect(canCancel(job), `running ${kind}`).toBe(cancellable);
-      expect(cancelNeedsConfirm(job), `running ${kind}`).toBe(cancellable);
+  it('cancels a running install in any step and asks first', () => {
+    for (const step of [null, 'pull', 'check-contract', 'container', 'start', 'wait-healthy', 'build-id', 'stop']) {
+      const job: CancellableJob = { state: 'running', kind: 'install', step };
+      expect(canCancel(job), `running install ${step}`).toBe(true);
+      expect(cancelNeedsConfirm(job), `running install ${step}`).toBe(true);
+    }
+  });
+
+  it('cancels a running update-image only in pull, check-contract and wait-healthy, and asks first', () => {
+    const cancellable = ['pull', 'check-contract', 'wait-healthy'];
+    for (const step of [...cancellable, 'stop', 'replace', 'start', 'rollback', 'switch', null]) {
+      const job: CancellableJob = { state: 'running', kind: 'update-image', step };
+      const allowed = step !== null && cancellable.includes(step);
+      expect(canCancel(job), `running update-image ${step}`).toBe(allowed);
+      expect(cancelNeedsConfirm(job), `running update-image ${step}`).toBe(allowed);
+    }
+  });
+
+  it('cancels a running restart only in announce, without asking', () => {
+    for (const step of ['announce', null, 'stop', 'start', 'wait-healthy', 'build-id']) {
+      const job: CancellableJob = { state: 'running', kind: 'restart', step };
+      expect(canCancel(job), `running restart ${step}`).toBe(step === 'announce');
+      expect(cancelNeedsConfirm(job), `running restart ${step}`).toBe(false);
+    }
+  });
+
+  it('never cancels a running job of any other kind', () => {
+    for (const kind of KINDS.filter(
+      (value) => value !== 'install' && value !== 'update-image' && value !== 'restart',
+    )) {
+      for (const step of [null, 'pull', 'announce']) {
+        const job: CancellableJob = { state: 'running', kind, step };
+        expect(canCancel(job), `running ${kind} ${step}`).toBe(false);
+        expect(cancelNeedsConfirm(job), `running ${kind} ${step}`).toBe(false);
+      }
     }
   });
 
   it('never cancels finished jobs', () => {
     for (const state of ['succeeded', 'failed', 'cancelled'] as const) {
       for (const kind of KINDS) {
-        const job: CancellableJob = { state, kind };
-        expect(canCancel(job), `${state} ${kind}`).toBe(false);
-        expect(cancelNeedsConfirm(job), `${state} ${kind}`).toBe(false);
+        for (const step of [null, 'pull', 'announce']) {
+          const job: CancellableJob = { state, kind, step };
+          expect(canCancel(job), `${state} ${kind} ${step}`).toBe(false);
+          expect(cancelNeedsConfirm(job), `${state} ${kind} ${step}`).toBe(false);
+        }
       }
     }
   });
@@ -52,7 +85,7 @@ describe('canCancel and cancelNeedsConfirm', () => {
     expect(STATES).toHaveLength(5);
     for (const state of STATES) {
       for (const kind of KINDS) {
-        expect(typeof canCancel({ state, kind })).toBe('boolean');
+        expect(typeof canCancel({ state, kind, step: 'pull' })).toBe('boolean');
       }
     }
   });
