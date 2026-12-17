@@ -167,3 +167,13 @@ export interface HostPortProbe {
   /** True when binding the port on `address` succeeds (and the socket is closed again). */
   isFree(port: number, protocol: 'tcp' | 'udp', address: string): Promise<boolean>;
 }
+
+// ---- Host doctor (M3-02) ----
+
+export type CheckStatus = 'ok' | 'warn' | 'fail';
+
+export type Check = { id: string; status: CheckStatus; detail: string; fix?: string };
+
+export interface Doctor {
+  run(): Promise<Check[]>;
+}
