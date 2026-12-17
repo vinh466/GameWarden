@@ -1,15 +1,32 @@
-import { AppShell, Burger, Button, Group, NavLink, Text } from '@mantine/core';
-import { Link, Outlet, createFileRoute, useRouterState } from '@tanstack/react-router';
+import { Alert, AppShell, Burger, Button, Group, NavLink, Text } from '@mantine/core';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link, Outlet, createFileRoute, redirect, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 
+import { fetchMe, fetchSetupStatus, logout } from '../api/auth.ts';
+import { ApiError, loginRedirectUrl } from '../api/client.ts';
+import { useLiveEvents } from '../api/events.ts';
+import { queryKeys } from '../api/queryKeys.ts';
+import { ConnectionBanner } from '../components/ConnectionBanner.tsx';
 import { LanguageSwitch } from '../components/LanguageSwitch.tsx';
-import { useT } from '../i18n/index.ts';
+import { errorText, useT } from '../i18n/index.ts';
 
 function AppLayout() {
   const t = useT();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [opened, setOpened] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const connectionLost = useLiveEvents();
   const close = () => setOpened(false);
+
+  const signOut = useMutation({
+    mutationFn: logout,
+    onSuccess: async () => {
+      queryClient.clear();
+      await navigate({ to: '/login' });
+    },
+  });
 
   return (
     <AppShell
@@ -32,7 +49,7 @@ function AppLayout() {
           </Group>
           <Group gap="sm">
             <LanguageSwitch />
-            <Button variant="subtle" size="compact-sm">
+            <Button variant="subtle" size="compact-sm" loading={signOut.isPending} onClick={() => signOut.mutate()}>
               {t('auth.signOut')}
             </Button>
           </Group>
@@ -63,10 +80,38 @@ function AppLayout() {
         />
       </AppShell.Navbar>
       <AppShell.Main>
+        <ConnectionBanner visible={connectionLost} />
+        {signOut.error !== null ? (
+          <Alert color="red" mb="md">
+            {errorText(t, signOut.error)}
+          </Alert>
+        ) : null}
         <Outlet />
       </AppShell.Main>
     </AppShell>
   );
 }
 
-export const Route = createFileRoute('/_app')({ component: AppLayout });
+export const Route = createFileRoute('/_app')({
+  beforeLoad: async ({ context, location }) => {
+    const setup = await context.queryClient.ensureQueryData({
+      queryKey: queryKeys.setup,
+      queryFn: fetchSetupStatus,
+    });
+    if (setup.needed) {
+      redirect({ to: '/setup', throw: true });
+    }
+    try {
+      await context.queryClient.ensureQueryData({
+        queryKey: queryKeys.me,
+        queryFn: fetchMe,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'unauthenticated') {
+        redirect({ href: loginRedirectUrl(location.pathname, location.searchStr), throw: true });
+      }
+      throw error;
+    }
+  },
+  component: AppLayout,
+});
