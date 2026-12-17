@@ -160,7 +160,7 @@ export function registerInstanceRoutes(app: FastifyInstance, getCore: () => Core
   server.post(
     '/instances/:id/secrets/:key/reveal',
     {
-      config: { auth: 'session' },
+      config: { auth: 'session', revealsSecret: true },
       schema: {
         params: RevealSecretParamsSchema,
         response: { 200: RevealSecretResponseSchema },

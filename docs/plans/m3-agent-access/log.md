@@ -27,3 +27,15 @@ follow-ups.
   travels; with identity redaction it fails. Review (Claude security, risk medium): approve with nits — ring entries
   were mutable by callers, plus three fail-closed nits; fixed in round 2. Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, two rounds (about 26 + 10 min).
+
+- **2026-12-18.** M3-03 done: read-only `/api/v1/debug/*` for a session or a read token — `reconcile` (per instance
+  desired, state, flags, container, crash, last plan, next restart; `container: null` with a redacted
+  `runtimeError` when Docker fails), `queues`, `runtime/{id}` (the instance row first, both Core labels required; in
+  infra every `Config.Env` value and every label value except the Core, instance and managed labels is masked),
+  `config`, `doctor`, `logs` (the M3-01 ring; level and limit validated). Every Docker call has 5 s. The response
+  redaction exception is now an explicit route flag `config: { revealsSecret: true }` on reveal and token creation,
+  and only for replies under 400; before, any reply with `cache-control: no-store` skipped redaction (fail-open, found
+  by the preflight). Security review (Claude): the `spec-hash` label, an unkeyed hash over the spec including secret
+  values, reached read tokens and allowed offline guessing of a user-chosen password (the reviewer recovered one with a
+  five-word list); fixed in round 2 with the label allow-list, guard-off checked. Worker: opencode `gw-worker`,
+  `deepseek-v4.1-flash`, two rounds (about 25 + 10 min).

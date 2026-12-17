@@ -52,6 +52,8 @@ async function main(): Promise<void> {
     access: () => access,
     core: () => core,
     catalog: () => catalog,
+    logRing: logging.logRing,
+    doctor: () => doctor,
   });
 
   async function shutdown(): Promise<void> {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { portsFromBindings, toDockerSince } from './runtime.ts';
+import { DockerError } from './client.ts';
+import { DockerRuntime, portsFromBindings, toDockerSince } from './runtime.ts';
+import type { DockerClient } from './types.ts';
 
 describe('portsFromBindings', () => {
   it('maps declared bindings to used host ports with the protocol from the key', () => {
@@ -40,5 +42,53 @@ describe('toDockerSince', () => {
   it('rejects text that is not RFC 3339 UTC', () => {
     expect(() => toDockerSince('2026-12-17 08:10:30')).toThrow();
     expect(() => toDockerSince('1797495030.123')).toThrow();
+  });
+});
+
+describe('DockerRuntime.inspect', () => {
+  const coreLabel = 'io.github.vinh466.gamewarden.core';
+  const instanceLabel = 'io.github.vinh466.gamewarden.instance';
+
+  function inspectFor(instanceId: string, coreId: string): Record<string, unknown> {
+    return {
+      Id: `c-${instanceId}`,
+      Config: { Image: 'img', Labels: { [coreLabel]: coreId, [instanceLabel]: instanceId }, Env: ['FAKE_WORLD=••••'] },
+    };
+  }
+
+  function runtimeWith(
+    responds: (containerName: string) => Promise<Record<string, unknown>> | Record<string, unknown>,
+  ): { runtime: DockerRuntime; seen: string[] } {
+    const seen: string[] = [];
+    const client = {
+      inspectContainerFull: async (containerName: string) => {
+        seen.push(containerName);
+        return await responds(containerName);
+      },
+    } as unknown as DockerClient;
+    return { runtime: new DockerRuntime(client, { coreId: 'core-a' }), seen };
+  }
+
+  it('returns the inspect only when both core and instance labels match', async () => {
+    const containers: Record<string, Record<string, unknown>> = {
+      'gw-core-a-own': inspectFor('own', 'core-a'),
+      'gw-core-a-other-instance': inspectFor('someone-else', 'core-a'),
+      'gw-core-a-other-core': inspectFor('other-core', 'core-b'),
+      'gw-core-a-no-labels': { Id: 'c', Config: { Image: 'img', Labels: {} } },
+    };
+    const { runtime, seen } = runtimeWith((name) => {
+      if (name === 'gw-core-a-missing') throw new DockerError(404, 'No such container');
+      if (name === 'gw-core-a-broken') throw new DockerError(500, 'docker broke');
+      return containers[name] ?? { Id: 'nope', Config: { Image: 'img', Labels: {} } };
+    });
+
+    await expect(runtime.inspect('own')).resolves.toMatchObject({ Id: 'c-own' });
+    await expect(runtime.inspect('other-instance')).resolves.toBeNull();
+    await expect(runtime.inspect('other-core')).resolves.toBeNull();
+    await expect(runtime.inspect('no-labels')).resolves.toBeNull();
+    await expect(runtime.inspect('missing')).resolves.toBeNull();
+    await expect(runtime.inspect('broken')).rejects.toThrow('docker broke');
+    expect(seen).toContain('gw-core-a-own');
+    expect(seen).toContain('gw-core-a-other-core');
   });
 });

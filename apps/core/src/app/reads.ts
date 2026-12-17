@@ -3,6 +3,16 @@ import type {
   AdapterDetail,
   AdapterManifest,
   AdapterSummary,
+  DebugConfigResponse,
+  DebugConvergeAction,
+  DebugCoreConfig,
+  DebugDoctorResponse,
+  DebugLogLevel,
+  DebugLogsQuery,
+  DebugLogsResponse,
+  DebugQueuesResponse,
+  DebugReconcileResponse,
+  DebugRuntimeResponse,
   InstanceDetail,
   InstanceSummary,
   JobLogData,
@@ -10,11 +20,14 @@ import type {
   SettingValue,
 } from '@gamewarden/contracts';
 
+import type { ConvergeAction } from '../domain/converge.ts';
+import { redact } from '../shared/redact.ts';
 import { toActivityRow } from './activity.ts';
 import { activeJobOf, toSummary, type AppContext } from './context.ts';
 import { AppError } from './errors.ts';
 import { toJobSummary } from './jobs/types.ts';
-import type { ActivityEntry, ActivityFilter, InstanceRecord, JobFilter } from './ports.ts';
+import type { ActivityEntry, ActivityFilter, Doctor, InstanceRecord, JobFilter, LogRingReader } from './ports.ts';
+import type { Reconciler } from './reconciler.ts';
 
 export type AdapterCatalogSource = 'builtin' | 'local';
 
@@ -155,4 +168,138 @@ export async function getJob(ctx: AppContext, id: string): Promise<{ job: JobSum
 export async function listActivity(ctx: AppContext, filter: ActivityFilter = {}): Promise<ActivityRow[]> {
   const entries: ActivityEntry[] = await ctx.activity.list(filter);
   return entries.map(toActivityRow);
+}
+
+// ---- Introspection (M3-03) ----
+
+const DEBUG_RUNTIME_TIMEOUT_MS = 5_000;
+const DEBUG_RUNTIME_TIMEOUT_MESSAGE = 'Docker did not answer in 5 s';
+const LOG_LEVEL_VALUES: Record<DebugLogLevel, number> = {
+  trace: 10,
+  debug: 20,
+  info: 30,
+  warn: 40,
+  error: 50,
+  fatal: 60,
+};
+
+class DebugRuntimeTimeoutError extends Error {
+  constructor() {
+    super(DEBUG_RUNTIME_TIMEOUT_MESSAGE);
+    this.name = 'DebugRuntimeTimeoutError';
+  }
+}
+
+function errorText(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.length > 0 ? text : 'runtime unavailable';
+}
+
+/** Bounds a debug read's Docker call to 5 s on the Clock port (debug reads also run in tests). */
+function withDebugRuntimeTimeout<T>(ctx: AppContext, promise: Promise<T>): Promise<T> {
+  let cancel: () => void = () => undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    cancel = ctx.clock.setTimer(new Date(ctx.clock.now().getTime() + DEBUG_RUNTIME_TIMEOUT_MS), () => {
+      reject(new DebugRuntimeTimeoutError());
+    });
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    cancel();
+  });
+}
+
+function serializeAction(action: ConvergeAction): DebugConvergeAction {
+  switch (action.kind) {
+    case 'none':
+      return { kind: 'none' };
+    case 'start':
+      return { kind: 'start', recreate: action.recreate };
+    case 'stop':
+      return { kind: 'stop' };
+    case 'wait':
+      return { kind: 'wait', until: action.until.toISOString() };
+    case 'crash':
+      return { kind: 'crash', exitCode: action.exitCode, finishedAt: action.finishedAt.toISOString() };
+    case 'readiness-timeout':
+      return { kind: 'readiness-timeout' };
+    case 'reset-crashes':
+      return { kind: 'reset-crashes' };
+  }
+}
+
+export async function debugReconcile(ctx: AppContext, reconciler: Reconciler): Promise<DebugReconcileResponse> {
+  const instances = await ctx.instances.list();
+  let containers: Awaited<ReturnType<AppContext['runtime']['list']>> | null = null;
+  let runtimeError: string | null = null;
+  try {
+    containers = await withDebugRuntimeTimeout(ctx, ctx.runtime.list());
+  } catch (error) {
+    runtimeError = redact(errorText(error));
+  }
+  return instances.map((instance) => {
+    const info = containers?.find((entry) => entry.instanceId === instance.id)?.info ?? null;
+    const plan = reconciler.lastPlan(instance.id);
+    return {
+      id: instance.id,
+      desired: instance.desired,
+      state: instance.state,
+      flags: instance.flags,
+      container: info
+        ? {
+            status: info.status,
+            health: info.health,
+            startedAt: iso(info.startedAt),
+            finishedAt: iso(info.finishedAt),
+            exitCode: info.exitCode,
+          }
+        : null,
+      crash: {
+        count: instance.crashCount,
+        nextRestartAt: iso(instance.nextRestartAt),
+        lastExitCode: instance.lastExitCode,
+        lastExitAt: iso(instance.lastExitAt),
+      },
+      lastPlan: plan ? { action: serializeAction(plan.action), at: plan.at.toISOString() } : null,
+      nextRestartAt: iso(instance.nextRestartAt),
+      ...(runtimeError === null ? {} : { runtimeError }),
+    };
+  });
+}
+
+export function debugQueues(ctx: AppContext): DebugQueuesResponse {
+  return ctx.queues.snapshot();
+}
+
+export async function debugRuntimeInspect(ctx: AppContext, id: string): Promise<DebugRuntimeResponse> {
+  const instance = await ctx.instances.get(id);
+  if (!instance) throw new AppError('not-found', `No instance "${id}"`);
+  let inspect: Record<string, unknown> | null;
+  try {
+    inspect = await withDebugRuntimeTimeout(ctx, ctx.runtime.inspect(id));
+  } catch (error) {
+    throw new AppError('runtime-unavailable', redact(errorText(error)));
+  }
+  if (inspect === null) throw new AppError('not-found', `No container for instance "${id}"`);
+  return inspect;
+}
+
+export function debugConfig(config: DebugCoreConfig, catalog: AdapterCatalog): DebugConfigResponse {
+  return { config: { ...config }, adapters: listAdapters(catalog) };
+}
+
+export async function debugDoctor(doctor: Doctor): Promise<DebugDoctorResponse> {
+  return await doctor.run();
+}
+
+export function debugLogs(logRing: LogRingReader, query: DebugLogsQuery): DebugLogsResponse {
+  const entries = logRing.query({
+    ...(query.instanceId === undefined ? {} : { instanceId: query.instanceId }),
+    ...(query.jobId === undefined ? {} : { jobId: query.jobId }),
+  });
+  const minimum = query.level === undefined ? undefined : LOG_LEVEL_VALUES[query.level];
+  const filtered =
+    minimum === undefined
+      ? entries
+      : entries.filter((entry) => typeof entry.level === 'number' && entry.level >= minimum);
+  return filtered.slice(Math.max(0, filtered.length - query.limit));
 }

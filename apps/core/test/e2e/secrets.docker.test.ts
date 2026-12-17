@@ -5,6 +5,12 @@ import type {
   AdapterListResponse,
   ActivityListResponse,
   CreateInstanceResponse,
+  DebugConfigResponse,
+  DebugDoctorResponse,
+  DebugLogsResponse,
+  DebugQueuesResponse,
+  DebugReconcileResponse,
+  DebugRuntimeResponse,
   InstanceDetailResponse,
   InstanceListResponse,
   InstanceResponse,
@@ -132,6 +138,12 @@ describe('secrets against real Docker', { timeout: 150_000 }, () => {
       activity: JSON.stringify(activity),
       adapters: JSON.stringify(await core.get<AdapterListResponse>('/api/v1/adapters')),
       adapterDetail: JSON.stringify(await core.get<AdapterDetailResponse>('/api/v1/adapters/fake-game')),
+      debugReconcile: JSON.stringify(await core.get<DebugReconcileResponse>('/api/v1/debug/reconcile')),
+      debugQueues: JSON.stringify(await core.get<DebugQueuesResponse>('/api/v1/debug/queues')),
+      debugRuntime: JSON.stringify(await core.get<DebugRuntimeResponse>(`/api/v1/debug/runtime/${id}`)),
+      debugConfig: JSON.stringify(await core.get<DebugConfigResponse>('/api/v1/debug/config')),
+      debugDoctor: JSON.stringify(await core.get<DebugDoctorResponse>('/api/v1/debug/doctor')),
+      debugLogs: JSON.stringify(await core.get<DebugLogsResponse>('/api/v1/debug/logs?limit=2000')),
     };
     const jobList = JSON.parse(responses.jobs ?? '{"jobs":[]}') as JobListResponse;
     for (const job of jobList.jobs) {

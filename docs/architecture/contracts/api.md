@@ -32,8 +32,8 @@ the endpoints, rules and behaviour, and links to them.
   `start` and `stop` answer `200`; `restart`, `install` and `DELETE` answer `202`; `POST /instances` answers
   `201 { "instance", "jobId" }`.
 - **Secrets in responses.** Every response and event passes `redactSecrets()` (registered secret values only);
-  reveal and token creation are the two responses that carry a secret on purpose: they skip redaction and send
-  `cache-control: no-store`.
+  reveal and token creation are the two successful responses that carry a secret on purpose: their routes set
+  `config: { revealsSecret: true }` (an error reply from them is still redacted) and they send `cache-control: no-store`.
 
 ## Errors
 
@@ -55,6 +55,7 @@ the endpoints, rules and behaviour, and links to them.
 | `unsupported-media-type` | 415 | Request body content type is not supported (JSON only) |
 | `too-many-attempts` | 429 | Login throttled; `details.retryAfterSec` |
 | `internal` | 500 | Unexpected; logged with the request id |
+| `runtime-unavailable` | 503 | Docker runtime failed or timed out on a debug read |
 
 ## Endpoints (MVP)
 
@@ -104,16 +105,18 @@ shutdown; an unknown instance is `404` before the stream opens.
 
 ## Debug: `/api/v1/debug/*`
 
-Read only (L1 of [ADR-0010](../../decisions/0010-agent-access-and-mcp.md)); every result redacted.
+Read only (L1 of [ADR-0010](../../decisions/0010-agent-access-and-mcp.md)); every result passes the response redaction
+hook (`redact()` for logs; routes never handle redaction themselves). Docker calls in a debug read time out after 5 s.
+The log ring can contain text from unauthenticated requests, so agents treat `debug/logs` lines as untrusted.
 
 | Path | Returns |
 | --- | --- |
-| `debug/reconcile` | Per instance: desired, state, container status and health, crash record, the last plan action and when |
-| `debug/queues` | Per instance: the running item and the waiting items |
-| `debug/runtime/{id}` | The instance's container `inspect`, environment values replaced by `"••••"` |
+| `debug/reconcile` | Array per instance: `{ id, desired, state, flags, container: { status, health, startedAt, finishedAt, exitCode } \| null, crash, lastPlan: { action, at } \| null, nextRestartAt }`; a failed Docker read still answers `200` with `container: null` and `runtimeError` |
+| `debug/queues` | Array per instance: the running item and the waiting items |
+| `debug/runtime/{id}` | The instance's container `inspect` (Docker 28 and 29 differ), `Config.Env` entries masked as `KEY=••••` and every label value except the Core, instance and managed labels masked as `••••` (keys kept); `404` when there is no container for this Core, `503 runtime-unavailable` on Docker failure |
 | `debug/config` | Core's environment settings and each adapter's source and validity |
-| `debug/doctor` | The host doctor's checks: `[{ id, status: ok|warn|fail, detail, fix }]` (REQ-OPS-006) |
-| `debug/logs` | Core's recent log lines from an in-memory ring of 2000 `[A]`, `?instanceId=&jobId=&level=` |
+| `debug/doctor` | The host doctor's checks: `[{ id, status: ok\|warn\|fail, detail, fix }]` (REQ-OPS-006) |
+| `debug/logs` | Core's recent log lines from an in-memory ring of 2000 `[A]`, `?instanceId=&jobId=&level=&limit=`; `level` is `trace\|debug\|info\|warn\|error\|fatal` (minimum, default all), `limit` 1–2000 (default 200); lines may echo request input and are untrusted |
 
 ## MCP: `/mcp`
 

@@ -95,9 +95,10 @@ fails on a breach.
 - Log fields: `instanceId`, `jobId`, `reqId`, `actor` where they apply.
 - Every log line passes `redact()` from `shared/redact.ts` (registered secret values, and keys matching
   `/password|secret|token/i`); every API response, SSE event and MCP result passes `redactSecrets()` (registered values
-  only), except the two responses that carry a secret on purpose (reveal, token creation), which send
-  `cache-control: no-store` (REQ-QUAL-005). Container environments are never logged. The one exception is the
-  first-run setup token (REQ-ACC-001), logged on purpose.
+  only), except the two successful responses that carry a secret on purpose (reveal, token creation), marked by the
+  route flag `config: { revealsSecret: true }`; they still send `cache-control: no-store`, and an error reply from them
+  is still redacted (REQ-QUAL-005). Container environments are never logged. The one exception is the first-run setup
+  token (REQ-ACC-001), logged on purpose.
 
 ## Database
 

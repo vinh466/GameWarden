@@ -107,6 +107,33 @@ export class FakeRuntime implements NodeRuntime {
     );
   }
 
+  inspect(instanceId: string): Promise<Record<string, unknown> | null> {
+    this.record('inspect', instanceId);
+    const container = this.containers.get(instanceId);
+    if (!container) return Promise.resolve(null);
+    const startedAt = container.startedAt?.toISOString();
+    const finishedAt = container.finishedAt?.toISOString();
+    return Promise.resolve({
+      Id: container.containerId,
+      Name: `/gw-fake-${instanceId}`,
+      Created: this.clock.now().toISOString(),
+      State: {
+        Status: container.status,
+        Running: container.status === 'running' || container.status === 'restarting',
+        ExitCode: container.exitCode ?? 0,
+        StartedAt: startedAt ?? '0001-01-01T00:00:00Z',
+        FinishedAt: finishedAt ?? '0001-01-01T00:00:00Z',
+        ...(container.health === 'none' ? {} : { Health: { Status: container.health } }),
+      },
+      Config: {
+        Image: container.spec.image,
+        Labels: { ...container.spec.labels },
+        Env: Object.keys(container.spec.env).map((key) => `${key}=••••`),
+      },
+      HostConfig: { Memory: container.spec.memoryLimitBytes ?? 0 },
+    });
+  }
+
   ensure(instanceId: string, spec: ContainerSpec): Promise<{ recreated: boolean }> {
     this.record('ensure', instanceId, spec);
     const hash = specHash(spec);

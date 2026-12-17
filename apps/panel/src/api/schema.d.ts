@@ -450,6 +450,339 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/debug/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            adapters: {
+                                errors: {
+                                    message: string;
+                                    path: string;
+                                }[];
+                                id: string;
+                                name: string;
+                                /** @enum {string} */
+                                source: "builtin" | "local";
+                                supportLevel: ("L0" | "L1" | "L2" | "L3") | null;
+                                valid: boolean;
+                            }[];
+                            config: {
+                                adaptersDir: string;
+                                allow: string;
+                                autoStopHours: number;
+                                bind: string;
+                                coreId: string;
+                                dataDir: string;
+                                defaultMemoryLimit: string;
+                                dockerSocket: string;
+                                gameBind: string;
+                                /** @enum {string} */
+                                logLevel: "debug" | "info" | "warn" | "error";
+                                port: number;
+                                publicHost: string;
+                                revision: string;
+                                timeZone: string;
+                                version: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/debug/doctor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            detail: string;
+                            fix?: string;
+                            id: string;
+                            /** @enum {string} */
+                            status: "ok" | "warn" | "fail";
+                        }[];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/debug/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    instanceId?: string;
+                    jobId?: string;
+                    level?: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/debug/queues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            instanceId: string;
+                            running: ({
+                                /** @enum {string} */
+                                type: "converge";
+                            } | {
+                                jobId: string;
+                                /** @enum {string} */
+                                kind: "install" | "start" | "stop" | "restart" | "delete" | "update-image" | "update-check";
+                                /** @enum {string} */
+                                type: "job";
+                            }) | null;
+                            waiting: ({
+                                /** @enum {string} */
+                                type: "converge";
+                            } | {
+                                jobId: string;
+                                /** @enum {string} */
+                                kind: "install" | "start" | "stop" | "restart" | "delete" | "update-image" | "update-check";
+                                /** @enum {string} */
+                                type: "job";
+                            })[];
+                        }[];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/debug/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            container: {
+                                exitCode: number | null;
+                                finishedAt: string | null;
+                                /** @enum {string} */
+                                health: "none" | "starting" | "healthy" | "unhealthy";
+                                startedAt: string | null;
+                                /** @enum {string} */
+                                status: "created" | "running" | "paused" | "restarting" | "removing" | "exited" | "dead";
+                            } | null;
+                            crash: {
+                                count: number;
+                                lastExitAt: string | null;
+                                lastExitCode: number | null;
+                                nextRestartAt: string | null;
+                            };
+                            /** @enum {string} */
+                            desired: "running" | "stopped";
+                            flags: "unhealthy"[];
+                            id: string;
+                            lastPlan: {
+                                action: {
+                                    /** @enum {string} */
+                                    kind: "none";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "start";
+                                    recreate: boolean;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "stop";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "wait";
+                                    until: string;
+                                } | {
+                                    exitCode: number | null;
+                                    finishedAt: string;
+                                    /** @enum {string} */
+                                    kind: "crash";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "readiness-timeout";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "reset-crashes";
+                                };
+                                at: string;
+                            } | null;
+                            nextRestartAt: string | null;
+                            runtimeError?: string;
+                            /** @enum {string} */
+                            state: "not-installed" | "installing" | "stopped" | "starting" | "running" | "stopping" | "updating" | "faulted";
+                        }[];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/debug/runtime/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;

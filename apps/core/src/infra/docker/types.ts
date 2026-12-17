@@ -94,6 +94,8 @@ export type DockerClient = {
   info(): Promise<DockerInfo>;
   listContainers(opts: { all: boolean; labels: Record<string, string> }): Promise<ContainerSummary[]>;
   inspectContainer(id: string): Promise<ContainerInspect>;
+  /** The full inspect record for the debug API, with `Config.Env` values masked inside infra. */
+  inspectContainerFull(id: string): Promise<Record<string, unknown>>;
   createContainer(name: string, body: ContainerCreateBody): Promise<{ id: string }>;
   startContainer(id: string): Promise<void>;
   stopContainer(id: string, timeoutSec: number): Promise<void>;

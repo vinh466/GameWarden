@@ -25,6 +25,7 @@ export const ERROR_STATUS = {
   'unsupported-media-type': 415,
   'too-many-attempts': 429,
   internal: 500,
+  'runtime-unavailable': 503,
 } as const satisfies Record<string, number>;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

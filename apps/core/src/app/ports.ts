@@ -19,6 +19,11 @@ export interface RuntimeInstance {
 
 export interface NodeRuntime {
   list(): Promise<RuntimeInstance[]>;
+  /**
+   * The container's Docker inspect record with `Config.Env` values already masked (`KEY=••••`). `null` when there is
+   * no container for this instance or it is not labelled for this Core.
+   */
+  inspect(instanceId: string): Promise<Record<string, unknown> | null>;
   ensure(instanceId: string, spec: ContainerSpec): Promise<{ recreated: boolean }>;
   start(instanceId: string): Promise<void>;
   stop(instanceId: string, timeoutSec: number): Promise<{ exitCode: number | null; finishedAt: Date | null }>;
@@ -178,4 +183,11 @@ export type Check = { id: string; status: CheckStatus; detail: string; fix?: str
 
 export interface Doctor {
   run(): Promise<Check[]>;
+}
+
+// ---- Core logs (M3-01) ----
+
+/** The read side of `infra/log.ts`'s log ring; `api` and `app` reach it through this port. */
+export interface LogRingReader {
+  query(filter?: { instanceId?: string; jobId?: string }): Array<Record<string, unknown>>;
 }

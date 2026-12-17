@@ -6,6 +6,7 @@ import type {
   TokenCreatedResponse,
 } from '@gamewarden/contracts';
 
+import { registerSecret } from '../shared/redact.ts';
 import { createApiHarness, type ApiHarness } from '../../test/api-harness.ts';
 import { sessionHeaders, tokenHeaders } from '../../test/api-helpers.ts';
 import { setupOperator, type ErrorBody } from '../../test/access-harness.ts';
@@ -166,5 +167,57 @@ describe('secrets in API responses', () => {
         expect(response.body, url).toContain('••••');
       }
     }
+  });
+
+  it('redacts a no-store response unless the route explicitly sets revealsSecret', async () => {
+    const secret = 'no-store-secret-7c4a';
+    registerSecret(secret);
+
+    harness.app.get('/api/v1/_test/no-store', { config: { auth: 'session' } }, (_request, reply) => {
+      reply.header('cache-control', 'no-store');
+      return { value: secret };
+    });
+    harness.app.get(
+      '/api/v1/_test/reveals-secret',
+      { config: { auth: 'session', revealsSecret: true } },
+      (_request, reply) => {
+        reply.header('cache-control', 'no-store');
+        return { value: secret };
+      },
+    );
+    harness.app.register((plugin) => {
+      plugin.setErrorHandler((error, _request, reply) =>
+        reply.code(500).send({ message: error instanceof Error ? error.message : String(error) }),
+      );
+      plugin.get('/api/v1/_test/reveals-error', { config: { auth: 'session', revealsSecret: true } }, () => {
+        throw new Error(`flagged route failed with ${secret}`);
+      });
+    });
+
+    const hidden = await harness.app.inject({
+      method: 'GET',
+      url: '/api/v1/_test/no-store',
+      headers: sessionHeaders(sessionToken),
+    });
+    expect(hidden.statusCode).toBe(200);
+    expect(hidden.body).not.toContain(secret);
+    expect(hidden.body).toContain('••••');
+
+    const revealed = await harness.app.inject({
+      method: 'GET',
+      url: '/api/v1/_test/reveals-secret',
+      headers: sessionHeaders(sessionToken),
+    });
+    expect(revealed.statusCode).toBe(200);
+    expect(revealed.body).toContain(secret);
+
+    const failed = await harness.app.inject({
+      method: 'GET',
+      url: '/api/v1/_test/reveals-error',
+      headers: sessionHeaders(sessionToken),
+    });
+    expect(failed.statusCode).toBe(500);
+    expect(failed.body).not.toContain(secret);
+    expect(failed.body).toContain('••••');
   });
 });

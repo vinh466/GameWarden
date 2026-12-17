@@ -8,11 +8,12 @@ import type { CoreEvent } from '@gamewarden/contracts';
 
 import { AccessService, type AccessSettingsStore } from '../src/app/access.ts';
 import { createCore, type Core } from '../src/app/core.ts';
-import type { ActivityEntry } from '../src/app/ports.ts';
+import type { ActivityEntry, Doctor } from '../src/app/ports.ts';
 import type { AdapterCatalog } from '../src/app/reads.ts';
 import { buildServer } from '../src/api/server.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { loadAdapters } from '../src/infra/adapters.ts';
+import { LogRing } from '../src/infra/log.ts';
 import { openDb } from '../src/infra/db/db.ts';
 import { migrateToLatest } from '../src/infra/db/migrate.ts';
 import { createActivityStore } from '../src/infra/db/repos/activity.ts';
@@ -68,6 +69,8 @@ export interface ApiHarness {
   clock: FakeClock;
   config: Config;
   runtime: FakeRuntime;
+  logRing: LogRing;
+  doctor: Doctor;
   events: CoreEvent[];
   logs: CapturedLog[];
   drive(maxSeconds?: number): Promise<void>;
@@ -83,6 +86,8 @@ export interface ApiHarnessOptions {
   builtinAdaptersDir?: string;
   localAdaptersDir?: string;
   publicHost?: string;
+  logRing?: LogRing;
+  doctor?: Doctor;
 }
 
 const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -103,6 +108,10 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
   });
   const catalog: AdapterCatalog = loaded;
   const runtime = new FakeRuntime(clock);
+  const logRing = options.logRing ?? new LogRing();
+  const doctor: Doctor = options.doctor ?? {
+    run: () => Promise.resolve([{ id: 'docker-api', status: 'ok', detail: 'test' }]),
+  };
   const logs: CapturedLog[] = [];
   const events: CoreEvent[] = [];
   const activityStore = createActivityStore(db);
@@ -166,6 +175,8 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
     access,
     core,
     catalog,
+    logRing,
+    doctor,
   });
 
   async function drive(maxSeconds = 4000): Promise<void> {
@@ -200,6 +211,8 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
     clock,
     config,
     runtime,
+    logRing,
+    doctor,
     events,
     logs,
     drive,
