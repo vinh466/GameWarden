@@ -8,7 +8,7 @@ import {
 } from 'fastify-type-provider-zod';
 
 import type { Config } from '../config.ts';
-import { redact } from '../app/errors.ts';
+import { redact } from '../shared/redact.ts';
 import { registerErrorHandler } from './errors.ts';
 import { registerHealthRoutes } from './routes/health.ts';
 import { registerStatic } from './static.ts';
