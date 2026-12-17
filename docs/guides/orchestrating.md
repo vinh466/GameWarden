@@ -36,6 +36,10 @@ Docker, use `--remove-orphans`, read `.env` files, browse the web or ask questio
 | Review of a pure, table-driven packet whose tables the orchestrator wrote | the orchestrator, against the tables | — |
 | Review of Size L, Risk medium or high, or anything touching access or secrets | Claude reviewer | orchestrator's model |
 
+A packet's **Risk** is raised to high, whatever its header says, when it decides which resources belong to whom or can
+delete, overwrite or mount user data (volumes, saves, the database): M2-04 was planned as medium, and its review found
+that volumes were matched by name alone, so a purge could have deleted a volume that was not Core's (2026-12-17).
+
 At most three workers at once, never two whose packets' **Paths** overlap, and only packets whose **Depends on** are
 merged. Before a parallel dispatch, compare the two **Paths** lists file by file; a shared file such as `main.ts`
 counts (it was missed once, 2026-12-17).
