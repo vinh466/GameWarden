@@ -85,7 +85,7 @@ Every `MVP` requirement and where it is built. The acceptance lines are checked 
 | Packet | Goal | Paths | Tier | State |
 | --- | --- | --- | --- | --- |
 | Specs | Lifecycle, configuration, conventions, API contract, image and adapter contract updates | `docs/architecture/` | T3 | done (2026-12-17) |
-| Toolchain | ADR-0012, versions checked on npm | `docs/decisions/` | T3 | done (2026-12-17), awaiting the owner's acceptance |
+| Toolchain | ADR-0012, versions checked on npm | `docs/decisions/` | T3 | done (2026-12-17), accepted by the owner |
 | Guide | Implementing guide, packet template, PR template | `docs/guides/`, `docs/templates/`, `.github/` | T1 | done (2026-12-17) |
 | Milestones | M1–M5 plans, logs and 33 packets | `docs/plans/m*/` | T2 | done (2026-12-17) |
 

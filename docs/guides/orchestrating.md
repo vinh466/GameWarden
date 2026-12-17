@@ -80,3 +80,13 @@ orchestrator decides, records as a ruling in the ledger and the log, and continu
 
 The ledger and `git log` are the truth after a context reset: read `.orchestrator/ledger.md`, `git worktree list` and
 open PRs (`gh pr list`) before dispatching anything again.
+
+## Evaluating the process
+
+The orchestrator owns this process and improves it (owner, 2026-12-17). After every packet it records in the
+ledger: worker and model, rounds, wall time, what verification or review caught, and what the worker got wrong. After
+every milestone it adds one row below, changes this guide, the brief template or the routing where the numbers say
+so, and writes a lesson in [lessons](../lessons.md) when one generalises to other projects.
+
+| Milestone | Packets (opencode / Claude) | First-pass rate | Avg rounds | Caught by review | Changes made |
+| --- | --- | --- | --- | --- | --- |

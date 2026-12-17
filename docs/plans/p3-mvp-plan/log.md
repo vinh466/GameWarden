@@ -28,3 +28,9 @@ Append-only. Newest last.
   rules use the action `shell` (not `bash`): with it, `gh` and `--remove-orphans` were refused and `git status`
   allowed. Routing (agent decision, reversible): risk high → Claude Code worker on `sonnet`; otherwise opencode
   on `opencode-go/deepseek-v4.1-flash`; two fix rounds, one escalation, then the owner.
+- **2026-12-17.** Owner: "ok duyệt ADR-0012, merge rồi chạy M1 luôn" and "tôi muốn bạn leader làm chủ orchestrator này
+  tren GameWarden này luôn, nhớ là luôn đánh giá và cải thiện sạch sẽ nhé, nếu ổn tôi sẽ dùng cách làm này trên
+  project khác nếu ổn" ("I want you to lead and own this orchestrator on GameWarden; always evaluate and improve it,
+  cleanly; if it works I will use the approach on other projects"). ADR-0012 accepted; P3 done; the Build phase and
+  M1 start under the orchestrator. Its evaluation is kept in the guide's retrospective section and in
+  `docs/lessons.md`.

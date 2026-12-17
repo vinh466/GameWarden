@@ -1,7 +1,7 @@
 ---
 id: ADR-0012
 title: MVP toolchain, dependencies and pinned versions
-status: proposed
+status: accepted
 date: 2026-12-17
 deciders: owner
 supersedes: none
@@ -45,7 +45,8 @@ sources:
 
 ## Decision
 
-Option 1. Proposed by the agent on 2026-12-17; accepted when the owner accepts this ADR.
+Option 1. Proposed by the agent and accepted by the owner on 2026-12-17: "ok duyệt ADR-0012, merge rồi chạy M1 luôn"
+("ok, ADR-0012 approved; merge, then run M1").
 
 | Concern | Choice | Version (exact pin) |
 | --- | --- | --- |
