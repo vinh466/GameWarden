@@ -8,8 +8,9 @@
 #   1. the worker's report says "Status: done";
 #   2. the branch is not behind origin/main (else: merge or rebase first, then run `pnpm gen` and verify again);
 #   3. pnpm install --frozen-lockfile, pnpm check, and with --docker pnpm test:docker;
-#   4. nothing left by the tests: no container or volume with a "test-" Core id that appeared during this run (other
-#      worktrees may test at the same time; their live Cores are ignored, and cleanup gets 60 s);
+#   4. nothing left by the tests: no container or volume with a "test-" Core id and no /tmp/gw-test-e2e-* folder that
+#      appeared during this run (other worktrees may test at the same time; their live Cores are ignored, and cleanup
+#      gets 60 s);
 #   5. the worktree is clean afterwards (generated files unchanged).
 # Prints the diff stat and any package.json / lockfile change for the Paths and dependency review, which stay manual.
 set -euo pipefail
@@ -64,6 +65,7 @@ foreign_ids() {
 
 if [[ "$docker_tier" == "--docker" ]]; then
   before="$(test_ids)"
+  dirs_before="$(ls -d /tmp/gw-test-e2e-* 2>/dev/null | sort || true)"
   step "pnpm test:docker"
   pnpm test:docker >"$logs/$id-$stamp-docker.log" 2>&1 || { tail -30 "$logs/$id-$stamp-docker.log" >&2; fail "pnpm test:docker"; }
   grep -E '^\s+Tests ' "$logs/$id-$stamp-docker.log" | tail -1
@@ -77,6 +79,10 @@ if [[ "$docker_tier" == "--docker" ]]; then
     sleep 5
   done
   [[ -z "$left" ]] || { echo "$left" >&2; fail "test resources left behind (Core ids above)"; }
+  # Temp data folders of e2e Cores started during this run (another worktree's live Core may still own one).
+  stray="$(comm -13 <(echo "$dirs_before") <(ls -d /tmp/gw-test-e2e-* 2>/dev/null | sort || true))"
+  for d in $stray; do pgrep -f -- "$d" >/dev/null && stray="${stray//$d/}"; done
+  [[ -z "${stray//[[:space:]]/}" ]] || { echo "$stray" >&2; fail "test data folders left behind (above)"; }
 fi
 
 step "clean worktree"

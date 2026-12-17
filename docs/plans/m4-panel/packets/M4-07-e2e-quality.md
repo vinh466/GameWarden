@@ -52,6 +52,11 @@ Decided by the orchestrator after a spec review; they override the Spec above wh
   sign in from it; the phone-size spec reuses the server the main path created.
 - axe runs in light and dark, and only after the page's heading and data are visible; zero `serious` or `critical`
   violations.
+- Follow-ups from M5 (2026-12-18), small panel fixes in this packet: `lib/jobs.ts` `canCancel()` /
+  `cancelNeedsConfirm()` follow Core's cancel rules by step (a running `update-image` only in `pull`,
+  `check-contract`, `wait-healthy`; a running `restart` only in `announce`; lifecycle §7), with tests; the job link
+  in `InstanceOverview.tsx` becomes a router `Link` to `/jobs?job=<id>` (no full page reload). Paths add those two
+  files. The image-update and schedules flows join the screenshot set.
 
 ## Out of scope
 
