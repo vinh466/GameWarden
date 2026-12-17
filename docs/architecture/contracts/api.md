@@ -2,7 +2,7 @@
 id: contract-api
 title: API, events and MCP
 status: draft
-date: 2026-12-16
+date: 2026-12-17
 sources:
   - docs/decisions/0006-stack.md
   - docs/decisions/0009-instance-states-secrets-api.md
@@ -12,47 +12,109 @@ sources:
 
 # API, events and MCP
 
-The surfaces Core serves. The OpenAPI document generated from zod is the source for REST once the code exists
-([ADR-0006](../../decisions/0006-stack.md)); this page gives the shape and the rules, not the field lists.
+The surfaces Core serves. Once the code exists, the zod schemas in `packages/contracts/src/api/` and the OpenAPI
+document generated from them are the source for fields ([ADR-0006](../../decisions/0006-stack.md)); this page gives
+the endpoints, rules and behaviour, and links to them.
 
-## REST: `/api/v1`
+## Rules
 
-- Resources: `instances`, `instances/{id}/actions/{start|stop|restart|update}`, `jobs`, `adapters`, `activity`,
-  `tokens`, `settings`, `debug/*`.
-- A command answers `202` with the job id, or the current state when there is nothing to do; its progress comes over
-  SSE.
-- Errors: one JSON shape with a stable `code`, a message and, for validation, the path of the bad field.
-- Auth: the Operator's session cookie, or `Authorization: Bearer <token>` (REQ-ACC-004).
+- Prefix `/api/v1`. JSON bodies only (`content-type: application/json`); JSON property names in `camelCase`.
+- **Auth.** The Operator's session cookie `gw_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`), or
+  `Authorization: Bearer gw_<token>` (REQ-ACC-004). In the MVP a token has scope `read`: it may call `GET` endpoints,
+  the SSE streams and MCP read tools, nothing else. Endpoints marked "public" need neither.
+- **CSRF.** A request with the session cookie and a method other than `GET`/`HEAD` must carry an `Origin` header equal
+  to the panel's own origin; otherwise `403 csrf` (REQ-ACC-002).
+- **Allow-list.** A client address outside `GW_ALLOW` gets `403 forbidden-address` before anything else; `Host` must
+  be one of Core's bind addresses or `GW_PUBLIC_HOST` (REQ-ACC-003).
+- **Commands** answer `202 { "jobId" }` when they queued work, `200` with the instance when nothing was needed.
 
-## Events: server-sent events
+## Errors
 
-- `/api/v1/events`: instance state, job progress, activity. After a reconnect the panel fetches again (ADR-0006).
-- `/api/v1/instances/{id}/console`: console lines; the event id is Docker's log timestamp, so `Last-Event-ID` resumes
-  without gaps or repeats (S3).
-- Console input is REST: `POST /api/v1/instances/{id}/console` with one line.
+`{ "error": { "code": "port-conflict", "message": "Port 8211/udp is used by instance palworld-main", "details": {} } }`
+
+| Code | HTTP | When |
+| --- | --- | --- |
+| `invalid` | 400 | Body or query fails its schema; `details.issues` lists `{ path, message }` |
+| `confirm-name` | 400 | Purge without the instance's name typed |
+| `unauthenticated` | 401 | No valid session or token |
+| `forbidden`, `forbidden-address`, `csrf` | 403 | Scope too small; address not allowed; CSRF check failed |
+| `not-found` | 404 | No such instance, job, adapter or token |
+| `busy` | 409 | An exclusive job is queued or running; `details.jobId` |
+| `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done` | 409 | [Lifecycle §5](../lifecycle.md#5-commands) |
+| `too-many-attempts` | 429 | Login throttled; `details.retryAfterSec` |
+| `internal` | 500 | Unexpected; logged with the request id |
+
+## Endpoints (MVP)
+
+| Method and path | Auth | Does | Requirement |
+| --- | --- | --- | --- |
+| `GET /health` | public | `{ status, version, revision, coreId }` | REQ-OPS-003 |
+| `GET /setup` | public | `{ needed: boolean }` | REQ-ACC-001 |
+| `POST /setup` | public | `{ token, username, password }` → creates the Operator, signs in | REQ-ACC-001 |
+| `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | public / session / any | Session | REQ-ACC-002 |
+| `GET /tokens`, `POST /tokens`, `DELETE /tokens/{id}` | session | List, create (`{ name, scope }` → the token, shown once), revoke | REQ-ACC-004 |
+| `GET /adapters`, `GET /adapters/{id}` | any | Adapters with `source` (`builtin`/`local`), validity and errors | REQ-AD-001, -002 |
+| `GET /instances` | any | Summaries: id, name, adapter, state, desired, flags, active job, ports, connect address | REQ-VIS-001 |
+| `POST /instances` | session | Create (`{ name, adapterId, ports?, settings, startAfterInstall }`) → `201 { instance, jobId }` | REQ-LC-001 |
+| `GET /instances/{id}` | any | Detail: summary plus image, settings (secrets as `"••••"`), crash record, health, container id | REQ-LC-003 |
+| `PATCH /instances/{id}` | session | Change settings or ports; applied at the next start | REQ-AD-003 |
+| `POST /instances/{id}/actions/{start,stop,restart,install}` | session | Commands of [lifecycle §5](../lifecycle.md#5-commands) | REQ-LC-004 |
+| `POST /instances/{id}/actions/{update-image,update-check}` | session | M5 | REQ-LC-012, REQ-BK-004 |
+| `DELETE /instances/{id}` | session | Body `{ purge: boolean, confirmName? }` → `202 { jobId }` | REQ-LC-010 |
+| `POST /instances/{id}/secrets/{key}/reveal` | session | `{ value }`; writes `secret.revealed` | REQ-QUAL-005 |
+| `GET /instances/{id}/console` | any | SSE console stream (below) | REQ-VIS-002 |
+| `POST /instances/{id}/console` | session | `{ line }` to stdin; `409 not-running`, `400 invalid` when the adapter has no stdin | REQ-VIS-002 |
+| `GET /instances/{id}/schedules`, `PUT /instances/{id}/schedules/{kind}` | any / session | M5: `restart` and `update-check` schedules | REQ-BK-004 |
+| `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | any / any / session | Jobs with log (`?instanceId=&state=&limit=`) | REQ-VIS-003 |
+| `GET /activity` | any | Newest first, `?instanceId=&before=&limit=` | REQ-VIS-004 |
+| `GET /events` | any | SSE event stream (below) | REQ-VIS-001 |
+| `GET /debug/*` | any | Introspection (below) | REQ-AG-004 |
+
+## Events
+
+`GET /api/v1/events`, server-sent events. On connect Core sends `hello` (`{ coreId, version, startedAt }`); the panel
+refetches all queries on every `hello`, so events need no replay. A comment line every 15 s keeps proxies open.
+
+| Event | Data |
+| --- | --- |
+| `hello` | `{ coreId, version, startedAt }` |
+| `instance.updated` | The instance summary |
+| `instance.removed` | `{ id }` |
+| `job.updated` | The job summary (id, instanceId, kind, state, step, progress, error) |
+| `job.log` | `{ jobId, seq, at, line }` |
+| `activity.created` | The activity row |
+
+Console stream `GET /api/v1/instances/{id}/console`: events `line` (`{ at, stream, text }`, id = Docker timestamp),
+`reset` (history follows), `state` (`{ running }`). Resume with `Last-Event-ID` as in
+[lifecycle §9](../lifecycle.md#9-console).
 
 ## Debug: `/api/v1/debug/*`
 
-Read only (L1 of [ADR-0010](../../decisions/0010-agent-access-and-mcp.md)), REQ-AG-004:
+Read only (L1 of [ADR-0010](../../decisions/0010-agent-access-and-mcp.md)); every result redacted.
 
 | Path | Returns |
 | --- | --- |
-| `debug/reconcile` | Per instance: desired, actual, health, the last plan and when it ran |
-| `debug/queues` | Queued and running work per instance |
-| `debug/runtime/{id}` | `docker inspect` of the instance's container, redacted |
-| `debug/config` | Core settings and adapter in use, redacted |
-| `debug/doctor` | The host doctor's checks (REQ-OPS-006) |
-| `debug/logs` | Core's recent log lines, filterable by instance and job |
+| `debug/reconcile` | Per instance: desired, state, container status and health, crash record, the last plan action and when |
+| `debug/queues` | Per instance: the running item and the waiting items |
+| `debug/runtime/{id}` | The instance's container `inspect`, environment values replaced by `"••••"` |
+| `debug/config` | Core's environment settings and each adapter's source and validity |
+| `debug/doctor` | The host doctor's checks: `[{ id, status: ok|warn|fail, detail, fix }]` (REQ-OPS-006) |
+| `debug/logs` | Core's recent log lines from an in-memory ring of 2000 `[A]`, `?instanceId=&jobId=&level=` |
 
 ## MCP: `/mcp`
 
-Streamable HTTP, same bind and allow-list as the API, a token with scope `read` or `dev`. Tools call the same `app`
-commands and reads as REST.
+Streamable HTTP with the official SDK, stateless (no session ids), behind the same allow-list; the bearer token is
+required. Tools call the same `app` reads as REST and return JSON text.
 
-| Tools | Scope | Tier |
-| --- | --- | --- |
-| List and get instances, jobs, job logs, activity, console tail; every `debug/*` read | `read` | MVP (REQ-AG-001) |
-| Reconcile now, restart an instance, set the log level, `exec` a read-only command, read a file in an instance's volume, inject a fault (dev Core only) | `dev`, while dev mode is on | NEXT (REQ-AG-005) |
-| Purge, restore, delete volumes, change secrets | none: panel only | — |
+| Tool | Input | Returns | Tier |
+| --- | --- | --- | --- |
+| `list_instances` | none | As `GET /instances` | MVP |
+| `get_instance` | `{ id }` | As `GET /instances/{id}` | MVP |
+| `list_jobs` | `{ instanceId?, state?, limit? }` | As `GET /jobs` | MVP |
+| `get_job` | `{ id }` | Job with its log | MVP |
+| `list_activity` | `{ instanceId?, limit? }` | As `GET /activity` | MVP |
+| `tail_console` | `{ id, lines? (≤ 500) }` | Recent console lines | MVP |
+| `get_reconcile_state`, `get_queues`, `inspect_runtime`, `get_config`, `run_doctor`, `get_core_logs` | as the `debug/*` path | As `debug/*` | MVP |
+| `reconcile_now`, `restart_instance`, `set_log_level`, `exec_readonly`, `read_file`, `inject_fault` | | | NEXT (REQ-AG-005) |
 
-Every call is in the activity feed with the token's name; every result passes the redaction step.
+Every call writes an activity row (`mcp.call`, actor `token:<name>`, the tool name, no arguments that hold secrets).

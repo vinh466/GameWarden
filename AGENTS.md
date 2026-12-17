@@ -18,7 +18,9 @@ v1 (C# / .NET on Windows) lives at `vinh466/GameWarden_V1`.
 3. [docs/plans/roadmap.md](docs/plans/roadmap.md), then the plan of the active phase.
 4. [docs/questions.md](docs/questions.md): what is still open. Never resolve an open question silently.
 5. [docs/guides/working-with-agents.md](docs/guides/working-with-agents.md): how work is done.
-6. Only then the product, games, architecture and decision docs your task touches.
+6. Implementing a build packet? [docs/guides/implementing.md](docs/guides/implementing.md), then the packet file; it
+   lists what else to read. Orchestrating workers? [docs/guides/orchestrating.md](docs/guides/orchestrating.md).
+7. Only then the product, games, architecture and decision docs your task touches.
 
 ## Where knowledge goes
 

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agents": {
+    "gw-worker": {
+      "description": "GameWarden packet implementer dispatched by the orchestrator (docs/guides/orchestrating.md). Works only in its own worktree, commits locally, never pushes, never asks questions.",
+      "mode": "primary",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "allow" },
+        { "action": "read", "resource": "*.env", "effect": "deny" },
+        { "action": "read", "resource": "*.env.*", "effect": "deny" },
+        { "action": "read", "resource": "*.env.example", "effect": "allow" },
+        { "action": "external_directory", "resource": "*", "effect": "deny" },
+        { "action": "question", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "websearch", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "git push*", "effect": "deny" },
+        { "action": "shell", "resource": "git merge*", "effect": "deny" },
+        { "action": "shell", "resource": "git rebase*", "effect": "deny" },
+        { "action": "shell", "resource": "git switch main*", "effect": "deny" },
+        { "action": "shell", "resource": "git checkout main*", "effect": "deny" },
+        { "action": "shell", "resource": "git worktree*", "effect": "deny" },
+        { "action": "shell", "resource": "gh *", "effect": "deny" },
+        { "action": "shell", "resource": "sudo *", "effect": "deny" },
+        { "action": "shell", "resource": "docker system prune*", "effect": "deny" },
+        { "action": "shell", "resource": "docker volume prune*", "effect": "deny" },
+        { "action": "shell", "resource": "docker image prune*", "effect": "deny" },
+        { "action": "shell", "resource": "docker container prune*", "effect": "deny" },
+        { "action": "shell", "resource": "*--remove-orphans*", "effect": "deny" },
+        { "action": "shell", "resource": "systemctl *", "effect": "deny" }
+      ]
+    }
+  }
+}

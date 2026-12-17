@@ -34,14 +34,20 @@ What every GameWarden game image does, so Core can run any of them the same way
 
 ## Proposed additions
 
-Agent proposals, 2026-12-16 `[A]`; added to the Palworld image with the first Core milestone.
+Agent proposals, 2026-12-16 `[A]`; added to the Palworld and fake-game images in milestone M5
+([packet M5-01](../../plans/m5-palworld-production/packets/M5-01-image-commands.md)). They move the host helper's
+`update-check`, `players` and `announce` (`images/palworld/extras/gw-palworld`) into the image, so Core runs them with
+`exec` and never needs the game's admin password.
 
 - **Contract version label** `io.github.vinh466.gamewarden.contract=1`. Core refuses an image whose major contract
-  version it does not know.
-- **Update check command** `gw-update-check` in the image, printing one JSON line
-  `{"installed":"<build id>","available":"<build id>"}`. Core runs it with `exec` for REQ-BK-004. Today the host helper
-  `gw-palworld update-check` does this from outside; the logic moves into the image.
-- **Announce command** `gw-announce <message>`, optional, for in-game messages before a restart (REQ-BK-004).
+  version it does not know, and accepts one without the label as version 1 until M5 is released.
+- Commands on `PATH`, run as the image's user, each finishing within 180 s:
+
+| Command | Prints (stdout) | Exit codes |
+| --- | --- | --- |
+| `gw-update-check` | One JSON line `{"installed":"<build id>","available":"<build id>"}` | 0 up to date, 10 update available, other: error (message on stderr) |
+| `gw-players` | The number of players online | 0, or other when unknown |
+| `gw-announce <message>` | nothing | 0 sent, other: error |
 
 ## Core's side
 

@@ -41,7 +41,8 @@ Until then the list below is the draft that code starts from.
 | `resources` | Minimum and recommended memory, default memory limit (REQ-LC-011). |
 | `backups` | Paths of the game's own backups and its saves inside the data volume (REQ-BK-001). |
 | `schedules` | Recommended restart time and update check interval (REQ-BK-004). |
-| `commands` | Optional image commands: update check, announce ([image contract](image.md#proposed-additions)). |
+| `console.stdin` | Whether the game reads commands on stdin (fake game `true`, Palworld `false`) (REQ-VIS-002). |
+| `commands` | Image commands Core may run with `exec`: `updateCheck`, `players`, `announce`, each an argv array ([image contract](image.md#proposed-additions)). |
 
 Not in v2: hooks (REQ-AD-008, `LATER`), settings files (REQ-AD-004, `NEXT`), mods. Each is added as an optional
 field when its requirement is built.
@@ -66,6 +67,8 @@ field when its requirement is built.
   ],
   "secrets": [{ "key": "adminPassword", "env": "ADMIN_PASSWORD", "generate": { "password": 24 } }],
   "stop": { "timeoutSeconds": 150 },
-  "readiness": { "timeoutSeconds": 900 }
+  "readiness": { "timeoutSeconds": 900 },
+  "console": { "stdin": false },
+  "commands": { "updateCheck": ["gw-update-check"], "players": ["gw-players"], "announce": ["gw-announce"] }
 }
 ```

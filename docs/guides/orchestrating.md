@@ -1,0 +1,92 @@
+# Orchestrating the build
+
+How the master session (Claude Code, the orchestrator) builds the plan's packets with workers: opencode workers on a
+cheap fast model for well-specified work, Claude Code workers for risky work, and reviews before anything merges.
+Asked for by the owner on 2026-12-17 ([P3 log](../plans/p3-mvp-plan/log.md)). It extends
+[working with agents](working-with-agents.md); workers follow [implementing](implementing.md). The pattern follows
+superpowers' `subagent-driven-development` skill (MIT, read 2026-12-17): a fresh worker per task, a review after each,
+progress kept in a ledger rather than in memory.
+
+## Pieces
+
+| Piece | Where | What |
+| --- | --- | --- |
+| Orchestrator | the main Claude Code session, skill `.claude/skills/orchestrate` | Picks packets, writes briefs, dispatches, verifies, reviews, opens and merges PRs, records state |
+| opencode worker | `opencode run --agent gw-worker` via [dispatch-opencode.sh](../../scripts/orchestrator/dispatch-opencode.sh) | Implements a packet in `.worktrees/<id>`; restricted by [opencode.json](../../opencode.json) |
+| Claude Code worker | the Agent tool, model `sonnet`, working in `.worktrees/<id>` | Implements risky packets and rescues stuck ones |
+| Claude reviewer | the Agent tool, read only, the orchestrator's own model | Reviews large or risky diffs |
+| Brief | `.orchestrator/briefs/<id>.md` from [worker-brief.md](../../scripts/orchestrator/worker-brief.md) | The worker's whole prompt |
+| Ledger | `.orchestrator/ledger.md` (git-ignored) | In-flight state: one line per packet with worker, round, branch, status |
+| Durable record | the milestone's `plan.md` and `log.md` | Written by the orchestrator only, after each merge |
+
+The `gw-worker` agent may not push, run `gh`, merge, rebase, touch other worktrees, run `sudo` or `systemctl`, prune
+Docker, use `--remove-orphans`, read `.env` files, browse the web or ask questions (checked on opencode 2.5.1,
+2026-12-17: the shell action is named `shell`; a denied command fails with `Permission denied: shell`).
+
+## Routing
+
+| Situation | Worker | Model |
+| --- | --- | --- |
+| Packet with **Risk: low or medium** | opencode `gw-worker` | `opencode-go/deepseek-v4.1-flash` |
+| Packet with **Risk: high** (M2-03, M2-05, M2-06, M2-07, M2-10, M5-03) | Claude Code worker | `sonnet` |
+| Fix rounds 1 and 2 (review findings, failing checks) | the same worker and session | same |
+| Fix round 3 for an opencode packet | Claude Code worker in the same worktree | `sonnet` |
+| Still not passing after round 3 | stop; ask the owner | — |
+| Review of a packet with Size S or M and Risk low | the orchestrator reads the diff itself | — |
+| Review of Size L, Risk medium or high, or anything touching access or secrets | Claude reviewer | orchestrator's model |
+
+At most three workers at once, never two whose packets' **Paths** overlap, and only packets whose **Depends on** are
+merged.
+
+## The loop, per packet
+
+1. **Pick**: the next packets whose dependencies are merged (milestone `plan.md` order). Add a ledger line.
+2. **Brief**: fill `worker-brief.md` (`{{PACKET_ID}}`, `{{PACKET_FILE}}`, `{{BRANCH}}` from the packet header,
+   `{{EXTRA}}` for anything learned so far, such as a ruling) into `.orchestrator/briefs/<id>.md`.
+3. **Dispatch**:
+   - opencode: `scripts/orchestrator/dispatch-opencode.sh <id> <branch> .orchestrator/briefs/<id>.md`, run in the
+     background; the orchestrator is notified when it exits.
+   - Claude Code: the Agent tool with the brief as prompt plus "Work only in `<repo>/.worktrees/<id>`" (create the
+     worktree first with `git worktree add -b <branch> .worktrees/<id> origin/main`), model `sonnet`, in the
+     background.
+4. **Verify** in the worktree, never trusting the report alone: `.orchestrator/report.md` says `done`;
+   `pnpm install --frozen-lockfile && pnpm check` (and `pnpm test:docker` when the packet says so) pass; the diff
+   (`git diff --stat origin/main...HEAD`) stays inside the packet's **Paths**; no new dependency outside ADR-0012.
+5. **Review** per Routing, against the packet's Spec and Tests and the [reviewing](implementing.md#reviewing-a-packet)
+   checklist. Findings go into a fix brief (`.orchestrator/briefs/<id>-fix<n>.md`: only the findings, each with file,
+   problem and expected behaviour) and back to step 3.
+6. **Ship**: merge `origin/main` into the branch; add one commit that sets the packet's state to `done (date)` in the
+   milestone `plan.md` and appends the report's log entry (with worker, model and rounds) to `log.md`; push; open
+   the PR with the report as body (PR template fields); wait for CI; squash-merge when it is safe (below); remove
+   the worktree and the local branch; update the ledger. Ship one packet at a time, so the plan and log never
+   conflict.
+7. **Blocked** report: read the blocker. If the spec answers it, write the ruling into `{{EXTRA}}` and re-dispatch; if
+   it needs the owner (a contract, a dependency, a requirement), stop that packet and ask; others continue.
+
+## Merging
+
+The orchestrator merges a packet's PR itself when all hold (owner's delegation of 2026-12-07, P2 log): CI green; the
+review done per Routing with no open finding; no decision the owner has not made (a new dependency, a contract change
+beyond the packet, a requirement); nothing written to the game host. Releases (tags) and anything on the host stay
+with the owner (ADR-0011).
+
+## Stop and ask the owner
+
+A blocker that needs a decision; a packet failing after round 3; a check that would have to be weakened; any action
+outside the repository's worktrees (the host, GHCR, tags, the owner's global configuration). Everything else the
+orchestrator decides, records as a ruling in the ledger and the log, and continues.
+
+## Recovery
+
+The ledger and `git log` are the truth after a context reset: read `.orchestrator/ledger.md`, `git worktree list` and
+open PRs (`gh pr list`) before dispatching anything again.
+
+## Evaluating the process
+
+The orchestrator owns this process and improves it (owner, 2026-12-17). After every packet it records in the
+ledger: worker and model, rounds, wall time, what verification or review caught, and what the worker got wrong. After
+every milestone it adds one row below, changes this guide, the brief template or the routing where the numbers say
+so, and writes a lesson in [lessons](../lessons.md) when one generalises to other projects.
+
+| Milestone | Packets (opencode / Claude) | First-pass rate | Avg rounds | Caught by review | Changes made |
+| --- | --- | --- | --- | --- | --- |
