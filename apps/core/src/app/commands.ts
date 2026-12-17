@@ -15,6 +15,7 @@ import { validateSettings } from './settings.ts';
 import { imageRefOf } from './spec.ts';
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{2,31}$/;
+const RESERVED_NAMES: readonly string[] = ['new'];
 const MIN_SECRET_LENGTH = 8;
 const MEMORY_PATTERN = /^\d+[mg]$/;
 /** Exclusive jobs (lifecycle §5): while one is queued or running, most commands answer `409 busy`. */
@@ -81,6 +82,9 @@ export function createCommands(ctx: AppContext) {
   async function create(input: CreateInput, actor: string): Promise<{ instance: InstanceRecord; jobId: string }> {
     if (!NAME_PATTERN.test(input.name)) {
       throw invalid('name', 'must match ^[a-z0-9][a-z0-9-]{2,31}$');
+    }
+    if (RESERVED_NAMES.includes(input.name)) {
+      throw invalid('name', `"${input.name}" is reserved`);
     }
     const adapter = requireAdapter(ctx, input.adapterId);
     if (await ctx.instances.get(input.name)) {
