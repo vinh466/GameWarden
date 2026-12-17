@@ -10,6 +10,7 @@ import { loadAdapters } from './infra/adapters.ts';
 import { systemClock } from './infra/clock.ts';
 import { createDockerClient } from './infra/docker/client.ts';
 import { DockerRuntime } from './infra/docker/runtime.ts';
+import { createDoctor, maxAdapterStopTimeout, systemHostInputs } from './infra/doctor.ts';
 import { createHostPortProbe } from './infra/host-ports.ts';
 import { openDb } from './infra/db/db.ts';
 import { migrateToLatest } from './infra/db/migrate.ts';
@@ -95,8 +96,16 @@ async function main(): Promise<void> {
     for (const error of adapterErrors) {
       app.log.warn({ file: error.file, issues: error.issues }, 'Adapter not loaded');
     }
-    const runtime = new DockerRuntime(createDockerClient({ socketPath: config.dockerSocket }), {
+    const dockerClient = createDockerClient({ socketPath: config.dockerSocket });
+    const runtime = new DockerRuntime(dockerClient, {
       coreId: config.coreId,
+    });
+    const doctor = createDoctor({
+      ...systemHostInputs,
+      docker: dockerClient,
+      coreId: config.coreId,
+      dataDir: config.dataDir,
+      maxStopTimeoutSec: maxAdapterStopTimeout(adapters),
     });
     const instanceCore = createCore({
       settings: {
@@ -144,6 +153,19 @@ async function main(): Promise<void> {
     });
     await accessService.initialize();
     access = accessService;
+    // Host doctor never fails startup: one warn line per non-ok check, then Core keeps going (REQ-OPS-006).
+    for (const check of await doctor.run()) {
+      if (check.status === 'ok') continue;
+      app.log.warn(
+        {
+          check: check.id,
+          status: check.status,
+          detail: check.detail,
+          ...(check.fix === undefined ? {} : { fix: check.fix }),
+        },
+        'Host doctor check not ok',
+      );
+    }
     // Docker being down never fails startup: converge errors are logged and the 30 s sweep retries (lifecycle §8).
     await instanceCore.start();
   } catch (error) {
