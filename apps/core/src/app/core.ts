@@ -111,7 +111,8 @@ export function createCore(deps: CoreDeps): Core {
     onPlan: (instanceId, action, at) => lateReconciler.current?.recordPlan(instanceId, action, at),
   });
   attachConverge(ctx);
-  const commands = createCommands(ctx);
+  const baseCommands = createCommands(ctx);
+  const commands = { ...baseCommands, cancelJob: (id: string) => cancelJobNow(ctx, id) };
   const created = createReconciler(ctx, { stopInstance: (instanceId) => commands.stop(instanceId, 'system') });
   lateReconciler.current = created;
   const scheduler = createScheduler(ctx);
@@ -120,8 +121,6 @@ export function createCore(deps: CoreDeps): Core {
     ctx,
     deps.consoleRingSize === undefined ? {} : { ringSize: deps.consoleRingSize },
   );
-  const baseCommands = createCommands(ctx);
-  const commands = { ...baseCommands, cancelJob: (id: string) => cancelJobNow(ctx, id) };
 
   return {
     commands,
