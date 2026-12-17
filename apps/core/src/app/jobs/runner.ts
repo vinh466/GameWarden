@@ -143,6 +143,8 @@ class Execution {
   private dropped = 0;
   private lastProgressAt = Number.NEGATIVE_INFINITY;
   private pendingProgress: number | null = null;
+  /** Index of the step that ran last; a retry never starts after it, so a failed `pull` is pulled again. */
+  private failedIndex = 0;
 
   private readonly deps: JobRunnerDeps;
   private readonly steps: JobStep[];
@@ -170,7 +172,7 @@ class Execution {
         if (this.controller.signal.aborted) {
           return await this.finish({ state: 'cancelled' });
         }
-        if (attempt > retries) return await this.fail(error);
+        if (attempt > retries || this.opts.isRetryable?.(error) === false) return await this.fail(error);
         this.log(`attempt ${attempt} failed: ${this.messageOf(error)}`);
         const waitSec = this.backoff(attempt);
         this.log(`retrying in ${waitSec} s`);
@@ -180,7 +182,7 @@ class Execution {
           return await this.finish({ state: 'cancelled' });
         }
         attempt += 1;
-        from = this.retryIndex();
+        from = Math.min(this.failedIndex, this.retryIndex());
         await this.change({ attempt, progress: null });
       }
     }
@@ -188,7 +190,8 @@ class Execution {
 
   private async runSteps(from: number, attempt: number): Promise<void> {
     const signal = this.controller.signal;
-    for (const step of this.steps.slice(from)) {
+    for (const [offset, step] of this.steps.slice(from).entries()) {
+      this.failedIndex = from + offset;
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       this.lastProgressAt = Number.NEGATIVE_INFINITY;
       await this.change({ step: step.name, progress: null });
