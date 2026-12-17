@@ -27,3 +27,17 @@ redesigning the same area; they are not copied here.
   checks, reads each one's bucket and merges only when all passed. The same CI run also showed that a test passing on
   Docker 29 (dev machine) can fail on Docker 28 (CI runner): depend on declared configuration, not on fields whose
   shape changes between versions. Evidence: [M2 log](plans/m2-engine/log.md), [orchestrating](guides/orchestrating.md).
+
+- **2026-12-18. Most defects are spec gaps; review the spec against the code before anyone implements it.** In M2,
+  11 of 12 work items needed a fix round, and the worst findings (an access guard that failed open, volumes matched by
+  name, key-based redaction that would break response schemas) were behaviour the packet never stated. A read-only
+  preflight of the next packets against the merged code and the pinned versions then found three more fail-open
+  defaults before any code existed (a redaction hook skipped for any `no-store` reply, a dev Core falling back to the
+  prod Core id, an MCP route no token could reach). Write "deny by default" and the owner of every resource into the
+  spec, and preflight each batch. Evidence: [M2 log](plans/m2-engine/log.md),
+  [orchestrating](guides/orchestrating.md#the-loop-per-packet).
+
+- **2026-12-18. A security test counts only if it fails with the guard turned off.** M2-09's redaction test passed
+  with redaction removed: it never put a secret where a channel could carry it. Reviewers now turn each guard off for
+  a moment (identity redaction, label check removed, re-throw deleted) and expect the test to fail; workers do the
+  same and say so in their report. Evidence: [M2 log](plans/m2-engine/log.md).
