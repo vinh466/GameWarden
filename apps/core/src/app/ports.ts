@@ -153,3 +153,17 @@ export interface ActivityStore {
   /** Newest first. */
   list(filter?: ActivityFilter): Promise<ActivityEntry[]>;
 }
+
+// ---- Secrets and host ports (M2-06) ----
+
+export interface SecretStore {
+  get(instanceId: string, key: string): Promise<string | undefined>;
+  set(instanceId: string, key: string, value: string): Promise<void>;
+  /** Every secret of an instance, by key. */
+  list(instanceId: string): Promise<Record<string, string>>;
+}
+
+export interface HostPortProbe {
+  /** True when binding the port on `address` succeeds (and the socket is closed again). */
+  isFree(port: number, protocol: 'tcp' | 'udp', address: string): Promise<boolean>;
+}

@@ -1,0 +1,268 @@
+import type { JobKind } from '../domain/types.ts';
+import { registerSecret } from '../shared/redact.ts';
+import { cancelConvergeTimer } from './converge.ts';
+import { emitInstance, queueJob, refreshInstance, requireAdapter, type AppContext } from './context.ts';
+import { AppError } from './errors.ts';
+import { installPlan } from './jobs/install.ts';
+import { deletePlan } from './jobs/delete.ts';
+import { restartPlan } from './jobs/restart.ts';
+import type { InstancePatch, InstanceRecord } from './ports.ts';
+import { assertPortsFree, publishedPorts, suggestPorts, toInstancePorts } from './ports-check.ts';
+import { validateSettings } from './settings.ts';
+import { imageRefOf } from './spec.ts';
+
+const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{2,31}$/;
+const MEMORY_PATTERN = /^\d+[mg]$/;
+/** Exclusive jobs (lifecycle §5): while one is queued or running, most commands answer `409 busy`. */
+const EXCLUSIVE: readonly JobKind[] = ['install', 'restart', 'update-image', 'delete'];
+
+export interface CreateInput {
+  name: string;
+  adapterId: string;
+  /** Host port by adapter port name; missing ones get the default or the next free port. */
+  ports?: Record<string, number>;
+  settings?: Record<string, unknown>;
+  /** Secret values by key; missing ones are generated when the adapter says how. */
+  secrets?: Record<string, string>;
+  startAfterInstall?: boolean;
+}
+
+export interface UpdateInput {
+  settings?: Record<string, unknown>;
+  ports?: Record<string, number>;
+  /** `null` falls back to the adapter's limit. */
+  memoryLimit?: string | null;
+}
+
+export interface DeleteInput {
+  purge: boolean;
+  /** Required with `purge`: the instance's name. */
+  confirmName?: string;
+}
+
+function invalid(path: string, message: string): AppError {
+  return new AppError('invalid', `${path}: ${message}`, { issues: [{ path, message }] });
+}
+
+async function requireInstance(ctx: AppContext, id: string): Promise<InstanceRecord> {
+  const instance = await ctx.instances.get(id);
+  if (!instance) throw new AppError('not-found', `No instance "${id}"`);
+  return instance;
+}
+
+async function assertNotBusy(ctx: AppContext, instanceId: string): Promise<void> {
+  const unfinished = await ctx.jobs.list({ instanceId, state: ['queued', 'running'] });
+  const exclusive = unfinished.filter((job) => EXCLUSIVE.includes(job.kind));
+  const job = exclusive.find((entry) => entry.state === 'running') ?? exclusive[0];
+  if (job) {
+    throw new AppError('busy', `The instance is busy with a ${job.kind} job`, { jobId: job.id, kind: job.kind });
+  }
+}
+
+export function createCommands(ctx: AppContext) {
+  const portDeps = {
+    runtime: ctx.runtime,
+    instances: ctx.instances,
+    probe: ctx.probe,
+    gameBind: ctx.settings.gameBind,
+  };
+
+  async function create(input: CreateInput, actor: string): Promise<{ instance: InstanceRecord; jobId: string }> {
+    if (!NAME_PATTERN.test(input.name)) {
+      throw invalid('name', 'must match ^[a-z0-9][a-z0-9-]{2,31}$');
+    }
+    const adapter = requireAdapter(ctx, input.adapterId);
+    if (await ctx.instances.get(input.name)) {
+      throw new AppError('name-taken', `An instance named "${input.name}" already exists`);
+    }
+    const settings = validateSettings(adapter, input.settings);
+    const secretKeys = new Set(adapter.secrets.map((secret) => secret.key));
+    for (const key of Object.keys(input.secrets ?? {})) {
+      if (!secretKeys.has(key)) throw invalid(`secrets.${key}`, 'unknown secret');
+    }
+    const portNames = new Set(publishedPorts(adapter).map((port) => port.name));
+    for (const name of Object.keys(input.ports ?? {})) {
+      if (!portNames.has(name)) throw invalid(`ports.${name}`, 'unknown port');
+    }
+    const ports = toInstancePorts(adapter, { ...(await suggestPorts(portDeps, adapter)), ...input.ports });
+    await assertPortsFree(portDeps, ports);
+
+    const now = ctx.clock.now();
+    const record: InstanceRecord = {
+      id: input.name,
+      name: input.name,
+      adapterId: adapter.id,
+      imageRef: imageRefOf(adapter),
+      desired: 'stopped',
+      state: 'not-installed',
+      flags: [],
+      ports,
+      settings,
+      memoryLimit: null,
+      installedAt: null,
+      buildId: null,
+      faultedReason: null,
+      faultedAt: null,
+      crashCount: 0,
+      crashWindowStart: null,
+      nextRestartAt: null,
+      lastExitAt: null,
+      lastExitCode: null,
+      runningSince: null,
+      lastStartedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await ctx.instances.insert(record);
+    for (const secret of adapter.secrets) {
+      const value =
+        input.secrets?.[secret.key] ?? (secret.generate ? ctx.generateSecret(secret.generate.length) : undefined);
+      if (value === undefined) continue;
+      registerSecret(value);
+      await ctx.secrets.set(record.id, secret.key, value);
+    }
+    await ctx.activity.record({
+      actor,
+      action: 'instance.created',
+      instanceId: record.id,
+      result: 'ok',
+      details: { adapterId: adapter.id, ports: ports.map((port) => `${port.name}:${port.host}/${port.protocol}`) },
+    });
+    const job = await queueJob(
+      ctx,
+      record.id,
+      'install',
+      actor,
+      installPlan(ctx, record.id, adapter, { startAfterInstall: input.startAfterInstall === true }),
+    );
+    const instance = (await ctx.instances.get(record.id)) ?? record;
+    return { instance, jobId: job.id };
+  }
+
+  async function install(id: string, actor: string): Promise<{ jobId: string }> {
+    const instance = await requireInstance(ctx, id);
+    await assertNotBusy(ctx, id);
+    if (instance.installedAt !== null) throw new AppError('already-installed', 'The instance is already installed');
+    const adapter = requireAdapter(ctx, instance.adapterId);
+    await ctx.activity.record({ actor, action: 'instance.install', instanceId: id, result: 'ok' });
+    const job = await queueJob(ctx, id, 'install', actor, installPlan(ctx, id, adapter, { startAfterInstall: false }));
+    return { jobId: job.id };
+  }
+
+  async function start(id: string, actor: string): Promise<InstanceRecord> {
+    const instance = await requireInstance(ctx, id);
+    await assertNotBusy(ctx, id);
+    if (instance.installedAt === null) throw new AppError('not-installed', 'The instance is not installed');
+    const updated = await ctx.instances.update(id, {
+      desired: 'running',
+      faultedReason: null,
+      faultedAt: null,
+      crashCount: 0,
+      crashWindowStart: null,
+      nextRestartAt: null,
+    });
+    cancelConvergeTimer(ctx, id);
+    await ctx.activity.record({ actor, action: 'instance.start', instanceId: id, result: 'ok' });
+    ctx.queues.enqueueConverge(id);
+    const fresh = (await refreshInstance(ctx, id)) ?? updated ?? instance;
+    await emitInstance(ctx, fresh);
+    return fresh;
+  }
+
+  async function stop(id: string, actor: string): Promise<InstanceRecord> {
+    const instance = await requireInstance(ctx, id);
+    await assertNotBusy(ctx, id);
+    if (instance.installedAt === null) throw new AppError('not-installed', 'The instance is not installed');
+    const updated = await ctx.instances.update(id, { desired: 'stopped' });
+    await ctx.activity.record({ actor, action: 'instance.stop', instanceId: id, result: 'ok' });
+    ctx.queues.enqueueConverge(id);
+    const fresh = (await refreshInstance(ctx, id)) ?? updated ?? instance;
+    await emitInstance(ctx, fresh);
+    return fresh;
+  }
+
+  async function restart(id: string, actor: string): Promise<{ jobId: string }> {
+    await requireInstance(ctx, id);
+    await assertNotBusy(ctx, id);
+    const instance = (await refreshInstance(ctx, id)) ?? (await requireInstance(ctx, id));
+    if (instance.state !== 'running' && instance.state !== 'starting') {
+      throw new AppError('not-running', 'The instance is not running');
+    }
+    const adapter = requireAdapter(ctx, instance.adapterId);
+    await ctx.instances.update(id, { desired: 'running' });
+    await ctx.activity.record({ actor, action: 'instance.restart', instanceId: id, result: 'ok' });
+    const job = await queueJob(ctx, id, 'restart', actor, restartPlan(ctx, id, adapter));
+    return { jobId: job.id };
+  }
+
+  async function update(id: string, input: UpdateInput, actor: string): Promise<InstanceRecord> {
+    const instance = await requireInstance(ctx, id);
+    await assertNotBusy(ctx, id);
+    const adapter = requireAdapter(ctx, instance.adapterId);
+    const patch: InstancePatch = {};
+    const changed: string[] = [];
+    if (input.settings !== undefined) {
+      patch.settings = validateSettings(adapter, { ...instance.settings, ...input.settings });
+      changed.push('settings');
+    }
+    if (input.memoryLimit !== undefined) {
+      if (input.memoryLimit !== null && !MEMORY_PATTERN.test(input.memoryLimit)) {
+        throw invalid('memoryLimit', 'must match ^\\d+[mg]$');
+      }
+      patch.memoryLimit = input.memoryLimit;
+      changed.push('memoryLimit');
+    }
+    if (input.ports !== undefined) {
+      const names = new Set(instance.ports.map((port) => port.name));
+      for (const name of Object.keys(input.ports)) {
+        if (!names.has(name)) throw invalid(`ports.${name}`, 'unknown port');
+      }
+      const ports = toInstancePorts(adapter, Object.fromEntries(instance.ports.map((p) => [p.name, p.host])));
+      const next = ports.map((port) => ({ ...port, host: input.ports?.[port.name] ?? port.host }));
+      await assertPortsFree(portDeps, next, { instanceId: id, previous: instance.ports });
+      patch.ports = next;
+      changed.push('ports');
+    }
+    const updated = (await ctx.instances.update(id, patch)) ?? instance;
+    await ctx.activity.record({
+      actor,
+      action: 'instance.updated',
+      instanceId: id,
+      result: 'ok',
+      details: { changed },
+    });
+    await emitInstance(ctx, updated);
+    return updated;
+  }
+
+  async function remove(id: string, input: DeleteInput, actor: string): Promise<{ jobId: string }> {
+    const instance = await requireInstance(ctx, id);
+    if (input.purge && input.confirmName !== instance.name) {
+      throw new AppError('confirm-name', 'Type the instance name to delete its data');
+    }
+    const unfinished = await ctx.jobs.list({ instanceId: id, state: ['queued', 'running'] });
+    const deleting = unfinished.find((job) => job.kind === 'delete');
+    if (deleting) throw new AppError('busy', 'The instance is already being deleted', { jobId: deleting.id });
+    const adapter = ctx.adapters.get(instance.adapterId);
+
+    // Cancel queued work, abort what runs, and make sure nothing starts it again.
+    await ctx.instances.update(id, { desired: 'stopped' });
+    cancelConvergeTimer(ctx, id);
+    for (const dropped of ctx.queues.cancelQueued(id)) await ctx.runner.cancel(dropped.jobId);
+    for (const job of unfinished) await ctx.runner.cancel(job.id);
+
+    await ctx.activity.record({
+      actor,
+      action: 'instance.deleted',
+      instanceId: id,
+      result: 'ok',
+      details: { purge: input.purge },
+    });
+    const job = await queueJob(ctx, id, 'delete', actor, deletePlan(ctx, id, adapter, input.purge));
+    return { jobId: job.id };
+  }
+
+  return { create, install, start, stop, restart, update, delete: remove };
+}
+
+export type Commands = ReturnType<typeof createCommands>;
