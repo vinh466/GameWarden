@@ -71,33 +71,54 @@ function isFinalJobState(state: JobSummary['state']): boolean {
 
 type ActiveJob = InstanceSummary['activeJob'];
 
-function patchActiveJob(active: ActiveJob, job: JobSummary): ActiveJob {
-  if (active === null || active.id !== job.id) return active;
-  if (isFinalJobState(job.state)) return null;
-  return { ...active, kind: job.kind, step: job.step, progress: job.progress };
+interface ActiveJobPatch {
+  activeJob: ActiveJob;
+  invalidate: boolean;
+}
+
+function patchActiveJob(active: ActiveJob, job: JobSummary): ActiveJobPatch {
+  if (active === null) {
+    if (job.state === 'queued' || job.state === 'running') {
+      return {
+        activeJob: { id: job.id, kind: job.kind, step: job.step, progress: job.progress },
+        invalidate: false,
+      };
+    }
+    return { activeJob: null, invalidate: false };
+  }
+  if (active.id !== job.id) return { activeJob: active, invalidate: true };
+  if (isFinalJobState(job.state)) return { activeJob: null, invalidate: false };
+  return { activeJob: { ...active, kind: job.kind, step: job.step, progress: job.progress }, invalidate: false };
 }
 
 function updateActiveJob(queryClient: QueryClient, job: JobSummary): void {
   if (job.instanceId === null) return;
   const instanceId = job.instanceId;
+  let invalidate = false;
   queryClient.setQueryData<InstanceListResponse>(queryKeys.instances, (current) => {
     if (current === undefined) return current;
     let changed = false;
     const instances = current.instances.map((instance) => {
       if (instance.id !== instanceId) return instance;
-      const activeJob = patchActiveJob(instance.activeJob, job);
-      if (activeJob === instance.activeJob) return instance;
+      const { activeJob: next, invalidate: shouldInvalidate } = patchActiveJob(instance.activeJob, job);
+      if (shouldInvalidate) invalidate = true;
+      if (next === instance.activeJob) return instance;
       changed = true;
-      return { ...instance, activeJob };
+      return { ...instance, activeJob: next };
     });
     return changed ? { ...current, instances } : current;
   });
   queryClient.setQueryData<InstanceDetailResponse>(queryKeys.instance(instanceId), (current) => {
     if (current === undefined) return current;
-    const activeJob = patchActiveJob(current.instance.activeJob, job);
-    if (activeJob === current.instance.activeJob) return current;
-    return { ...current, instance: { ...current.instance, activeJob } };
+    const { activeJob: next, invalidate: shouldInvalidate } = patchActiveJob(current.instance.activeJob, job);
+    if (shouldInvalidate) invalidate = true;
+    if (next === current.instance.activeJob) return current;
+    return { ...current, instance: { ...current.instance, activeJob: next } };
   });
+  if (invalidate) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.instances });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.instance(instanceId) });
+  }
 }
 
 function upsertInstance(queryClient: QueryClient, summary: InstanceSummary): void {
@@ -242,7 +263,6 @@ export function startLiveEvents(queryClient: QueryClient, options: LiveEventsOpt
     if (stopped || currentSource !== null) return;
     const source = createSource('/api/v1/events');
     currentSource = source;
-    let closedHandled = false;
     const eventTypes = [
       'hello',
       'instance.updated',
@@ -262,8 +282,7 @@ export function startLiveEvents(queryClient: QueryClient, options: LiveEventsOpt
     source.addEventListener('error', () => {
       if (stopped || currentSource !== source) return;
       markError();
-      if (source.readyState !== EVENT_SOURCE_CLOSED || closedHandled) return;
-      closedHandled = true;
+      if (source.readyState !== EVENT_SOURCE_CLOSED) return;
       void handleClosed(source);
     });
   };

@@ -1,12 +1,10 @@
 import { Alert, AppShell, Burger, Button, Group, NavLink, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, Outlet, createFileRoute, redirect, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, Outlet, createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 
-import { fetchMe, fetchSetupStatus, logout } from '../api/auth.ts';
-import { ApiError, loginRedirectUrl } from '../api/client.ts';
+import { logout, requireSignedIn } from '../api/auth.ts';
 import { useLiveEvents } from '../api/events.ts';
-import { queryKeys } from '../api/queryKeys.ts';
 import { ConnectionBanner } from '../components/ConnectionBanner.tsx';
 import { LanguageSwitch } from '../components/LanguageSwitch.tsx';
 import { errorText, useT } from '../i18n/index.ts';
@@ -94,24 +92,7 @@ function AppLayout() {
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context, location }) => {
-    const setup = await context.queryClient.ensureQueryData({
-      queryKey: queryKeys.setup,
-      queryFn: fetchSetupStatus,
-    });
-    if (setup.needed) {
-      redirect({ to: '/setup', throw: true });
-    }
-    try {
-      await context.queryClient.ensureQueryData({
-        queryKey: queryKeys.me,
-        queryFn: fetchMe,
-      });
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'unauthenticated') {
-        redirect({ href: loginRedirectUrl(location.pathname, location.searchStr), throw: true });
-      }
-      throw error;
-    }
+    await requireSignedIn(context.queryClient, location);
   },
   component: AppLayout,
 });

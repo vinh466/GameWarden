@@ -1,3 +1,5 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { redirect } from '@tanstack/react-router';
 import type {
   AuthMeResponse,
   LoginRequest,
@@ -7,7 +9,8 @@ import type {
   SetupStatusResponse,
 } from '@gamewarden/contracts';
 
-import { ApiError, client } from './client.ts';
+import { ApiError, client, loginRedirectUrl } from './client.ts';
+import { queryKeys } from './queryKeys.ts';
 
 function requireData<T>(data: T | undefined, endpoint: string): T {
   if (data === undefined) {
@@ -40,10 +43,55 @@ export async function fetchMe(): Promise<AuthMeResponse> {
   return requireData(data, 'GET /auth/me');
 }
 
+export interface AuthLocation {
+  pathname: string;
+  searchStr: string;
+}
+
+export interface SignedInFetchers {
+  setupStatus?: () => Promise<SetupStatusResponse>;
+  me?: () => Promise<AuthMeResponse>;
+}
+
+/**
+ * Route guard for every signed-in page: setup still needed → `/setup`, otherwise `/auth/me` must succeed;
+ * an unauthenticated answer → `/login?next=<current path>`.
+ */
+export async function requireSignedIn(
+  queryClient: QueryClient,
+  location: AuthLocation,
+  fetchers: SignedInFetchers = {},
+): Promise<void> {
+  const setupStatus = fetchers.setupStatus ?? fetchSetupStatus;
+  const me = fetchers.me ?? fetchMe;
+
+  const setup = await queryClient.query({
+    queryKey: queryKeys.setup,
+    queryFn: setupStatus,
+    staleTime: 'static',
+  });
+  if (setup.needed) {
+    redirect({ to: '/setup', throw: true });
+  }
+  try {
+    await queryClient.query({
+      queryKey: queryKeys.me,
+      queryFn: me,
+      staleTime: 'static',
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'unauthenticated') {
+      redirect({ href: loginRedirectUrl(location.pathname, location.searchStr), throw: true });
+    }
+    throw error;
+  }
+}
+
 /** Accepts a post-login destination only when it is an internal path starting with a single slash. */
 export function safeNextPath(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return undefined;
+  if (/\p{Cc}/u.test(value)) return undefined;
   return value;
 }
 

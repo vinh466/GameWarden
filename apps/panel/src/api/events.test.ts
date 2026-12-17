@@ -62,7 +62,7 @@ describe('applyEvent', () => {
     const queryClient = createQueryClient();
     queryClient.setQueryData(queryKeys.instances, { instances: [] });
     queryClient.setQueryData(queryKeys.jobs, { jobs: [] });
-    queryClient.setQueryData(queryKeys.activity, []);
+    queryClient.setQueryData(queryKeys.activity, { activity: [] });
     queryClient.setQueryData(queryKeys.setup, { needed: false });
     queryClient.setQueryData(queryKeys.me, { kind: 'operator', username: 'operator' });
 
@@ -184,6 +184,65 @@ describe('applyEvent', () => {
     });
   });
 
+  it('job.updated sets activeJob when the cached one is null for a queued or running job', () => {
+    for (const state of ['queued', 'running'] as const) {
+      const queryClient = createQueryClient();
+      queryClient.setQueryData(queryKeys.instances, { instances: [summary('a', { activeJob: null })] });
+      const detail = {
+        ...summary('a', { activeJob: null }),
+        settings: {},
+        secretKeys: [],
+        crash: { count: 0, nextRestartAt: null, lastExitCode: null, lastExitAt: null },
+        faultedReason: null,
+        installedAt: null,
+        buildId: null,
+        memoryLimit: null,
+        imageUpdateAvailable: false,
+        console: { stdin: false },
+      };
+      queryClient.setQueryData(queryKeys.instance('a'), { instance: detail });
+
+      applyEvent(queryClient, {
+        type: 'job.updated',
+        data: job('j1', { kind: 'restart', state, step: 'start', progress: 0.4 }),
+      });
+
+      const expected = { id: 'j1', kind: 'restart' as const, step: 'start', progress: 0.4 };
+      expect(queryClient.getQueryData(queryKeys.instances)).toEqual({
+        instances: [summary('a', { activeJob: expected })],
+      });
+      expect(queryClient.getQueryData(queryKeys.instance('a'))).toMatchObject({
+        instance: { activeJob: expected, settings: {} },
+      });
+      expect(queryClient.getQueryState(queryKeys.instances)?.isInvalidated).toBe(false);
+      expect(queryClient.getQueryState(queryKeys.instance('a'))?.isInvalidated).toBe(false);
+    }
+  });
+
+  it('job.updated invalidates instances and its detail when the cached activeJob has another id', () => {
+    const queryClient = createQueryClient();
+    const other = { id: 'other', kind: 'install' as const, step: 'pull', progress: 0.1 };
+    queryClient.setQueryData(queryKeys.instances, { instances: [summary('a', { activeJob: other })] });
+    const detail = {
+      ...summary('a', { activeJob: other }),
+      settings: {},
+      secretKeys: [],
+      crash: { count: 0, nextRestartAt: null, lastExitCode: null, lastExitAt: null },
+      faultedReason: null,
+      installedAt: null,
+      buildId: null,
+      memoryLimit: null,
+      imageUpdateAvailable: false,
+      console: { stdin: false },
+    };
+    queryClient.setQueryData(queryKeys.instance('a'), { instance: detail });
+
+    applyEvent(queryClient, { type: 'job.updated', data: job('j1', { kind: 'restart', state: 'running' }) });
+
+    expect(queryClient.getQueryState(queryKeys.instances)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(queryKeys.instance('a'))?.isInvalidated).toBe(true);
+  });
+
   it('job.updated clears activeJob when that job reaches a final state', () => {
     for (const state of ['succeeded', 'failed', 'cancelled'] as const) {
       const queryClient = createQueryClient();
@@ -257,7 +316,7 @@ describe('applyEvent', () => {
 
   it('activity.created invalidates activity', () => {
     const queryClient = createQueryClient();
-    queryClient.setQueryData(queryKeys.activity, [activity('a1')]);
+    queryClient.setQueryData(queryKeys.activity, { activity: [activity('a1')] });
     queryClient.setQueryData(queryKeys.instances, { instances: [] });
 
     applyEvent(queryClient, { type: 'activity.created', data: activity('a2') });
@@ -413,6 +472,26 @@ describe('live events connection', () => {
 
     expect(onUnauthenticated).not.toHaveBeenCalled();
     expect(FakeEventSource.instances).toHaveLength(2);
+  });
+
+  it('ignores events from a replaced source', async () => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(queryKeys.instances, { instances: [summary('a')] });
+    const checkSession = vi.fn(() => Promise.resolve({ kind: 'operator', username: 'operator' }));
+    start({ queryClient, checkSession });
+    const first = FakeEventSource.instances[0];
+    expect(first).toBeDefined();
+    if (first) first.readyState = 2;
+
+    first?.emit('error');
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(FakeEventSource.instances).toHaveLength(2);
+
+    first?.emit('instance.updated', summary('a', { state: 'running' }));
+    first?.emit('hello', { coreId: 'core-1', version: '0.4.0', startedAt: '2026-12-17T00:00:00.000Z' });
+
+    expect(queryClient.getQueryData(queryKeys.instances)).toEqual({ instances: [summary('a')] });
+    expect(queryClient.getQueryState(queryKeys.instances)?.isInvalidated).toBe(false);
   });
 
   it('closes the source and cancels timers on stop', async () => {
