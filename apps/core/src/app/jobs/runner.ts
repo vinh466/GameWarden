@@ -170,7 +170,7 @@ class Execution {
         if (this.controller.signal.aborted) {
           return await this.finish({ state: 'cancelled' });
         }
-        if (attempt > retries) return await this.fail(error);
+        if (attempt > retries || this.opts.isRetryable?.(error) === false) return await this.fail(error);
         this.log(`attempt ${attempt} failed: ${this.messageOf(error)}`);
         const waitSec = this.backoff(attempt);
         this.log(`retrying in ${waitSec} s`);

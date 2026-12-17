@@ -28,6 +28,8 @@ export interface RunOptions {
   backoffSec?: number[];
   /** Step name a retry restarts from. Default: the first step. */
   retryFromStep?: string;
+  /** Return false for an error a retry cannot fix; the job then fails at once. Default: every error is retryable. */
+  isRetryable?: (error: unknown) => boolean;
 }
 
 export interface CreateJobInput {
