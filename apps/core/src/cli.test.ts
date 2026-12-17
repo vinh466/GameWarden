@@ -1,31 +1,49 @@
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { describe, expect, it } from 'vitest';
+import { runCli } from './cli.ts';
 
-const cli = fileURLToPath(new URL('./cli.ts', import.meta.url));
-
-function run(args: string[]) {
-  return spawnSync(process.execPath, [cli, ...args], {
-    encoding: 'utf8',
-    env: { GW_CORE_ID: 'local', GW_VERSION: '1.2.3', GW_REVISION: 'abc1234' },
-  });
+function captureIo() {
+  let stdout = '';
+  let stderr = '';
+  return {
+    io: {
+      stdout: (text: string) => {
+        stdout += text;
+      },
+      stderr: (text: string) => {
+        stderr += text;
+      },
+    },
+    stdout: () => stdout,
+    stderr: () => stderr,
+  };
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('gw CLI', () => {
   it('version prints three fields', () => {
-    const result = run(['version']);
+    vi.stubEnv('GW_CORE_ID', 'local');
+    vi.stubEnv('GW_VERSION', '1.2.3');
+    vi.stubEnv('GW_REVISION', 'abc1234');
+    const captured = captureIo();
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe('1.2.3 abc1234 local\n');
-    expect(result.stderr).toBe('');
+    const code = runCli(['version'], captured.io);
+
+    expect(code).toBe(0);
+    expect(captured.stdout()).toBe('1.2.3 abc1234 local\n');
+    expect(captured.stderr()).toBe('');
   });
 
   it('an unknown command exits 2', () => {
-    const result = run(['nope']);
+    const captured = captureIo();
 
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toContain('Usage: gw <command>');
+    const code = runCli(['nope'], captured.io);
+
+    expect(code).toBe(2);
+    expect(captured.stdout()).toBe('');
+    expect(captured.stderr()).toContain('Usage: gw <command>');
   });
 });

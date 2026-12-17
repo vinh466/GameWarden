@@ -2,11 +2,6 @@
 # node:26-trixie-slim, digest read on 2026-12-17 (ADR-0012).
 FROM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
 
-# Set by the release workflow; the defaults are for local builds.
-ARG GW_VERSION=0.0.0-dev
-ARG GW_REVISION=unknown
-ARG GW_CREATED=unknown
-
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tini \
     && rm -rf /var/lib/apt/lists/* \
@@ -33,6 +28,12 @@ RUN chmod 0755 /app/apps/core/bin/gw \
 
 USER node
 ENV GW_ADAPTERS_DIR=/app/adapters
+
+# Set by the release workflow; the defaults are for local builds.
+ARG GW_VERSION=0.0.0-dev
+ARG GW_REVISION=unknown
+ARG GW_CREATED=unknown
+
 ENV GW_VERSION=${GW_VERSION}
 ENV GW_REVISION=${GW_REVISION}
 

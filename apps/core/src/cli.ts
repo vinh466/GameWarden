@@ -1,6 +1,3 @@
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-
 import { loadConfig } from './config.ts';
 
 const USAGE = `Usage: gw <command>
@@ -15,10 +12,10 @@ interface CliIo {
   stderr: (text: string) => void;
 }
 
-function runCli(argv: string[], env: NodeJS.ProcessEnv, io: CliIo): number {
+export function runCli(argv: string[], io: CliIo): number {
   const [command] = argv;
   if (command === 'version') {
-    const config = loadConfig(env);
+    const config = loadConfig(process.env);
     io.stdout(`${config.version} ${config.revision} ${config.coreId}\n`);
     return 0;
   }
@@ -30,10 +27,9 @@ function runCli(argv: string[], env: NodeJS.ProcessEnv, io: CliIo): number {
   return 2;
 }
 
-const entry = process.argv[1];
-if (entry !== undefined && import.meta.url === pathToFileURL(resolve(entry)).href) {
+if (import.meta.main) {
   try {
-    process.exitCode = runCli(process.argv.slice(2), process.env, {
+    process.exitCode = runCli(process.argv.slice(2), {
       stdout: (text) => {
         process.stdout.write(text);
       },
