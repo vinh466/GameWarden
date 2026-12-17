@@ -10,6 +10,7 @@ import { loadAdapters, type LoadAdaptersResult } from './infra/adapters.ts';
 import { systemClock } from './infra/clock.ts';
 import { createDockerClient } from './infra/docker/client.ts';
 import { DockerRuntime } from './infra/docker/runtime.ts';
+import { createLogger } from './infra/log.ts';
 import { createDoctor, maxAdapterStopTimeout, systemHostInputs } from './infra/doctor.ts';
 import { createHostPortProbe } from './infra/host-ports.ts';
 import { openDb } from './infra/db/db.ts';
@@ -38,6 +39,7 @@ import {
 
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
+  const logging = createLogger(config);
   let access: AccessService | undefined;
   let db: Kysely<DB> | undefined;
   let core: Core | undefined;
@@ -46,6 +48,7 @@ async function main(): Promise<void> {
   let closing = false;
   const app = buildServer({
     config,
+    loggerOptions: logging.logger,
     access: () => access,
     core: () => core,
     catalog: () => catalog,
