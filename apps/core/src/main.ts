@@ -41,6 +41,7 @@ async function main(): Promise<void> {
       dataDir: config.dataDir,
       version: config.version,
       fileExisted,
+      log: app.log,
     });
     await migrateToLatest(database);
   } catch (error) {

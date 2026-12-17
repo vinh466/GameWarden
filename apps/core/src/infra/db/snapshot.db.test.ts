@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import type { Kysely } from 'kysely';
 import type { Migration } from 'kysely/migration';
@@ -76,6 +77,13 @@ describe('snapshotBeforeMigrate', () => {
     expect(snapshot).toBe(expected);
     expect(existsSync(expected)).toBe(true);
     expect(statSync(expected).mode & 0o777).toBe(0o600);
+    const snapshotDb = new DatabaseSync(expected, { readOnly: true });
+    try {
+      const row = snapshotDb.prepare("select name from sqlite_master where type = 'table' and name = 'setting'").get();
+      expect(row).toEqual({ name: 'setting' });
+    } finally {
+      snapshotDb.close();
+    }
     expect(await migrateToLatest(database, migrationsWithSecond)).toEqual(['0002-test']);
     expect(
       await snapshotBeforeMigrate(database, {
@@ -88,6 +96,38 @@ describe('snapshotBeforeMigrate', () => {
     ).toBeNull();
   });
 
+  it('skips a snapshot when one already exists for the same version', async () => {
+    const dataDir = path.join(dir, 'existing');
+    const file = path.join(dataDir, 'core.db');
+    const database = openDb(file);
+    db = database;
+    await migrateToLatest(database);
+
+    const first = await snapshotBeforeMigrate(database, {
+      dataDir,
+      version: '0.2.0',
+      fileExisted: true,
+      migrations: migrationsWithSecond,
+      now: new Date('2026-12-17T03:04:05Z'),
+    });
+    const logs: string[] = [];
+    const second = await snapshotBeforeMigrate(database, {
+      dataDir,
+      version: '0.2.0',
+      fileExisted: true,
+      migrations: migrationsWithSecond,
+      now: new Date('2026-12-17T04:05:06Z'),
+      log: { info: (message) => logs.push(message) },
+    });
+
+    const expected = path.join(dataDir, 'backups', 'core', 'pre-0.2.0-20261217T030405Z.db');
+    expect(first).toBe(expected);
+    expect(second).toBeNull();
+    expect(readdirSync(path.join(dataDir, 'backups', 'core'))).toEqual(['pre-0.2.0-20261217T030405Z.db']);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('pre-0.2.0-20261217T030405Z.db');
+  });
+
   it('keeps only the newest 5 snapshots', async () => {
     const dataDir = path.join(dir, 'prune');
     const file = path.join(dataDir, 'core.db');
@@ -98,7 +138,7 @@ describe('snapshotBeforeMigrate', () => {
     for (let day = 1; day <= 6; day++) {
       await snapshotBeforeMigrate(database, {
         dataDir,
-        version: '0.2.0',
+        version: `0.2.${day}`,
         fileExisted: true,
         migrations: migrationsWithSecond,
         now: new Date(`2026-12-0${day}T00:00:00Z`),
@@ -107,11 +147,11 @@ describe('snapshotBeforeMigrate', () => {
 
     const files = readdirSync(path.join(dataDir, 'backups', 'core')).sort();
     expect(files).toEqual([
-      'pre-0.2.0-20261202T000000Z.db',
-      'pre-0.2.0-20261203T000000Z.db',
-      'pre-0.2.0-20261204T000000Z.db',
-      'pre-0.2.0-20261205T000000Z.db',
-      'pre-0.2.0-20261206T000000Z.db',
+      'pre-0.2.2-20261202T000000Z.db',
+      'pre-0.2.3-20261203T000000Z.db',
+      'pre-0.2.4-20261204T000000Z.db',
+      'pre-0.2.5-20261205T000000Z.db',
+      'pre-0.2.6-20261206T000000Z.db',
     ]);
   });
 });

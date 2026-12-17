@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { sql, type Kysely } from 'kysely';
+import type { Migration } from 'kysely/migration';
 
 import { openDb } from './db.ts';
 import { migrateToLatest } from './migrate.ts';
@@ -64,5 +65,27 @@ describe('migrateToLatest', () => {
 
     expect(statSync(dataDir).mode & 0o777).toBe(0o700);
     expect(statSync(file).mode & 0o777).toBe(0o600);
+  });
+
+  it('rolls back a migration that creates a table and then throws', async () => {
+    const file = path.join(dir, 'failed', 'core.db');
+    const database = openDb(file);
+    db = database;
+    const failingMigration: Migration = {
+      up: async (trx) => {
+        await trx.schema
+          .createTable('partial')
+          .addColumn('id', 'text', (col) => col.primaryKey())
+          .execute();
+        throw new Error('boom');
+      },
+    };
+
+    await expect(migrateToLatest(database, { '0001-failing': failingMigration })).rejects.toThrow('boom');
+
+    const result = await sql<{ name: string }>`
+      select name from sqlite_master where type = 'table' and name = 'partial'
+    `.execute(database);
+    expect(result.rows).toEqual([]);
   });
 });

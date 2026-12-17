@@ -13,6 +13,7 @@ export interface SnapshotOptions {
   migrations?: Record<string, Migration>;
   now?: Date;
   keep?: number;
+  log?: { info(message: string): void };
 }
 
 /** Copies an existing database before pending migrations run; keeps the newest snapshots. Returns the copy path. */
@@ -22,6 +23,11 @@ export async function snapshotBeforeMigrate(db: Kysely<DB>, options: SnapshotOpt
 
   const backupDir = path.join(options.dataDir, 'backups', 'core');
   mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+  const existing = findExistingSnapshot(backupDir, options.version);
+  if (existing !== null) {
+    options.log?.info(`Snapshot for version ${options.version} already exists: ${existing}; skipping`);
+    return null;
+  }
   const target = path.join(backupDir, `pre-${options.version}-${utcStamp(options.now ?? new Date())}.db`);
   const escaped = path.resolve(target).replaceAll("'", "''");
   await sql.raw(`VACUUM INTO '${escaped}'`).execute(db);
@@ -36,6 +42,15 @@ function utcStamp(now: Date): string {
     .replaceAll('-', '')
     .replaceAll(':', '')
     .replace(/\.\d{3}Z$/, 'Z');
+}
+
+function findExistingSnapshot(backupDir: string, version: string): string | null {
+  const prefix = `pre-${version}-`;
+  const existing = readdirSync(backupDir).find((name) => {
+    if (!name.startsWith(prefix) || !name.endsWith('.db')) return false;
+    return /^\d{8}T\d{6}Z$/.test(name.slice(prefix.length, -'.db'.length));
+  });
+  return existing ?? null;
 }
 
 function pruneSnapshots(backupDir: string, keep: number): void {
