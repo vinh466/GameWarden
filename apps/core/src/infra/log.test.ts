@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { LogLevel } from '../config.ts';
 import { registerSecret } from '../shared/redact.ts';
-import { createLogger, LOG_RING_SIZE } from './log.ts';
+import { createLogger, LOG_RING_SIZE, MAX_RING_STRING_LENGTH } from './log.ts';
 
 function setup(level: LogLevel = 'debug') {
   const written: string[] = [];
@@ -13,7 +13,7 @@ function setup(level: LogLevel = 'debug') {
   const emit = (entry: Record<string, unknown>): void => {
     stream.write(`${JSON.stringify(entry)}\n`);
   };
-  return { ...logging, written, emit };
+  return { ...logging, written, emit, stream };
 }
 
 describe('core logger', () => {
@@ -79,14 +79,60 @@ describe('core logger', () => {
     expect(JSON.stringify(entry)).toContain('••••');
   });
 
-  it('keeps the first-run setup token line on stdout only, never in the ring', () => {
+  it('keeps the first-run setup token line on stdout only even when a secret matches its prefix', () => {
+    registerSecret('First-run');
     const { written, emit, logRing } = setup();
     const message = 'First-run setup token: A1b2C3d4E5f6G7h8I9j0K1l2';
     emit({ level: 40, msg: message });
     emit({ level: 30, msg: 'ordinary line' });
 
-    expect(written.join('')).toContain(message);
+    expect(written.join('')).toContain('•••• setup token: A1b2C3d4E5f6G7h8I9j0K1l2');
     expect(logRing.query().map((entry) => entry.msg)).toEqual(['ordinary line']);
+  });
+
+  it('returns copies so mutating a query result does not change subsequent queries', () => {
+    const { emit, logRing } = setup();
+    emit({ level: 30, msg: 'original', nested: { value: 'keep' } });
+
+    const first = logRing.query();
+    const entry = first[0];
+    if (!entry) throw new Error('expected one ring entry');
+    entry.msg = 'changed';
+    (entry.nested as { value: string }).value = 'changed';
+    first.push({ level: 50, msg: 'injected' });
+
+    const next = logRing.query();
+    expect(next).toHaveLength(1);
+    expect(next[0]?.msg).toBe('original');
+    expect(next[0]?.nested).toEqual({ value: 'keep' });
+  });
+
+  it('drops an unparseable line to a fixed error line instead of writing it to stdout or the ring', () => {
+    const secret = 'two-lines-secret-7a2c';
+    registerSecret(secret);
+    const { written, logRing, stream } = setup();
+    stream.write(
+      `${JSON.stringify({ level: 30, msg: `say ${secret}` })}${JSON.stringify({ level: 30, msg: 'next' })}\n`,
+    );
+
+    expect(written).toEqual(['{"level":50,"msg":"unparseable log line dropped"}\n']);
+    expect(written.join('')).not.toContain(secret);
+    expect(logRing.query()).toEqual([]);
+  });
+
+  it('truncates every string value in a ring entry to 4096 characters while stdout keeps the full line', () => {
+    const { written, emit, logRing } = setup();
+    const big = 'x'.repeat(5 * 1024 * 1024);
+    emit({ level: 30, msg: big, nested: { text: big }, list: [big] });
+
+    expect(written[0]?.length).toBeGreaterThan(big.length);
+    expect((JSON.parse(written[0] ?? '{}') as { msg?: string }).msg).toBe(big);
+    const entry = logRing.query()[0];
+    expect(entry?.msg?.length).toBe(MAX_RING_STRING_LENGTH + 1);
+    expect(entry?.msg?.endsWith('…')).toBe(true);
+    expect(entry?.msg?.startsWith('x'.repeat(100))).toBe(true);
+    expect((entry?.nested as { text: string }).text.length).toBe(MAX_RING_STRING_LENGTH + 1);
+    expect((entry?.list as string[])[0]?.length).toBe(MAX_RING_STRING_LENGTH + 1);
   });
 
   it('works with Fastify and its child loggers', async () => {

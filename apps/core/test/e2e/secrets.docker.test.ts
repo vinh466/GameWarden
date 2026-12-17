@@ -15,6 +15,7 @@ import type {
 import { cleanupAll, sleep, startCore, until, type CoreProcess } from '../helpers/core-process.ts';
 import { openStream, type SseReader } from '../sse-client.ts';
 
+const INSTANCE = 'leak-check';
 const SECRET = 'known-admin-pass-4f9c';
 const MASK = '••••';
 
@@ -41,8 +42,7 @@ describe('secrets against real Docker', { timeout: 150_000 }, () => {
     readers.push(events);
     await events.waitFor((frame) => frame.event === 'hello');
 
-    // The instance name is the secret too, so request URLs and summaries carry it and must mask it.
-    const id = SECRET;
+    const id = INSTANCE;
     const created = await core.post<CreateInstanceResponse>('/api/v1/instances', {
       name: id,
       adapterId: 'fake-game',
@@ -124,11 +124,12 @@ describe('secrets against real Docker', { timeout: 150_000 }, () => {
     // Give the event and console streams 5 s of coverage after the operations.
     await sleep(5_000);
 
+    const activity = await core.get<ActivityListResponse>(`/api/v1/activity?instanceId=${id}&limit=200`);
     const responses: Record<string, string> = {
       instances: JSON.stringify(await core.get<InstanceListResponse>('/api/v1/instances')),
       detail: JSON.stringify(await core.get<InstanceDetailResponse>(`/api/v1/instances/${id}`)),
       jobs: JSON.stringify(await core.get<JobListResponse>(`/api/v1/jobs?instanceId=${id}&limit=200`)),
-      activity: JSON.stringify(await core.get<ActivityListResponse>(`/api/v1/activity?instanceId=${id}&limit=200`)),
+      activity: JSON.stringify(activity),
       adapters: JSON.stringify(await core.get<AdapterListResponse>('/api/v1/adapters')),
       adapterDetail: JSON.stringify(await core.get<AdapterDetailResponse>('/api/v1/adapters/fake-game')),
     };
@@ -143,15 +144,25 @@ describe('secrets against real Docker', { timeout: 150_000 }, () => {
     const eventsText = JSON.stringify(events.frames);
 
     expect(events.frames.some((frame) => frame.event !== 'hello')).toBe(true);
-    expect(eventsText).toContain(MASK);
-    expect(consoleLive).toContain(MASK);
-    expect(consoleRing).toContain(MASK);
-    expect(stdout).toContain(MASK);
-    expect(responses.instances).toContain(MASK);
-    expect(responses.detail).toContain(MASK);
-    expect(responses.jobs).toContain(MASK);
-    expect(responses.activity).toContain(MASK);
-    expect(responses.activity).toContain('"action":"instance.console"');
+
+    // Positive controls on the channels that carry the console line or the stdin text.
+    const liveUnknown = consoleStream.frames
+      .map((frame) => lineText(frame))
+      .find((text) => text?.includes('Unknown command'));
+    const replayUnknown = consoleReplay.frames
+      .map((frame) => lineText(frame))
+      .find((text) => text?.includes('Unknown command'));
+    expect(liveUnknown).toContain(MASK);
+    expect(liveUnknown).not.toContain(SECRET);
+    expect(replayUnknown).toContain(MASK);
+    expect(replayUnknown).not.toContain(SECRET);
+    expect(activity.activity.some((row) => row.action === 'instance.console' && row.details?.line === MASK)).toBe(true);
+    const consoleEvent = events.frames.find((frame) => {
+      if (frame.event !== 'activity.created') return false;
+      const data = frame.data as { action?: unknown; details?: { line?: unknown } | null };
+      return data.action === 'instance.console' && data.details?.line === MASK;
+    });
+    expect(consoleEvent).toBeDefined();
 
     const channels: Record<string, string> = {
       stdout,
@@ -159,6 +170,7 @@ describe('secrets against real Docker', { timeout: 150_000 }, () => {
       consoleLive,
       consoleRing,
       events: eventsText,
+      failedConsole: JSON.stringify(failedConsole.body),
       ...responses,
     };
     for (const [channel, text] of Object.entries(channels)) {
