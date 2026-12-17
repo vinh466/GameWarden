@@ -93,8 +93,11 @@ fails on a breach.
 
 - Use the injected logger (Fastify's pino child), never `console.log` in Core (the CLI prints to stdout).
 - Log fields: `instanceId`, `jobId`, `reqId`, `actor` where they apply.
-- Every log line, API response, SSE event and MCP result passes `redact()` from `shared/redact.ts` (REQ-QUAL-005). Container environments are
-  never logged. The one exception is the first-run setup token (REQ-ACC-001), logged on purpose.
+- Every log line passes `redact()` from `shared/redact.ts` (registered secret values, and keys matching
+  `/password|secret|token/i`); every API response, SSE event and MCP result passes `redactSecrets()` (registered values
+  only), except the two responses that carry a secret on purpose (reveal, token creation), which send
+  `cache-control: no-store` (REQ-QUAL-005). Container environments are never logged. The one exception is the
+  first-run setup token (REQ-ACC-001), logged on purpose.
 
 ## Database
 

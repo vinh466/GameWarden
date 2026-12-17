@@ -87,7 +87,8 @@ The dev machine runs other projects' stacks. Every test, spike and walk-through 
 - names every container, volume, network and Compose project with a prefix: `gw-test-` for tests, `gw-<spike>-` for
   spikes (as `gw-s1-` and `gw-s2-` did), `gw-dev-` for walk-throughs;
 - puts the label `io.github.vinh466.gamewarden.owner=<test|spike|dev>` on everything it creates, and removes only
-  what carries its own prefix and label;
+  what carries its own prefix and label (containers and volumes made by a test Core carry its Core id `test-…`
+  instead, and are removed by that id);
 - runs throwaway containers with `--rm`; never runs `docker system prune`, `docker volume prune`, `docker image
   prune` or `docker compose ... --remove-orphans`, and never stops or removes anything it did not create;
 - publishes ports on `127.0.0.1` only, with an ephemeral host port (`-p 127.0.0.1::<port>`) unless a fixed one is
