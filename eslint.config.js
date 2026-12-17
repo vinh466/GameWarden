@@ -64,6 +64,17 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/core/src/shared/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: ['**/domain/**', '**/app/**', '**/infra/**', '**/api/**', 'node:*'],
+        },
+      ],
+    },
+  },
+  {
     files: ['apps/core/src/domain/**/*.ts'],
     rules: {
       'no-restricted-imports': [

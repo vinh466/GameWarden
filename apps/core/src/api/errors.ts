@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 
-import { AppError, redact } from '../app/errors.ts';
+import { AppError } from '../app/errors.ts';
+import { redact } from '../shared/redact.ts';
 
 export const ERROR_STATUS = {
   invalid: 400,
