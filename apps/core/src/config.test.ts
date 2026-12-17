@@ -47,6 +47,12 @@ describe('loadConfig', () => {
     expect(config.revision).toBe('abcdef0');
   });
 
+  it('rejects a memory limit that is not digits and m or g, naming the variable', () => {
+    expect(() => loadConfig({ GW_DEFAULT_MEMORY_LIMIT: '6GB' })).toThrow(/GW_DEFAULT_MEMORY_LIMIT/);
+    expect(loadConfig({ GW_DEFAULT_MEMORY_LIMIT: '' }).defaultMemoryLimit).toBe('');
+    expect(loadConfig({ GW_DEFAULT_MEMORY_LIMIT: '512m' }).defaultMemoryLimit).toBe('512m');
+  });
+
   it('rejects a bad core id and names the variable', () => {
     expect(() => loadConfig({ GW_CORE_ID: 'Bad' })).toThrow(/GW_CORE_ID/);
   });

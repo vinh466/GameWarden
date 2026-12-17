@@ -49,3 +49,16 @@ follow-ups.
   `AbortError` ended a job as cancelled, and the last progress value was lost. All fixed; the orchestrator confirmed the
   new concurrency test fails on the old `queue.ts` and passes on the fix. Ties in job and activity lists break by
   `rowid`. Worker: Claude Code (`sonnet`), two rounds (about 7 + 1.5 min).
+
+- **2026-12-17.** M2-06 done: commands (create with port and settings validation, install, start, stop, restart,
+  update, delete/purge), `buildSpec`, port conflicts across all Cores and a host probe, secrets (generated with
+  `crypto`, registered for redaction), the converge executor (crash recording with the container's `finishedAt`,
+  per-instance timers, readiness timeout) and the job kinds of lifecycle §7. Worker decisions accepted by review: a
+  runtime "refusing" error faults the instance (reason `refusing`) and is never retried (`isRetryable` in the runner);
+  a start that never got a running container counts as a crash; a failed install kills its container; delete aborts
+  running jobs. Review fixes: a failed `pull` is retried from `pull` (the install keeps its download slot, after a
+  deadlock in the worker's first try), no crash is counted when the Operator stops during a start, a failed restart
+  queues a converge, a purge with an unloaded adapter fails without purging, user-supplied secrets are empty or at
+  least 8 characters (orchestrator ruling: shorter values would not be redacted), `GW_DEFAULT_MEMORY_LIMIT` is
+  validated. Follow-up for M2-09: refuse such a purge up front with an API error code. Worker: Claude Code
+  (`sonnet`), two rounds (about 13 + 4 min); review: Claude reviewer (opus), approve after one round.

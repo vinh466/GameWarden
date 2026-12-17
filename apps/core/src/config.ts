@@ -15,7 +15,10 @@ const configSchema = z.object({
   GW_PUBLIC_HOST: z.string().default(''),
   GW_GAME_BIND: z.string().min(1).default('0.0.0.0'),
   GW_TIME_ZONE: z.string().min(1).default('UTC'),
-  GW_DEFAULT_MEMORY_LIMIT: z.string().default(''),
+  GW_DEFAULT_MEMORY_LIMIT: z
+    .string()
+    .regex(/^(\d+[mg])?$/, 'must be empty or match ^\\d+[mg]$, such as 6g')
+    .default(''),
   GW_AUTO_STOP_HOURS: z.coerce.number().min(0).default(0),
   GW_LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   GW_DOCKER_SOCKET: z.string().min(1).default('/var/run/docker.sock'),

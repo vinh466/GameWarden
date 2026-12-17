@@ -105,7 +105,7 @@ action. The first matching row wins.
 | P10 | `running` | `stopped` | `nextRestartAt > now` | `wait` until `nextRestartAt` |
 | P11 | `running` | `stopped` | | `start` |
 
-- P9 is the only path that counts a crash. An exit that happened while Core was down (host reboot, Core update)
+- Only three paths count a crash: P9; P7 (readiness timeout, also when the `start` job's own wait times out); and a `start` job that fails without a container ever running (reason `start-failed`). None counts when desired became `stopped` meanwhile: Core stops, acknowledges and leaves it. An exit that happened while Core was down (host reboot, Core update)
   goes to P11 and is started without counting (REQ-LC-008, REQ-LC-009).
 - Every stop Core makes itself **acknowledges** the exit: after the container stops, Core sets `lastExitAt` to its
   `finishedAt`, so P9 never counts it.
@@ -169,8 +169,8 @@ to Docker calls. Cancel works on `queued` jobs and on `install` and `update-imag
 
 | Kind | Steps | Failure handling |
 | --- | --- | --- |
-| `install` | `pull` (progress from the pull stream) → `volumes` → `container` → `start` → `wait-healthy` (install timeout 60 min `[A]`) → `build-id` (the image's update check, when the adapter has one) → `stop` → mark installed; if the create asked for it, desired `running` and queue `converge` | Up to 3 retries after 15, 60, 120 s `[A]`, each from the `container` step (volumes and downloads kept); then `failed` with the last error and the container log tail |
-| `start` (made by `converge`) | `container` (create, or recreate if the spec hash differs) → `start` → `wait-healthy` (readiness timeout) | Readiness timeout: stop, count a crash (P7) |
+| `install` | `pull` (progress from the pull stream; skipped when a pinned image is already present; holds the host-wide download lock until the job ends) → `container` (creates the volumes and the container) → `start` → `wait-healthy` (install timeout 60 min `[A]`) → `build-id` (the image's update check, when the adapter has one) → `stop` → `mark-installed`; if the create asked for it, desired `running` and queue `converge` | Up to 3 retries after 15, 60, 120 s `[A]`, each from the `container` step (volumes and downloads kept); then `failed` with the last error and the last 50 container log lines. A runtime "refusing" error (a container or volume that is not this Core's) fails the job at once, never retried. A failed or cancelled install kills its container |
+| `start` (made by `converge`) | `container` (create, or recreate if the spec hash differs) → `start` → `wait-healthy` (readiness timeout) | Readiness timeout: stop, count a crash (P7). A start that never got a container running counts as a crash too, so the back-off and the crash limit bound the loop; a refusal faults the instance (reason `refusing`) |
 | `stop` (made by `converge`) | `stop` with the adapter's stop timeout → acknowledge the exit | Exit code other than 0 is logged as a warning: the world may not be saved |
 | `restart` | `announce` (scheduled restarts, M5) → `stop` → acknowledge → `start` → `wait-healthy` | As `start` |
 | `delete` | `stop` → `remove-container` → `remove-volumes` (purge only) → delete the row | Stop failure: kill, then continue |
@@ -210,7 +210,7 @@ Activity rows (REQ-VIS-004), with the actor `operator`, `token:<name>`, `schedul
 | `instance.created`, `instance.deleted`, `instance.updated` | Commands |
 | `instance.start`, `instance.stop`, `instance.restart`, `instance.install` | Commands (who asked) |
 | `instance.crashed` | P9, with exit code and the next restart time |
-| `instance.faulted` | Crash limit or readiness timeouts, with the reason |
+| `instance.faulted` | Crash limit (also reached through readiness timeouts or failed starts) or a runtime refusal (reason `refusing`), with the reason |
 | `instance.recovered` | `system` started it after a host or Core restart (P11 at Core start) |
 | `instance.update-available` | An update check found a newer game build (M5-02) |
 | `instance.auto-stopped` | `GW_AUTO_STOP_HOURS` stopped it (M5-04) |

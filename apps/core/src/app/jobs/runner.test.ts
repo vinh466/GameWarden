@@ -125,6 +125,27 @@ describe('JobRunner', () => {
     expect(events.at(-1)).toMatchObject({ type: 'activity.created' });
   });
 
+  it('isRetryable false: fails at once without waiting or retrying', async () => {
+    const job = await create();
+    let calls = 0;
+    const steps: JobStep[] = [
+      {
+        name: 'container',
+        run: () => {
+          calls += 1;
+          return Promise.reject(new AppError('refusing', 'refusing: foreign'));
+        },
+      },
+    ];
+    const done = await runner.runJob(job, steps, {
+      retries: 3,
+      backoffSec: [15],
+      isRetryable: (error) => !(error instanceof AppError && error.code === 'refusing'),
+    });
+    expect(calls).toBe(1);
+    expect(done).toMatchObject({ state: 'failed', errorCode: 'refusing', attempt: 1 });
+  });
+
   it('final failure after retries uses code internal for a plain Error', async () => {
     const job = await create();
     let calls = 0;
