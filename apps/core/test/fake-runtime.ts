@@ -37,6 +37,8 @@ interface FakeContainer {
 
 const cloneDate = (date: Date | null): Date | null => (date === null ? null : new Date(date.getTime()));
 
+const RFC3339_Z = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?Z$/;
+
 /** Docker-style RFC 3339 timestamp with nine fraction digits. */
 function timestamp(date: Date): string {
   return date.toISOString().replace(/Z$/, '000000Z');
@@ -49,7 +51,7 @@ function timestamp(date: Date): string {
  * Test controls:
  * - `crash(id, exitCode)`: the container exits with the code and emits a `die` event.
  * - `setHealth(id, health)`: sets health immediately, cancelling any pending health delay timer; emits
- *   `health_status: <health>` when it changes.
+ *   `health_status: <health>` for `healthy` and `unhealthy` when it changes.
  * - `failNextStart(id)`: the next `start(id)` rejects.
  * - `setStartDelay(ms)`: after `start`, health is `starting` and becomes `healthy` `ms` later on the clock, emitting
  *   `health_status: healthy`.
@@ -328,7 +330,7 @@ export class FakeRuntime implements NodeRuntime {
     this.cancelHealthTimer(container);
     if (container.health === health) return;
     container.health = health;
-    this.emit(instanceId, `health_status: ${health}`);
+    if (health === 'healthy' || health === 'unhealthy') this.emit(instanceId, `health_status: ${health}`);
   }
 
   failNextStart(instanceId: string): void {
@@ -437,6 +439,9 @@ export class FakeRuntime implements NodeRuntime {
     opts: { since?: string; tail?: number; follow: boolean; signal: AbortSignal },
   ): AsyncGenerator<LogLine> {
     const container = this.requireContainer(instanceId);
+    if (opts.since !== undefined && !RFC3339_Z.test(opts.since)) {
+      throw new Error(`invalid RFC 3339 log timestamp: ${opts.since}`);
+    }
     let history = container.logs.slice();
     if (opts.since !== undefined) {
       const since = opts.since;

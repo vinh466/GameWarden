@@ -105,6 +105,8 @@ describe('FakeRuntime', () => {
     await runtime.start(ID);
     clock.advance(1000);
     runtime.setHealth(ID, 'unhealthy');
+    runtime.setHealth(ID, 'none');
+    runtime.setHealth(ID, 'starting');
     await runtime.stop(ID, 10);
     await runtime.remove(ID, { volumes: false, volumeNames: [] });
 
@@ -163,5 +165,21 @@ describe('FakeRuntime', () => {
     const controller = new AbortController();
     const stream = runtime.logs('missing', { follow: false, signal: controller.signal });
     await expect(stream[Symbol.asyncIterator]().next()).rejects.toThrow(/no such container/);
+  });
+
+  it('logs rejects an invalid since format on the first iteration', async () => {
+    const runtime = new FakeRuntime(new FakeClock());
+    await runtime.ensure(ID, spec());
+    const controller = new AbortController();
+    const stream = runtime.logs(ID, {
+      since: '2026-12-17 00:00:00',
+      follow: false,
+      signal: controller.signal,
+    });
+    const error = await stream[Symbol.asyncIterator]()
+      .next()
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain('invalid RFC 3339');
   });
 });

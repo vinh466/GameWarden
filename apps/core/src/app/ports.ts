@@ -26,6 +26,9 @@ export interface NodeRuntime {
   remove(instanceId: string, opts: { volumes: boolean; volumeNames: string[] }): Promise<void>;
   pull(image: string, onProgress: (pct: number) => void, signal: AbortSignal): Promise<void>;
   imageLabels(image: string): Promise<Record<string, string> | null>;
+  /**
+   * `opts.since` is Docker's RFC 3339 UTC log timestamp text (a `LogLine.at`); runtimes reject any other format.
+   */
   logs(
     instanceId: string,
     opts: { since?: string; tail?: number; follow: boolean; signal: AbortSignal },

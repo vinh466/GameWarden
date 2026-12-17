@@ -222,6 +222,25 @@ describe('DockerRuntime against the fake-game image', () => {
     expect((await runtime.list()).find((instance) => instance.instanceId === instanceId)).toBeUndefined();
   });
 
+  it('ensure refuses a foreign-labelled pre-existing volume with the expected name', async () => {
+    const runtime = new DockerRuntime(docker, { coreId: CORE_A });
+    const instanceId = 'xi';
+    const containerSpec = spec();
+    track(CORE_A, instanceId, containerSpec);
+    const expectedVolume = `gw-${CORE_A}-${instanceId}-data`;
+    await docker.createVolume(expectedVolume, {
+      ...OWNER,
+      'io.github.vinh466.gamewarden.core': CORE_B,
+      'io.github.vinh466.gamewarden.instance': instanceId,
+      'io.github.vinh466.gamewarden.managed': 'true',
+    });
+    await expect(runtime.ensure(instanceId, containerSpec)).rejects.toThrow(
+      `refusing: volume ${expectedVolume} is not labelled for core ${CORE_A} instance ${instanceId}`,
+    );
+    expect((await docker.listVolumes({ ...OWNER })).map((volume) => volume.name)).toContain(expectedVolume);
+    expect((await runtime.list()).find((instance) => instance.instanceId === instanceId)).toBeUndefined();
+  });
+
   it('remove({volumes:true}) never deletes unlabelled or foreign-labelled volumes of the expected name', async () => {
     const runtime = new DockerRuntime(docker, { coreId: CORE_A });
 
@@ -263,6 +282,27 @@ describe('DockerRuntime against the fake-game image', () => {
     await runtime.ensure(owned, ownedSpec);
     await runtime.remove(owned, { volumes: true, volumeNames: ['data'] });
     expect((await docker.listVolumes({ ...OWNER })).map((volume) => volume.name)).not.toContain(ownedVolume);
+  });
+
+  it('remove({volumes:true}) skips absent expected volumes silently and removes the others', async () => {
+    const runtime = new DockerRuntime(docker, { coreId: CORE_A });
+    const instanceId = 'omicron';
+    const containerSpec = spec({
+      volumes: [
+        { name: 'data', mountPath: '/data' },
+        { name: 'extra', mountPath: '/data/extra' },
+      ],
+    });
+    track(CORE_A, instanceId, containerSpec);
+    const dataVolume = `gw-${CORE_A}-${instanceId}-data`;
+    const extraVolume = `gw-${CORE_A}-${instanceId}-extra`;
+    await runtime.ensure(instanceId, containerSpec);
+    await docker.removeContainer(`gw-${CORE_A}-${instanceId}`, { force: true });
+    await docker.removeVolume(extraVolume);
+    await runtime.remove(instanceId, { volumes: true, volumeNames: ['data', 'extra', 'never-created'] });
+    const names = (await docker.listVolumes({ ...OWNER })).map((volume) => volume.name);
+    expect(names).not.toContain(dataVolume);
+    expect(names).not.toContain(extraVolume);
   });
 
   it('a file written with exec survives ensure with a changed spec (recreated: true)', async () => {

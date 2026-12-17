@@ -132,30 +132,26 @@ export class DockerRuntime implements NodeRuntime {
       await this.client.removeContainer(existing.Id, { force: true });
     }
     if (!opts.volumes || opts.volumeNames.length === 0) return;
-    const owned = await this.client.listVolumes({
-      [CORE_LABEL]: this.coreId,
-      [INSTANCE_LABEL]: instanceId,
-    });
-    const ownedNames = new Set(
-      owned.filter((volume) => this.isOwnedVolume(volume, instanceId)).map((volume) => volume.name),
-    );
-    const skipped: string[] = [];
+    const all = await this.client.listVolumes({});
+    const byName = new Map(all.map((volume) => [volume.name, volume]));
+    const foreign = new Set<string>();
     for (const volume of opts.volumeNames) {
       const fullName = this.volumeName(instanceId, volume);
-      if (!ownedNames.has(fullName)) {
-        skipped.push(fullName);
+      const found = byName.get(fullName);
+      if (!found) continue;
+      if (!this.isOwnedVolume(found, instanceId)) {
+        foreign.add(fullName);
         continue;
       }
       try {
         await this.client.removeVolume(fullName);
       } catch (error) {
         if (!isNotFound(error)) throw error;
-        skipped.push(fullName);
       }
     }
-    if (skipped.length > 0) {
+    if (foreign.size > 0) {
       throw new Error(
-        `refusing: volume ${skipped.join(', ')} is not labelled for core ${this.coreId} instance ${instanceId}`,
+        `refusing: volume ${[...foreign].join(', ')} is not labelled for core ${this.coreId} instance ${instanceId}`,
       );
     }
   }
