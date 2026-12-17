@@ -103,8 +103,8 @@ A checklist. Core and the game images each have release workflows (below).
 1. `main` is green and up to date; the tag will point at a commit on `main`.
 2. Pick the version from the rules above; for an image, check Q-010's change is in it.
 3. Write the release notes with the data contract (and for an image, the tested game build id). For Core, add
-   `deploy/release-notes/vX.Y.Z.md` (or `vX.Y.Z-rc.N.md` for a candidate) in the format of
-   [release notes](../../deploy/release-notes/README.md).
+   `deploy/release-notes/vX.Y.Z.md`, or `deploy/release-notes/vX.Y.Z-rc.N.md` for a release candidate, in the format
+   of [release notes](../../deploy/release-notes/README.md).
 4. No walk-through gates the release (ADR-0011). If `edge` of this commit has run on the dev stack, say what was seen
    in the notes.
 5. Open the release pull request (version bump, notes draft, and for Core the release notes file); merge it when CI is
@@ -124,20 +124,24 @@ Two workflows, both on `ubuntu-24.04` with actions pinned by commit SHA:
 
 - [`core-release.yml`](../../.github/workflows/core-release.yml), on a pushed tag `v*`. It:
   1. parses `vX.Y.Z` or `vX.Y.Z-rc.N` and refuses anything else; a release candidate never moves `latest`;
-  2. checks that the tagged commit is on `main`, that `deploy/release-notes/vX.Y.Z.md` exists and its first line is
-     one of the three data contract words, and that `ghcr.io/vinh466/gamewarden/core:X.Y.Z` does not exist yet
-     (fails closed: anything but a clear "not found" from the registry stops it);
+  2. checks that the tagged commit is on `main`, that `deploy/release-notes/vX.Y.Z.md` (for a candidate,
+     `deploy/release-notes/vX.Y.Z-rc.N.md`) exists and its first line is one of the three data contract words, and
+     that `ghcr.io/vinh466/gamewarden/core:X.Y.Z` does not exist yet (fails closed: anything but a clear "not found"
+     from the registry stops it);
   3. re-runs the CI gate (`pnpm install --frozen-lockfile` and `pnpm check`) on the tagged commit;
   4. builds `apps/core/Dockerfile` for `linux/amd64` with `GW_VERSION`, `GW_REVISION`, `GW_CREATED` and the OCI
      labels, and pushes the version and, unless it is an rc, `latest` (`packages: write`);
-  5. publishes the GitHub Release (not a draft, `contents: write`) with the notes file as body, the deploy files and
-     `SHA256SUMS` of them. Release asset names cannot hold a path, so the dev Compose and env files are attached as
-     `compose.dev.yaml` and `.env.dev.example`; the prod files keep `compose.yaml` and `.env.example`.
+  5. publishes the GitHub Release (not a draft, `contents: write`; a release candidate is marked pre-release and not
+     Latest) with the notes file as body, the deploy files and `SHA256SUMS` of them. Release asset names cannot hold
+     a path and GitHub renames ones starting with a dot, so the prod files are `compose.yaml` and `env.example`, and
+     the dev files are `compose.dev.yaml` and `env.dev.example`.
 - [`edge.yml`](../../.github/workflows/edge.yml), on every push to `main` touching `apps/**`, `packages/**`,
-  `adapters/**`, `images/**`, `deploy/**` or `pnpm-lock.yaml`, in concurrency group `edge` with cancel-in-progress.
-  Job `core` builds and pushes `core:edge` with `GW_VERSION=edge-<short sha>`; job `images` builds and pushes
-  `<game>:edge` for each name in the `PUBLISHABLE` list of `images-release.yml`, read from that file so the list has
-  one home. Both carry the same labels and build args as their release.
+  `adapters/**`, `images/**`, `deploy/**`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`,
+  `.github/workflows/edge.yml` or `.github/workflows/images-release.yml`, in concurrency group `edge` with
+  cancel-in-progress. Job `core` builds and pushes `core:edge` with `GW_VERSION=edge-<short sha>`; job `images`
+  builds and pushes `<game>:edge` for each name in the `PUBLISHABLE` list of `images-release.yml`, read from that
+  file so the list has one home, and refuses `valheim` like `images-release.yml`. Both carry the same labels and
+  build args as their release.
 
 **Cutting Core `vX.Y.Z`**, after steps 1 to 5 above, from an up-to-date `main` (use `vX.Y.Z-rc.N` for a candidate):
 

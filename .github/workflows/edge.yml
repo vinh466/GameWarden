@@ -12,7 +12,11 @@ on:
       - "adapters/**"
       - "images/**"
       - "deploy/**"
+      - "package.json"
+      - "pnpm-workspace.yaml"
       - "pnpm-lock.yaml"
+      - ".github/workflows/edge.yml"
+      - ".github/workflows/images-release.yml"
 
 permissions:
   contents: read
@@ -110,6 +114,16 @@ jobs:
       matrix:
         image: ${{ fromJSON(needs.list.outputs.images) }}
     steps:
+      - name: Refuse valheim
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          if [[ "$IMAGE" == "valheim" ]]; then
+            echo "::error::valheim may not be published: its image holds SteamCMD (docs/questions.md, Q-010)."
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

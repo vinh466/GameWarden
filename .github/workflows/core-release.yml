@@ -29,6 +29,7 @@ jobs:
       packages: write
     outputs:
       version: ${{ steps.tag.outputs.version }}
+      rc: ${{ steps.tag.outputs.rc }}
     steps:
       # Strict vX.Y.Z or vX.Y.Z-rc.N; leading zeros are refused, as semver does. A release candidate never moves latest.
       - name: Parse the tag
@@ -167,18 +168,20 @@ jobs:
           persist-credentials: false
 
       # Release asset names cannot hold a path, so the dev Compose and env files are flattened with a .dev suffix;
-      # the systemd unit names are already unique. SHA256SUMS lists every attached file.
+      # the systemd unit names are already unique. Env files drop the leading dot because GitHub renames assets that
+      # start with one, which would break SHA256SUMS. SHA256SUMS lists every attached file.
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.publish.outputs.version }}
+          RC: ${{ needs.publish.outputs.rc }}
         run: |
           set -euo pipefail
           assets=release-assets
           mkdir -p "$assets"
           sources=(deploy/compose.yaml deploy/.env.example deploy/dev/compose.yaml deploy/dev/.env.example)
-          names=(compose.yaml .env.example compose.dev.yaml .env.dev.example)
+          names=(compose.yaml env.example compose.dev.yaml env.dev.example)
           for unit in deploy/dev/systemd/*; do
             sources+=("$unit")
             names+=("$(basename "$unit")")
@@ -192,5 +195,10 @@ jobs:
             asset_paths+=("$assets/$name")
           done
           asset_paths+=("$assets/SHA256SUMS")
+          release_flags=()
+          if [[ "$RC" == "true" ]]; then
+            release_flags+=(--prerelease --latest=false)
+          fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "GameWarden $VERSION" --notes-file "deploy/release-notes/$TAG.md" "${asset_paths[@]}"
+            --title "GameWarden $VERSION" --notes-file "deploy/release-notes/$TAG.md" \
+            "${release_flags[@]}" "${asset_paths[@]}"
