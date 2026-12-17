@@ -43,9 +43,12 @@ that volumes were matched by name alone, so a purge could have deleted a volume 
 At most three workers at once, never two whose packets' **Paths** overlap, and only packets whose **Depends on** are
 merged. Before a parallel dispatch, compare the two **Paths** lists file by file; a shared file such as `main.ts`
 counts (it was missed once, 2026-12-17). Some files are hot (`app/reads.ts`, `app/commands.ts`, the e2e helper
-`core-process.ts`, `openapi.json`, the panel dictionaries): when two parallel packets need one, name its owner in
+`core-process.ts`, `openapi.json`, the panel dictionaries, and the composition root: `main.ts`, `app/core.ts`,
+`app/context.ts`, `app/ports.ts`, `test/core-harness.ts`, which almost every Core packet touches): when two parallel packets need one, name its owner in
 both rulings, allow the other at most an append at a stated place, regenerate generated files after merging, and
-treat the dictionaries as shared append-only files. A fix round counts as a worker: on 2026-12-18 a fix round still
+treat the dictionaries as shared append-only files. After merging main into a branch, run `pnpm typecheck` even when
+git reports no conflict: on 2026-12-18 two packets each declared `commands` in `app/core.ts` and the clean merge did
+not compile. A fix round counts as a worker: on 2026-12-18 a fix round still
 editing `reads.ts` nearly overlapped a new dispatch.
 
 ## The loop, per packet
