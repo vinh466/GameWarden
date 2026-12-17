@@ -47,11 +47,21 @@ None.
 
 ## Usage
 
+Published image: `ghcr.io/vinh466/gamewarden/fake-game` (tags `X.Y.Z`, `latest` and `edge`; see
+[versioning and release](../../docs/guides/versioning-and-release.md)).
+
+```sh
+docker pull ghcr.io/vinh466/gamewarden/fake-game:latest
+docker run -d --name fake -i -v fake-data:/data ghcr.io/vinh466/gamewarden/fake-game:latest
+docker attach --sig-proxy=false fake    # type: save, spam, exit ...
+docker stop fake                        # saves, exits 0 in well under a second
+```
+
+Or build it locally:
+
 ```sh
 docker build -t fake-game:dev images/fake-game
 docker run -d --name fake -i -v fake-data:/data fake-game:dev
-docker attach --sig-proxy=false fake    # type: save, spam, exit ...
-docker stop fake                        # saves, exits 0 in well under a second
 ```
 
 Use `--sig-proxy=false` with `docker attach`: otherwise a signal to the attach client (Ctrl-C, `timeout`) is passed

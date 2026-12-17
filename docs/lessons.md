@@ -12,3 +12,11 @@ redesigning the same area; they are not copied here.
   needed "Not built yet" lists (PRD §10.7); game facts were spread over ADRs and open questions (PRD §10.2–10.4). The
   rebuild keeps status only in `plans/`, gives each game fact one home with the build it was checked against, and
   checks IDs and links in CI. Evidence: ADR-0001.
+
+- **2026-12-17. A cheap implementer plus an independent reviewer beats either alone.** In M1, opencode on
+  `deepseek-v4.1-flash` implemented all seven work items (four passed first time). Every defect that mattered was
+  found by a separate Claude reviewer on medium-risk packets, none by CI or by the implementer's own checks: a spec
+  gap (Kysely runs SQLite migrations without a transaction), a Dockerfile that would re-download ~250 MB on every
+  `edge` build, and release asset names GitHub silently renames. Route review effort by risk, and keep the reviewer
+  independent of both the spec author and the implementer. Evidence: [M1 log](plans/m1-foundation/log.md),
+  [orchestrating](guides/orchestrating.md#evaluating-the-process).

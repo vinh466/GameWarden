@@ -44,3 +44,12 @@ follow-ups.
   `sed`, the `docker.service.d` note. Rulings: dev time zone `Asia/Ho_Chi_Minh` like prod; `Persistent=true` dropped
   from the timer (only meaningful with `OnCalendar=`; the packet asked for it in error). `adapters/.gitkeep` added so
   the image builds before M2-01. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 8 + 3 min).
+
+- **2026-12-17.** M1-06 done: `core-release.yml` (strict tag parse with `-rc.N`, tagged commit on `main`, release notes
+  with a data contract, the CI gate, `core:X.Y.Z` and `latest` unless rc, a published GitHub Release with the deploy
+  files and `SHA256SUMS`; an rc is a prerelease and never "Latest"), `edge.yml` (`core:edge` and `<game>:edge` for each
+  `PUBLISHABLE` image, valheim refused), `PUBLISHABLE` now `palworld fake-game`, release notes format and `v0.1.0.md`,
+  the guide and `deploy/README.md` with a release-asset → installed-path table. Review (Claude, opus) caught that
+  GitHub renames assets starting with a dot (`.env.example`), which would have broken `SHA256SUMS`; assets are now
+  `env.example` and `env.dev.example`. The workflows only run after merge: the first `edge` run and the owner's
+  `v0.1.0` tag are their real test. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 7 + 3 min).
