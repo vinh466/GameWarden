@@ -214,6 +214,21 @@ describe('repositories', () => {
     });
     expect((await store.get('a', 'update-check'))?.intervalMinutes).toBe(30);
     expect(await store.list()).toHaveLength(3);
+
+    await store.updateRun('a', 'update-check', {
+      lastRunAt: at('2026-02-01T02:00:00.000Z'),
+      nextRunAt: at('2026-02-01T02:30:00.000Z'),
+    });
+    expect(await store.get('a', 'update-check')).toMatchObject({
+      enabled: true,
+      intervalMinutes: 30,
+      timeZone: 'Asia/Ho_Chi_Minh',
+      lastRunAt: at('2026-02-01T02:00:00.000Z'),
+      nextRunAt: at('2026-02-01T02:30:00.000Z'),
+    });
+    await store.updateRun('a', 'update-check', { nextRunAt: null });
+    expect((await store.get('a', 'update-check'))?.lastRunAt).toEqual(at('2026-02-01T02:00:00.000Z'));
+    expect((await store.get('a', 'update-check'))?.nextRunAt).toBeNull();
   });
 
   it('activity: round-trips JSON details, newest first, filters', async () => {

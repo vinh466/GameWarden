@@ -5,7 +5,6 @@ import path from 'node:path';
 import type { CoreEvent } from '@gamewarden/contracts';
 
 import { ActivityLog } from '../src/app/activity.ts';
-import { cancelJob } from '../src/app/cancel.ts';
 import { createCommands } from '../src/app/commands.ts';
 import { attachConverge } from '../src/app/converge.ts';
 import { createContext, type AppContext } from '../src/app/context.ts';
@@ -114,10 +113,9 @@ export async function createHarness(): Promise<Harness> {
     await settle();
   }
 
-  const baseCommands = createCommands(ctx);
   return {
     ctx,
-    commands: { ...baseCommands, cancelJob: (id: string) => cancelJob(ctx, id) },
+    commands: createCommands(ctx),
     clock,
     runtime,
     events,

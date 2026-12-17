@@ -64,7 +64,15 @@ export function updateCheckPlan(ctx: AppContext, instanceId: string, adapter: Ad
           });
           return;
         }
-        await ctx.instances.update(instanceId, { availableBuildId: available });
+        const existingRestarts = await ctx.jobs.list({
+          instanceId,
+          kind: 'restart',
+          state: ['queued', 'running'],
+        });
+        if (existingRestarts.length > 0) {
+          step.log(`a restart is already ${existingRestarts[0]?.state}; not queueing another`);
+          return;
+        }
         await ctx.activity.record({
           actor,
           action: 'instance.update-available',
@@ -73,6 +81,8 @@ export function updateCheckPlan(ctx: AppContext, instanceId: string, adapter: Ad
           details: { installedBuildId: installed, availableBuildId: available },
         });
         // The restart sits behind this job in the same serial queue; queueing it and ending here avoids a deadlock.
+        // `available_build_id` is stored when that restart reaches its stop step, so a cancel or Core restart during
+        // the countdown does not block the build forever.
         await queueJob(
           ctx,
           instanceId,
@@ -82,6 +92,7 @@ export function updateCheckPlan(ctx: AppContext, instanceId: string, adapter: Ad
             announce: true,
             healthTimeoutSec: INSTALL_TIMEOUT_SEC,
             buildId: true,
+            availableBuildId: available,
           }),
         );
         step.log(`update available: ${installed} -> ${available}; restart queued`);

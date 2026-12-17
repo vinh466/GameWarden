@@ -72,6 +72,12 @@ describe('schedules API', () => {
     expect(restart.nextRunAt).toBe(nextRestartTime('05:00', 'Asia/Ho_Chi_Minh', now).toISOString());
     expect((await harness.core.ctx.schedules.get('plain-one', 'restart'))?.timeZone).toBe('Asia/Ho_Chi_Minh');
 
+    const base = harness.core.ctx.adapters.get('fake-game');
+    if (!base) throw new Error('fake-game adapter missing');
+    const entries: Array<[string, AdapterManifest]> = [...harness.core.ctx.adapters];
+    entries.push(['fake-game', { ...base, commands: { updateCheck: ['gw-update-check'] } }]);
+    harness.core.ctx.adapters = new Map(entries);
+
     const savedCheck = await harness.app.inject({
       method: 'PUT',
       url: '/api/v1/instances/plain-one/schedules/update-check',
@@ -145,7 +151,7 @@ describe('schedules API', () => {
     expect(await harness.core.ctx.jobs.get(jobId)).toMatchObject({ kind: 'update-check', state: 'succeeded' });
   });
 
-  it('POST update-check is refused when the adapter has no update-check command', async () => {
+  it('POST and PUT update-check are refused with 400 invalid when the adapter has no update-check command', async () => {
     await createFake();
     const response = await harness.app.inject({
       method: 'POST',
@@ -154,5 +160,16 @@ describe('schedules API', () => {
     });
     expect(response.statusCode).toBe(400);
     expect(response.json<ErrorBody>().error.code).toBe('invalid');
+
+    const put = await harness.app.inject({
+      method: 'PUT',
+      url: '/api/v1/instances/plain-one/schedules/update-check',
+      headers: sessionHeaders(sessionToken),
+      payload: { enabled: true, intervalMinutes: 30 },
+    });
+    expect(put.statusCode).toBe(400);
+    const error = put.json<ErrorBody>().error;
+    expect(error.code).toBe('invalid');
+    expect(error.details).toMatchObject({ issues: [{ path: 'kind' }] });
   });
 });

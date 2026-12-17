@@ -48,7 +48,7 @@ the endpoints, rules and behaviour, and links to them.
 | `not-found` | 404 | No such instance, job, adapter or token |
 | `busy` | 409 | An exclusive job is queued or running; `details.jobId` |
 | `adapter-missing` | 409 | Instance's adapter is not loaded (purge, install, restart or PATCH) |
-| `not-cancellable` | 409 | Job is finished, or is a running job other than `install` or `update-image`; an `update-image` job only in its `pull`, `check-contract` and `wait-healthy` steps |
+| `not-cancellable` | 409 | Job is finished, or is a running job not cancellable: `install`; `update-image` only in its `pull`, `check-contract` and `wait-healthy` steps; `restart` only in its `announce` step |
 | `no-image-update` | 409 | `update-image` when the adapter pins no newer image than the instance runs (equal, older, or another repository); `details.image`, `details.adapterImage` |
 | `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done` | 409 | [Lifecycle §5](../lifecycle.md#5-commands) |
 | `image-contract` | — | Job `errorCode` only, never an HTTP response: install or image update pulled an image whose contract label major version is not 1 |
@@ -79,8 +79,8 @@ the endpoints, rules and behaviour, and links to them.
 | `POST /instances/{id}/secrets/{key}/reveal` | session | `{ value }`, `cache-control: no-store`; writes `secret.revealed` | REQ-QUAL-005 |
 | `GET /instances/{id}/console` | any | SSE console stream (below) | REQ-VIS-002 |
 | `POST /instances/{id}/console` | session | `{ line }` (1 to 1000 characters, no line breaks) to stdin → `204`, writes the activity `instance.console`; `409 not-running` unless the instance is running or starting (or the write failed twice), `400 invalid` "This game has no console input" when the adapter has no stdin | REQ-VIS-002 |
-| `GET /instances/{id}/schedules`, `PUT /instances/{id}/schedules/{kind}` | any / session | `restart` and `update-check` schedules: GET returns both kinds with `enabled`, `timeOfDay` or `intervalMinutes`, `timeZone`, `nextRunAt`, `lastRunAt` → `{ schedules }`; PUT `{ enabled, timeOfDay, timeZone }` (restart) or `{ enabled, intervalMinutes }` (update-check) → `{ schedule }`; an invalid `timeZone` → `400 invalid` | REQ-BK-004 |
-| `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | any / any / session | Jobs with log: list `?instanceId=&state=&limit=` (`limit` default 50, max 200) → `{ jobs }`; detail → `{ job, log }`; cancel queued jobs or running `install`/`update-image`, else `409 not-cancellable` → `200 { job }` | REQ-VIS-003 |
+| `GET /instances/{id}/schedules`, `PUT /instances/{id}/schedules/{kind}` | any / session | `restart` and `update-check` schedules: GET returns both kinds with `enabled`, `timeOfDay` or `intervalMinutes`, `timeZone`, `nextRunAt`, `lastRunAt` → `{ schedules }`; PUT `{ enabled, timeOfDay, timeZone }` (restart) or `{ enabled, intervalMinutes }` (update-check) → `{ schedule }`; an invalid `timeZone`, or `update-check` for an adapter without `commands.updateCheck`, → `400 invalid` (`timeZone` / `kind`) | REQ-BK-004 |
+| `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/cancel` | any / any / session | Jobs with log: list `?instanceId=&state=&limit=` (`limit` default 50, max 200) → `{ jobs }`; detail → `{ job, log }`; cancel queued jobs, or running `install`, `update-image` in `pull`/`check-contract`/`wait-healthy`, and `restart` in `announce`, else `409 not-cancellable` → `200 { job }` | REQ-VIS-003 |
 | `GET /activity` | any | Newest first, `?instanceId=&before=&limit=` (`before` is an activity id; strictly older by `(at, rowid)`; `limit` default 50, max 200) | REQ-VIS-004 |
 | `GET /events` | any | SSE event stream (below) | REQ-VIS-001 |
 | `GET /debug/*` | any | Introspection (below) | REQ-AG-004 |

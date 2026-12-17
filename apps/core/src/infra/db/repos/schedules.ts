@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from 'kysely';
+import type { Kysely, Selectable, Updateable } from 'kysely';
 
 import type { ScheduleKind, ScheduleRecord, ScheduleStore } from '../../../app/ports.ts';
 import type { DB, ScheduleTable } from '../schema.ts';
@@ -60,6 +60,18 @@ export function createScheduleStore(db: Kysely<DB>): ScheduleStore {
             last_run_at: values.last_run_at,
           }),
         )
+        .execute();
+    },
+    async updateRun(instanceId, kind, patch) {
+      const row: Updateable<ScheduleTable> = {};
+      if (patch.lastRunAt !== undefined) row.last_run_at = iso(patch.lastRunAt);
+      if (patch.nextRunAt !== undefined) row.next_run_at = iso(patch.nextRunAt);
+      if (Object.keys(row).length === 0) return;
+      await db
+        .updateTable('schedule')
+        .set(row)
+        .where('instance_id', '=', instanceId)
+        .where('kind', '=', kind)
         .execute();
     },
   };

@@ -1,13 +1,13 @@
 import { Alert, Button, Card, Group, Loader, NumberInput, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ScheduleListResponse, ScheduleView } from '@gamewarden/contracts';
+import type { AdapterDetailResponse, ScheduleListResponse, ScheduleView } from '@gamewarden/contracts';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { ApiError, client } from '../api/client.ts';
 import { queryKeys } from '../api/queryKeys.ts';
 import { errorText, useI18n, useT } from '../i18n/index.ts';
 import { formatTimestamp } from '../lib/instance.ts';
-import { timeZoneOptions } from '../lib/schedules.ts';
+import { adapterAnnounces, adapterHasUpdateCheck, timeZoneOptions } from '../lib/schedules.ts';
 import { useToaster } from './Toaster.tsx';
 
 async function fetchSchedules(instanceId: string): Promise<ScheduleListResponse> {
@@ -15,6 +15,12 @@ async function fetchSchedules(instanceId: string): Promise<ScheduleListResponse>
     params: { path: { id: instanceId } },
   });
   if (data === undefined) throw new ApiError('internal', 'Empty response from GET /schedules', undefined);
+  return data;
+}
+
+async function fetchAdapter(adapterId: string): Promise<AdapterDetailResponse> {
+  const { data } = await client.GET('/api/v1/adapters/{id}', { params: { path: { id: adapterId } } });
+  if (data === undefined) throw new ApiError('internal', 'Empty response from GET /adapters/{id}', undefined);
   return data;
 }
 
@@ -58,7 +64,15 @@ function SaveRow({ kind, pending, dirty }: { kind: string; pending: boolean; dir
   );
 }
 
-function RestartScheduleCard({ instanceId, schedule }: { instanceId: string; schedule: ScheduleView }) {
+function RestartScheduleCard({
+  instanceId,
+  schedule,
+  showNoAnnounce,
+}: {
+  instanceId: string;
+  schedule: ScheduleView;
+  showNoAnnounce: boolean;
+}) {
   const { language, t } = useI18n();
   const queryClient = useQueryClient();
   const { showToast } = useToaster();
@@ -127,6 +141,11 @@ function RestartScheduleCard({ instanceId, schedule }: { instanceId: string; sch
             disabled={mutation.isPending}
             onChange={(event) => setEnabled(event.currentTarget.checked)}
           />
+          {showNoAnnounce ? (
+            <Alert color="yellow" p="xs" role="status">
+              {t('schedules.noAnnounceNote')}
+            </Alert>
+          ) : null}
           <Group grow align="flex-start" wrap="wrap">
             <TextInput
               id="schedule-restart-timeOfDay"
@@ -258,14 +277,18 @@ function UpdateCheckScheduleCard({ instanceId, schedule }: { instanceId: string;
   );
 }
 
-export function SchedulesPanel({ instanceId }: { instanceId: string }) {
+export function SchedulesPanel({ instanceId, adapterId }: { instanceId: string; adapterId: string }) {
   const t = useT();
   const query = useQuery({
     queryKey: queryKeys.schedules(instanceId),
     queryFn: () => fetchSchedules(instanceId),
   });
+  const adapterQuery = useQuery({
+    queryKey: queryKeys.adapter(adapterId),
+    queryFn: () => fetchAdapter(adapterId),
+  });
 
-  if (query.data === undefined) {
+  if (query.data === undefined || adapterQuery.isPending) {
     if (query.error !== null) {
       return (
         <Alert color="red" role="alert">
@@ -276,6 +299,7 @@ export function SchedulesPanel({ instanceId }: { instanceId: string }) {
     return <Loader aria-label={t('common.loading')} role="status" />;
   }
 
+  const manifest = adapterQuery.data?.adapter.manifest ?? null;
   const restart = query.data.schedules.find((schedule) => schedule.kind === 'restart');
   const updateCheck = query.data.schedules.find((schedule) => schedule.kind === 'update-check');
   return (
@@ -285,8 +309,17 @@ export function SchedulesPanel({ instanceId }: { instanceId: string }) {
           {errorText(t, query.error)}
         </Alert>
       )}
-      {restart === undefined ? null : <RestartScheduleCard instanceId={instanceId} schedule={restart} />}
-      {updateCheck === undefined ? null : <UpdateCheckScheduleCard instanceId={instanceId} schedule={updateCheck} />}
+      {adapterQuery.error === null ? null : (
+        <Alert color="yellow" role="alert">
+          {t('settings.adapterMissing')}
+        </Alert>
+      )}
+      {restart === undefined ? null : (
+        <RestartScheduleCard instanceId={instanceId} schedule={restart} showNoAnnounce={!adapterAnnounces(manifest)} />
+      )}
+      {updateCheck === undefined || !adapterHasUpdateCheck(manifest) ? null : (
+        <UpdateCheckScheduleCard instanceId={instanceId} schedule={updateCheck} />
+      )}
     </Stack>
   );
 }

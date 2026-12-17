@@ -1,7 +1,7 @@
 import type { AdapterManifest } from '@gamewarden/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createHarness, type Harness } from '../../../test/app-harness.ts';
+import { createHarness, settle, type Harness } from '../../../test/app-harness.ts';
 import { queueUpdateCheck } from './update-check.ts';
 
 let h: Harness;
@@ -127,6 +127,73 @@ describe('update-check job', () => {
     expect(await h.ctx.jobs.get(job.id)).toMatchObject({ state: 'succeeded' });
     expect(await h.ctx.jobs.list({ instanceId: 'plain-one', kind: 'restart' })).toHaveLength(1);
     expect((await instanceOf()).availableBuildId).toBe('3');
+  });
+
+  it('stores the available id only when the restart reaches stop; a cancel in announce retries the same build', async () => {
+    await runningInstance();
+    const base = h.ctx.adapters.get('fake-game');
+    if (!base) throw new Error('fake-game adapter missing');
+    const entries: Array<[string, AdapterManifest]> = [...h.ctx.adapters];
+    entries.push([
+      'fake-game',
+      {
+        ...base,
+        commands: {
+          updateCheck: ['gw-update-check'],
+          players: ['gw-players'],
+          announce: ['gw-announce'],
+        },
+      },
+    ]);
+    h.ctx.adapters = new Map(entries);
+    h.ctx.announceWindowMs = 60_000;
+    h.runtime.execResult('plain-one', ['gw-update-check'], EXIT_10);
+    h.runtime.execResult('plain-one', ['gw-players'], { exitCode: 0, stdout: '3\n', stderr: '' });
+
+    const firstCheck = await queueUpdateCheck(h.ctx, 'plain-one', 'scheduler');
+    for (let i = 0; i < 20; i += 1) await settle();
+    const firstRestart = (await h.ctx.jobs.list({ instanceId: 'plain-one', kind: 'restart' }))[0];
+    expect(await h.ctx.jobs.get(firstCheck.id)).toMatchObject({ state: 'succeeded' });
+    expect(firstRestart).toMatchObject({ state: 'running', step: 'announce' });
+    expect((await instanceOf()).availableBuildId).toBeNull();
+
+    await h.commands.cancelJob(firstRestart?.id ?? '');
+    await h.drive();
+    expect(await h.ctx.jobs.get(firstRestart?.id ?? '')).toMatchObject({ state: 'cancelled' });
+    expect((await instanceOf()).availableBuildId).toBeNull();
+
+    h.runtime.execResult('plain-one', ['gw-players'], { exitCode: 0, stdout: '0\n', stderr: '' });
+    await queueUpdateCheck(h.ctx, 'plain-one', 'scheduler');
+    await h.drive();
+    expect(await h.ctx.jobs.list({ instanceId: 'plain-one', kind: 'restart' })).toHaveLength(2);
+    expect((await instanceOf()).availableBuildId).toBe('2');
+  });
+
+  it.each(['queued', 'running'] as const)('does not queue a second restart when one is already %s', async (state) => {
+    await runningInstance();
+    await h.ctx.jobs.insert({
+      id: 'restart-existing',
+      instanceId: 'plain-one',
+      kind: 'restart',
+      state,
+      step: state === 'running' ? 'stop' : null,
+      progress: null,
+      attempt: 1,
+      actor: 'operator',
+      errorCode: null,
+      errorMessage: null,
+      createdAt: h.clock.now(),
+      startedAt: state === 'running' ? h.clock.now() : null,
+      finishedAt: null,
+    });
+    h.runtime.execResult('plain-one', ['gw-update-check'], EXIT_10);
+    const job = await queueUpdateCheck(h.ctx, 'plain-one', 'scheduler');
+    await h.drive();
+    const stored = await h.ctx.jobs.get(job.id);
+    expect(stored).toMatchObject({ state: 'succeeded' });
+    expect(stored?.log.map((entry) => entry.line).join('\n')).toContain('restart is already');
+    const restarts = await h.ctx.jobs.list({ instanceId: 'plain-one', kind: 'restart' });
+    expect(restarts.map((restart) => restart.id)).toEqual(['restart-existing']);
   });
 
   it('update-check ends before the queued restart runs, and that restart waits up to 60 min for health', async () => {

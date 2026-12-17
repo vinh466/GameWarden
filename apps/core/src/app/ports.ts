@@ -110,10 +110,17 @@ export interface ScheduleRecord {
   lastRunAt: Date | null;
 }
 
+export interface ScheduleRunPatch {
+  lastRunAt?: Date | null;
+  nextRunAt?: Date | null;
+}
+
 export interface ScheduleStore {
   get(instanceId: string, kind: ScheduleKind): Promise<ScheduleRecord | undefined>;
   list(instanceId?: string): Promise<ScheduleRecord[]>;
   upsert(schedule: ScheduleRecord): Promise<void>;
+  /** Updates only the run columns, so a tick never rewrites a concurrent PUT's settings. */
+  updateRun(instanceId: string, kind: ScheduleKind, patch: ScheduleRunPatch): Promise<void>;
 }
 
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';

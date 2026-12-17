@@ -28,6 +28,7 @@ Core reads only these, once at start, validated with zod; a bad value stops Core
 | `GW_PUBLIC_HOST` | empty | Host name or address players use; the panel shows `<host>:<port>` as the connect address (REQ-VIS-001) |
 | `GW_GAME_BIND` | `0.0.0.0` | Address game ports are published on |
 | `GW_TIME_ZONE` | `UTC` | Default time zone for new schedules (REQ-BK-004); must pass `Intl.DateTimeFormat` time zone validation |
+| `GW_TEST_ANNOUNCE_WINDOW_MS` | unset | Tests only (`startCore`): a positive integer shortening the restart announcement window; do not set in production |
 | `GW_DEFAULT_MEMORY_LIMIT` | empty | Memory limit for new instances when the adapter sets none, such as `6g`; the dev stack sets it (REQ-OPS-007) |
 | `GW_AUTO_STOP_HOURS` | `0` (off) | Stop an instance this many hours after its last start (the 30 s sweep runs the `stop` command as `system` on a `running` instance, skipped while a job is active for it; the `start` command resets the start time); the detail shows `autoStopAt`. The dev stack sets it (REQ-OPS-007) |
 | `GW_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |

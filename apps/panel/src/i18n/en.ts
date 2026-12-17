@@ -239,6 +239,8 @@ export const en = {
   'schedules.failed': 'Could not save the schedule',
   'schedules.intervalMinutes': 'Check interval (minutes)',
   'schedules.nextRun': 'Next run',
+  'schedules.noAnnounceNote':
+    'This game cannot announce in game yet: an enabled restart stops and starts the server without a countdown.',
   'schedules.restart.title': 'Daily restart',
   'schedules.save': 'Save schedule',
   'schedules.saved': 'Schedule saved.',

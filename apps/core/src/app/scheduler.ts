@@ -7,13 +7,15 @@ import {
 } from '@gamewarden/contracts';
 
 import type { JobKind } from '../domain/types.ts';
-import { queueJob, type AppContext } from './context.ts';
+import { queueJob, refreshInstance, type AppContext } from './context.ts';
 import { AppError } from './errors.ts';
 import { restartPlan } from './jobs/restart.ts';
 import { updateCheckPlan } from './jobs/update-check.ts';
 import type { ScheduleRecord } from './ports.ts';
 
 export const MISSED_RUN_WINDOW_MS = 60 * 60 * 1000;
+/** The scheduler timer wakes at least this often to re-check the wall clock after a jump or sleep. */
+export const ARM_CAP_MS = 60 * 60 * 1000;
 export const DEFAULT_UPDATE_CHECK_INTERVAL_MINUTES = 60;
 const EXCLUSIVE_JOB_KINDS: readonly JobKind[] = ['install', 'restart', 'update-image', 'delete'];
 
@@ -58,8 +60,9 @@ export function nextUpdateCheckTime(intervalMinutes: number, after: Date): Date 
 }
 
 /**
- * Creates the default schedule rows for an installed instance that has none: a restart schedule when the adapter
- * recommends one and an update-check schedule when it has the command.
+ * Creates each missing default schedule row for an installed instance: a restart row when the adapter recommends a
+ * time (enabled only when the adapter can also announce with `players` and `announce`) and an update-check row when it
+ * has the command.
  */
 export async function ensureDefaultSchedules(
   ctx: AppContext,
@@ -67,7 +70,7 @@ export async function ensureDefaultSchedules(
   now: Date = ctx.clock.now(),
 ): Promise<boolean> {
   const existing = await ctx.schedules.list(instanceId);
-  if (existing.length > 0) return false;
+  const byKind = new Map(existing.map((record) => [record.kind, record]));
   const instance = await ctx.instances.get(instanceId);
   if (!instance || instance.installedAt === null) return false;
   const adapter = ctx.adapters.get(instance.adapterId);
@@ -76,20 +79,21 @@ export async function ensureDefaultSchedules(
   if (!isValidTimeZone(timeZone)) throw new Error(`GW_TIME_ZONE "${timeZone}" is not a valid IANA time zone`);
   let created = false;
   const recommended = adapter.schedules?.restart?.recommendedTime;
-  if (recommended !== undefined) {
+  if (recommended !== undefined && !byKind.has('restart')) {
+    const announces = adapter.commands?.players !== undefined && adapter.commands?.announce !== undefined;
     await ctx.schedules.upsert({
       instanceId,
       kind: 'restart',
-      enabled: true,
+      enabled: announces,
       timeOfDay: recommended,
       intervalMinutes: null,
       timeZone,
-      nextRunAt: nextRestartTime(recommended, timeZone, now),
+      nextRunAt: announces ? nextRestartTime(recommended, timeZone, now) : null,
       lastRunAt: null,
     });
     created = true;
   }
-  if (adapter.commands?.updateCheck !== undefined) {
+  if (adapter.commands?.updateCheck !== undefined && !byKind.has('update-check')) {
     const intervalMinutes = adapter.schedules?.updateCheck?.intervalMinutes ?? DEFAULT_UPDATE_CHECK_INTERVAL_MINUTES;
     await ctx.schedules.upsert({
       instanceId,
@@ -164,6 +168,7 @@ export async function putSchedule(
 ): Promise<ScheduleView> {
   const instance = await ctx.instances.get(instanceId);
   if (!instance) throw new AppError('not-found', `No instance "${instanceId}"`);
+  const adapter = ctx.adapters.get(instance.adapterId);
   const existing = await ctx.schedules.get(instanceId, kind);
   const now = ctx.clock.now();
   const fallbackZone = defaultTimeZone(ctx);
@@ -186,6 +191,9 @@ export async function putSchedule(
       lastRunAt: existing?.lastRunAt ?? null,
     };
   } else {
+    if (adapter?.commands?.updateCheck === undefined) {
+      throw invalid('kind', 'this game has no update check command');
+    }
     if (input.timeOfDay !== undefined) throw invalid('timeOfDay', 'not used by an update-check schedule');
     if (input.intervalMinutes === undefined) throw invalid('intervalMinutes', 'required for an update-check schedule');
     if (!Number.isInteger(input.intervalMinutes) || input.intervalMinutes < 15 || input.intervalMinutes > 1440) {
@@ -209,7 +217,7 @@ export async function putSchedule(
 
   await ctx.schedules.upsert(record);
   await scheduler?.refresh();
-  return viewOf(ctx, kind, record, fallbackZone, ctx.adapters.get(instance.adapterId));
+  return viewOf(ctx, kind, record, fallbackZone, adapter);
 }
 
 interface DueContext {
@@ -251,7 +259,10 @@ export function createScheduler(ctx: AppContext): Scheduler {
       if (earliest === null || schedule.nextRunAt.getTime() < earliest.getTime()) earliest = schedule.nextRunAt;
     }
     if (earliest === null || stopped) return;
-    timerCancel = ctx.clock.setTimer(earliest, () => {
+    // Wake at least hourly so a wall-clock jump or a suspend does not leave a stale timer; the tick re-arms.
+    const now = ctx.clock.now();
+    const delayMs = Math.min(Math.max(earliest.getTime() - now.getTime(), 0), ARM_CAP_MS);
+    timerCancel = ctx.clock.setTimer(new Date(now.getTime() + delayMs), () => {
       timerCancel = null;
       requestTick();
     });
@@ -269,8 +280,14 @@ export function createScheduler(ctx: AppContext): Scheduler {
 
   async function skipOrRun(schedule: ScheduleRecord, due: DueContext): Promise<void> {
     if (stopped) return;
-    const instance = await ctx.instances.get(schedule.instanceId);
+    let instance = await ctx.instances.get(schedule.instanceId);
     if (!instance) return;
+    if (due.startup) {
+      // The stored state can be stale after a power cut; derive it from the runtime before deciding.
+      const refreshed = await refreshInstance(ctx, schedule.instanceId);
+      if (!refreshed) return;
+      instance = refreshed;
+    }
     const adapter = ctx.adapters.get(instance.adapterId);
     let shouldRun = instance.state === 'running' && adapter !== undefined;
     if (shouldRun && due.startup && schedule.kind === 'restart' && instance.lastStartedAt !== null) {
@@ -282,7 +299,7 @@ export function createScheduler(ctx: AppContext): Scheduler {
     }
     if (stopped) return;
 
-    let lastRunAt = schedule.lastRunAt;
+    let queued = false;
     if (shouldRun && adapter !== undefined) {
       try {
         if (schedule.kind === 'restart') {
@@ -302,7 +319,7 @@ export function createScheduler(ctx: AppContext): Scheduler {
             updateCheckPlan(ctx, instance.id, adapter, 'scheduler'),
           );
         }
-        lastRunAt = due.now;
+        queued = true;
       } catch (error) {
         ctx.logger?.error(
           { instanceId: instance.id, kind: schedule.kind, error: String(error) },
@@ -311,10 +328,10 @@ export function createScheduler(ctx: AppContext): Scheduler {
       }
     }
 
-    await ctx.schedules.upsert({
-      ...schedule,
-      lastRunAt,
-      nextRunAt: nextAfter(schedule, due.now),
+    const fresh = (await ctx.schedules.get(schedule.instanceId, schedule.kind)) ?? schedule;
+    await ctx.schedules.updateRun(schedule.instanceId, schedule.kind, {
+      ...(queued ? { lastRunAt: due.now } : {}),
+      nextRunAt: nextAfter(fresh, due.now),
     });
   }
 
@@ -327,7 +344,20 @@ export function createScheduler(ctx: AppContext): Scheduler {
       .sort((a, b) => (a.nextRunAt?.getTime() ?? 0) - (b.nextRunAt?.getTime() ?? 0));
     for (const schedule of dueSchedules) {
       if (stopped) return;
-      await skipOrRun(schedule, { now: ctx.clock.now(), startup: false, dueAt: schedule.nextRunAt ?? now });
+      const nowAt = ctx.clock.now();
+      const fresh = (await ctx.schedules.get(schedule.instanceId, schedule.kind)) ?? schedule;
+      if (!fresh.enabled || fresh.nextRunAt === null || fresh.nextRunAt.getTime() > nowAt.getTime()) continue;
+      const dueAt = fresh.nextRunAt;
+      const missedBy = nowAt.getTime() - dueAt.getTime();
+      if (missedBy >= MISSED_RUN_WINDOW_MS) {
+        await ctx.schedules.updateRun(schedule.instanceId, schedule.kind, { nextRunAt: nextAfter(fresh, nowAt) });
+        ctx.logger?.warn(
+          { instanceId: schedule.instanceId, kind: schedule.kind, missedByMs: missedBy },
+          'scheduler skipped a missed run older than 1 h',
+        );
+        continue;
+      }
+      await skipOrRun(fresh, { now: nowAt, startup: false, dueAt });
     }
   }
 
@@ -338,14 +368,14 @@ export function createScheduler(ctx: AppContext): Scheduler {
       if (!schedule.enabled) continue;
       const now = ctx.clock.now();
       if (schedule.nextRunAt === null) {
-        await ctx.schedules.upsert({ ...schedule, nextRunAt: nextAfter(schedule, now) });
+        await ctx.schedules.updateRun(schedule.instanceId, schedule.kind, { nextRunAt: nextAfter(schedule, now) });
         continue;
       }
       const dueAt = schedule.nextRunAt;
       if (dueAt.getTime() > now.getTime()) continue;
       const missedBy = now.getTime() - dueAt.getTime();
       if (missedBy >= MISSED_RUN_WINDOW_MS) {
-        await ctx.schedules.upsert({ ...schedule, nextRunAt: nextAfter(schedule, now) });
+        await ctx.schedules.updateRun(schedule.instanceId, schedule.kind, { nextRunAt: nextAfter(schedule, now) });
         continue;
       }
       await skipOrRun(schedule, { now, startup: true, dueAt });

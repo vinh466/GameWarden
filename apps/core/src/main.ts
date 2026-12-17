@@ -39,15 +39,6 @@ import {
   verifyPassword,
 } from './infra/passwords.ts';
 
-/** Tests only (startCore): shorten the restart announcement window. Never set in production. */
-function testAnnounceWindowMs(): { announceWindowMs?: number } {
-  const raw = process.env.GW_TEST_ANNOUNCE_WINDOW_MS;
-  if (raw === undefined || raw === '') return {};
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value <= 0) return {};
-  return { announceWindowMs: value };
-}
-
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const logging = createLogger(config);
@@ -163,7 +154,7 @@ async function main(): Promise<void> {
       probe: createHostPortProbe(),
       coreStartedAt,
       logger,
-      ...testAnnounceWindowMs(),
+      ...(config.testAnnounceWindowMs === undefined ? {} : { announceWindowMs: config.testAnnounceWindowMs }),
     });
     core = instanceCore;
     const { activity } = instanceCore;

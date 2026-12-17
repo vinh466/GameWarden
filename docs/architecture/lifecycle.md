@@ -178,24 +178,28 @@ job, answers `409 not-cancellable`.
 | `restart` | `announce` (scheduled and update-check restarts on adapters with `players` and `announce`; manual restarts never announce) → `stop` → acknowledge → `start` → `wait-healthy` → `build-id` (only a restart queued by an update check; its health wait is the install timeout, 60 min, because Palworld downloads the patch at start) | As `start`; an announce failure is logged as a warning and never fails the job; each message is at most 200 characters (English and Vietnamese in one) |
 | `delete` | `stop` → `remove-container` → `remove-volumes` (purge only) → delete the row | Stop failure: kill, then continue |
 | `update-image` | `pull` (the adapter's pinned image; skipped when present; holds the host-wide download lock until the job ends) → `check-contract` (as install: a missing label counts as 1, another major fails with `image-contract` before anything stops) → `switch`, one step shown as `stop` → `replace` → `start` → `wait-healthy` (adapter readiness timeout). `stop` and the rest of `switch` run on a signal nobody aborts; only `wait-healthy` honours cancel. The container is stopped only when it ran, every stop is acknowledged, and `start`/`wait-healthy` run only when it ran before. The new image reaches `ensure` as a spec override; `imageRef` is written only after health (for a stopped server, after `replace`), so a Core restart in the middle recreates the container on the old image at the next start | Any failure from `stop` on, or a cancel in `wait-healthy`: **rollback**, on its own AbortController: stop and acknowledge, pull the previous image when it is missing, `ensure` with it, start and wait when it ran before. The job then ends `failed` with `error_code` `rolled-back` and the cause (a cancel ends `cancelled`); activity `job.failed`. A failed rollback faults the instance (reason and `error_code` `rollback-failed`). Failures before `stop` (pull, contract) change nothing. A failed rollback wins over a cancel: the job ends `failed` with `rollback-failed`. Updates only go forward and never change repository: another repository is never an update; in one repository two semver tags decide by order (`0.2.0` equals `v0.2.0`), and when either side is not a semver tag or has a digest, a different reference counts as available `[A]` (the read model's `imageUpdate`: `available`, `older`, `none`). A Core restart while the new image is still unhealthy leaves `imageRef` old: the job becomes `failed` `core-restarted`, the reconciler counts one crash (readiness timeout, P7) and the next start recreates the container on the old ref |
-| `update-check` | `check` (exec `updateCheck`, timeout 180 s): exit 0 → store `build_id`; exit 10 → activity `instance.update-available` with both ids, store the available id, queue an announced `restart` behind it and end (no deadlock; a later exit 10 for the same available id writes `instance.update-failed` and queues no restart until `available` changes) | failed with stderr for another exit or invalid output |
+| `update-check` | `check` (exec `updateCheck`, timeout 180 s): exit 0 → store `build_id`; exit 10 → activity `instance.update-available` with both ids, queue an announced `restart` behind it and end (no deadlock; the restart stores the available id when it reaches `stop`, so a cancel or Core restart during `announce` retries; a later exit 10 for the same stored id writes `instance.update-failed` and queues no restart until `available` changes; an existing queued/running `restart` is not duplicated) | failed with stderr for another exit or invalid output |
 
 On Core start, every job still `queued` or `running` becomes `failed` with error `core-restarted`; reconcile then
 brings each instance to its desired state.
 
 ### Schedules (REQ-BK-004)
 
-- **Defaults.** At install success, and at Core start for installed instances that have no schedule rows: a `restart`
-  schedule when the adapter recommends one (enabled, its time, `GW_TIME_ZONE`), an `update-check` schedule when the
-  adapter has `commands.updateCheck` (enabled, its interval, or 60 min when it recommends none).
+- **Defaults.** At install success, and at Core start for installed instances missing a row of that kind: a `restart`
+  schedule when the adapter recommends one (its time, `GW_TIME_ZONE`; enabled only when the adapter has both
+  `commands.players` and `commands.announce`, otherwise disabled until the Operator enables it and the panel says it
+  will not announce), an `update-check` schedule when the adapter has `commands.updateCheck` (enabled, its interval, or
+  60 min when it recommends none). Each kind is checked on its own.
 - **Next run.** `restart` is daily at `<mm> <hh> * * *` in the schedule's IANA time zone (croner 11.1.0); `update-check`
-  is every N minutes from its last run. One clock timer is armed for the earliest enabled schedule.
+  is every N minutes from its last run. One clock timer is armed for the earliest enabled schedule, capped at 1 h; on
+  wake the tick re-reads the wall clock and re-arms.
 - **Runs and skips.** A scheduled run only queues work (actor `scheduler`) and never blocks. It is skipped with no job
   and no activity when the instance is not `running` or an exclusive job is queued or running; `next_run_at` moves on,
-  and `last_run_at` is written only after work was queued.
-- **Missed runs** are handled only at Core start: a run missed by less than 1 h runs now, an older one is skipped to its
-  next time; a missed `restart` is skipped when `lastStartedAt` is after its slot (recovery already started the server).
-  A PUT never runs a slot that has already passed.
+  and `last_run_at` is written only after work was queued. A tick writes only `next_run_at` and `last_run_at`.
+- **Missed runs** are handled at Core start and in a tick after a clock jump: a run missed by less than 1 h runs now, an
+  older one is skipped to its next time (a tick logs the skip); a startup missed `restart` is skipped when the refreshed
+  runtime state is not `running` or `lastStartedAt` is after its slot (recovery already started the server). A PUT never
+  runs a slot that has already passed.
 - **Announced restart.** When the adapter has `players` and `announce`: players = `exec players`; 0 restarts at once;
   more than 0 or unknown announces "Server restarts in 10 min" at T−10, then at T−5 and T−1, then "Server restarting
   now", then stop and start. Waits use the job's clock and signal.

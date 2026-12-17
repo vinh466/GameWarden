@@ -242,6 +242,8 @@ export const vi: Dictionary = {
   'schedules.failed': 'Không thể lưu lịch',
   'schedules.intervalMinutes': 'Khoảng kiểm tra (phút)',
   'schedules.nextRun': 'Lần chạy tới',
+  'schedules.noAnnounceNote':
+    'Game này chưa thể thông báo trong game: lịch khởi động lại đang bật sẽ dừng và chạy lại máy chủ không có đếm ngược.',
   'schedules.restart.title': 'Khởi động lại hằng ngày',
   'schedules.save': 'Lưu lịch',
   'schedules.saved': 'Đã lưu lịch.',

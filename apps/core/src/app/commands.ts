@@ -335,7 +335,8 @@ export function createCommands(ctx: AppContext) {
       job.state === 'queued' ||
       (job.state === 'running' &&
         (job.kind === 'install' ||
-          (job.kind === 'update-image' && job.step !== null && CANCELLABLE_STEPS.includes(job.step))));
+          (job.kind === 'update-image' && job.step !== null && CANCELLABLE_STEPS.includes(job.step)) ||
+          (job.kind === 'restart' && job.step === 'announce')));
     if (!cancellable) {
       throw new AppError('not-cancellable', `Job "${id}" cannot be cancelled`, { state: job.state, kind: job.kind });
     }

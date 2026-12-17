@@ -14,6 +14,8 @@ export interface RestartOptions {
   healthTimeoutSec?: number;
   /** Ends with install's `build-id` step (a restart queued by an update check). */
   buildId?: boolean;
+  /** The available build id that triggered this restart; stored only once the job reaches its `stop` step. */
+  availableBuildId?: string;
 }
 
 /**
@@ -31,7 +33,19 @@ export function restartPlan(
   if (opts.announce === true && adapter.commands?.players !== undefined && adapter.commands?.announce !== undefined) {
     steps.push(tracked(ctx, instanceId, announceStep(ctx, instanceId, adapter)));
   }
-  steps.push(tracked(ctx, instanceId, stopStep(ctx, instanceId, adapter)));
+  const rawStop = stopStep(ctx, instanceId, adapter);
+  const availableBuildId = opts.availableBuildId;
+  const stop: JobStep =
+    availableBuildId === undefined
+      ? rawStop
+      : {
+          name: 'stop',
+          run: async (step) => {
+            await ctx.instances.update(instanceId, { availableBuildId });
+            await rawStop.run(step);
+          },
+        };
+  steps.push(tracked(ctx, instanceId, stop));
   const timeoutSec = opts.healthTimeoutSec ?? adapter.readiness.timeoutSeconds;
   steps.push(
     tracked(ctx, instanceId, containerStep(ctx, instanceId)),

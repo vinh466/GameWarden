@@ -378,7 +378,7 @@ function InstancePage() {
           <InstanceSettings instance={instance} />
         </Tabs.Panel>
         <Tabs.Panel value="schedules" pt="md">
-          <SchedulesPanel instanceId={instance.id} />
+          <SchedulesPanel instanceId={instance.id} adapterId={instance.adapterId} />
         </Tabs.Panel>
         <Tabs.Panel value="secrets" pt="md">
           <SecretsPanel instanceId={instance.id} secretKeys={instance.secretKeys} />

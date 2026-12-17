@@ -1,7 +1,6 @@
 import type { AdapterManifest } from '@gamewarden/contracts';
 
 import { ActivityLog } from './activity.ts';
-import { cancelJob as cancelJobNow } from './cancel.ts';
 import { createCommands } from './commands.ts';
 import { attachConverge } from './converge.ts';
 import { createConsole, type ConsoleService } from './console.ts';
@@ -111,8 +110,7 @@ export function createCore(deps: CoreDeps): Core {
     onPlan: (instanceId, action, at) => lateReconciler.current?.recordPlan(instanceId, action, at),
   });
   attachConverge(ctx);
-  const baseCommands = createCommands(ctx);
-  const commands = { ...baseCommands, cancelJob: (id: string) => cancelJobNow(ctx, id) };
+  const commands = createCommands(ctx);
   const created = createReconciler(ctx, { stopInstance: (instanceId) => commands.stop(instanceId, 'system') });
   lateReconciler.current = created;
   const scheduler = createScheduler(ctx);

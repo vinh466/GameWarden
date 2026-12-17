@@ -62,6 +62,14 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ GW_TIME_ZONE: 'Mars/Olympus' })).toThrow(/GW_TIME_ZONE/);
   });
 
+  it('reads and validates the test-only announce window', () => {
+    expect(loadConfig({}).testAnnounceWindowMs).toBeUndefined();
+    expect(loadConfig({ GW_TEST_ANNOUNCE_WINDOW_MS: '60000' }).testAnnounceWindowMs).toBe(60_000);
+    for (const bad of ['0', '-5', '1.5', 'abc']) {
+      expect(() => loadConfig({ GW_TEST_ANNOUNCE_WINDOW_MS: bad })).toThrow(/GW_TEST_ANNOUNCE_WINDOW_MS/);
+    }
+  });
+
   it('rejects port 0 and names the variable', () => {
     expect(() => loadConfig({ GW_PORT: '0' })).toThrow(/GW_PORT/);
   });
