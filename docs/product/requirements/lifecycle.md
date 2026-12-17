@@ -50,8 +50,9 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 ### REQ-LC-004: Start, stop, restart
 
 - **Tier:** MVP
-- **Requirement:** The Operator starts, stops and restarts an instance. Stop uses the adapter's method (a signal, a
-  console command, or an HTTP call) and kills the container only after the adapter's timeout.
+- **Requirement:** The Operator starts, stops and restarts an instance. Stop sends `SIGTERM`, which the image turns
+  into a save and a clean exit, and kills the container only after the adapter's stop timeout
+  ([ADR-0008](../../decisions/0008-adapter-and-image-contract.md)).
 - **Why:** A clean stop saves the world.
 - **Acceptance:** Stopping Palworld saves the world before the container exits.
 - **Sources:** PRD §7.2 F-LC-3
@@ -59,8 +60,8 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 ### REQ-LC-005: Readiness
 
 - **Tier:** MVP
-- **Requirement:** An instance is `running` only when the adapter's readiness check passes: a log pattern, a delay, an
-  open port, or an HTTP check.
+- **Requirement:** An instance is `running` only when its image's health check reports healthy; past the adapter's
+  readiness timeout the start fails ([ADR-0008](../../decisions/0008-adapter-and-image-contract.md)).
 - **Why:** Vision G4: "running" must mean joinable.
 - **Acceptance:** A server still loading its world shows `starting`, not `running`.
 - **Sources:** PRD §7.2 F-LC-4
@@ -119,3 +120,15 @@ agent on 2026-12-07 under the owner's delegation (P1 log).
 - **Why:** A server that cannot run should say why.
 - **Acceptance:** Starting with less free RAM than the minimum shows the shortfall.
 - **Sources:** PRD §7.2 F-LC-10
+
+### REQ-LC-012: Image update rolls back
+
+- **Tier:** MVP
+- **Requirement:** An image update stops the instance gracefully, replaces its container with the new image and the
+  same volumes, and waits for health; if the new container is not healthy within the readiness timeout, Core puts the
+  previous image back and reports the failure.
+- **Why:** Breaking changes are allowed and checked on the host
+  ([ADR-0011](../../decisions/0011-delivery-and-lean-ci.md)); a bad image must not leave the friends' server down.
+- **Acceptance:** Updating to an image whose health check never passes ends with the old image running and a failed
+  job naming the cause.
+- **Sources:** ADR-0011

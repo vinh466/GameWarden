@@ -12,8 +12,12 @@ A test runs in CI when it runs on a GitHub-hosted runner with:
 - no change to the machine beyond its own throwaway files, containers and volumes;
 - no secrets, and no network beyond package registries and base images.
 
-Everything else is a step of a manual walk-through on the dev machine. A CI test that turns flaky because of the
-runner moves to a walk-through instead of being fought. Logic around host-bound behaviour stays testable in CI by
+Everything else is a step of a manual walk-through, or is watched on the game host after a release. A CI test that
+turns flaky because of the runner moves out of CI instead of being fought.
+
+CI stays lean ([ADR-0011](../decisions/0011-delivery-and-lean-ci.md), owner, 2026-12-16): it gates only cheap,
+deterministic checks. What is hard to catch in CI or better checked for real is found on the host, where the owner
+and the agent watch a release through the panel and MCP, and fixed forward. Logic around host-bound behaviour stays testable in CI by
 keeping that behaviour behind a port with a fake (v1 docs/10, lines 25 and 49).
 
 ## Tiers
@@ -25,8 +29,8 @@ keeping that behaviour behind a port with a fake (v1 docs/10, lines 25 and 49).
 | API | Routes, auth, validation, error codes, the OpenAPI document | Vitest, Fastify `inject()` | Dev machine + CI | Suite < 60 s |
 | Container | Core against real containers of the fake game: create, start, readiness, console, stdin, stop, crash, hang, log flood, events | Vitest, Docker Engine API, fake-game image | Dev machine + CI | Suite < 5 min |
 | Image | Each image builds; the fake game passes its behaviour table | `docker build`, Vitest | Dev machine + CI | < 5 min per image |
-| Panel e2e | First run, create, start, live console, stop, sign out, against Core with the fake game | Playwright | Dev machine + CI | < 5 min |
-| Walk-through | A real game end to end: install, join, save, stop, update, reboot | By hand | Dev machine only, never CI | As long as it takes |
+| Panel e2e | First run, create, start, live console, stop, sign out, against Core with the fake game | Playwright | Dev machine, on demand; not a CI gate | < 5 min |
+| Walk-through | A real game end to end: install, join, save, stop, update, reboot | By hand, with the agent watching over MCP | Game host after a release (dev stack first when it helps); never CI | As long as it takes |
 
 Notes per tier:
 
@@ -68,9 +72,10 @@ with `docker attach` always use `--sig-proxy=false` ([S1 note](../research/2026-
 
 ## Walk-throughs with a real game
 
-Run on the dev machine with Palworld (the MVP game) when a change touches an image, an adapter, stop or update
-behaviour, and for every release ([versioning](versioning-and-release.md#cutting-a-release)). Run the steps the
-change touches; run all of them for a release. Record the result, the game build id and "measured locally on the dev
+Run with Palworld (the MVP game) on the game host after a release that touches an image, an adapter, stop or update
+behaviour: on the dev stack when the change is risky, otherwise straight on prod while watching
+([ADR-0011](../decisions/0011-delivery-and-lean-ci.md)). A walk-through does not block a release. Before Core exists,
+image walk-throughs still run on the dev machine. Record the result, the game build id and "measured locally on the dev
 machine" in the pull request or the release notes, not in this guide. Never use `-public 1`, `-publiclobby` or anything that lists
 the dev machine on a public server list without the owner's yes. The walk-through steps are written with the
 adapter contract and the first milestone (P3), as their own doc.
@@ -97,8 +102,9 @@ CI runners are not shared, but tests follow the same rules so they run unchanged
 1. The checks are green: typecheck, lint, every CI tier above, generated contracts fresh (ADR-0001, principle 7), and
    `node scripts/check-docs.ts`.
 2. A new behaviour has a test at the lowest tier that can catch it; a bug fix has a test that failed before it.
-3. Panel changes include screenshots at 1280 px and 390 px wide, light and dark (v1 docs/11, line 218; REQ-QUAL-002
-   for the phone width).
-4. Walk-through steps that the change touches were run, and the pull request says which, with the game build id.
+3. Panel changes include a screenshot when the change is visual; the 1280 px and 390 px widths (REQ-QUAL-002) are
+   checked on the host when it is easier there.
+4. Walk-through steps run after the release, on the host; the release notes or the plan log say which ran, with the
+   game build id.
 5. The description has the `Docs:` line and names each worker, its effort and its rounds
    ([working with agents](working-with-agents.md)).

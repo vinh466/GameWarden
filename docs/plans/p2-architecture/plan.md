@@ -50,7 +50,7 @@ From PRD §9, adjusted for ADR-0002 and ADR-0005. Accepted by the owner on 2026-
 | ADRs | Stack ADR from the table above, after the owner decides | [ADR-0006](../../decisions/0006-stack.md) | T3 | done (2026-12-07) |
 | IMG-OPS | Host helpers for the standalone Palworld server: reboot settings, update check, scheduled restart, backup delivery | `images/palworld/extras/`, `images/palworld/README.md` | T1 | done (2026-12-15) |
 | IMG-REL | CI build of every image; public GHCR release on `images/<game>/vX.Y.Z` tags | `.github/workflows/`, [versioning and release](../../guides/versioning-and-release.md) | T2 | done (2026-12-15) |
-| Arch | Architecture overview, data model sketch, adapter contract v2; Palworld is the reference game; D1–D7 decided by the owner (log, 2026-12-15) | `docs/architecture/` | T3 | not started |
+| Arch | Architecture overview, data model sketch, adapter contract v2; Palworld is the reference game; D1–D7 decided by the owner (log, 2026-12-15); single-host Core, agent access over MCP, delivery and lean CI (log, 2026-12-16) | [overview](../../architecture/overview.md), ADR-0007 to ADR-0011 | T3 | done (2026-12-16) |
 | Guides | Testing, versioning and release guides from v1 docs/10 | [testing](../../guides/testing.md), [versioning and release](../../guides/versioning-and-release.md) | T1 | done (2026-12-07) |
 
 Spikes run on the development machine with their own containers, volumes, ports and Compose project names; never the
