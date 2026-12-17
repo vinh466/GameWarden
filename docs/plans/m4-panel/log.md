@@ -39,3 +39,14 @@ follow-ups.
   done as a query would re-send on every `hello` and log a reveal each time, a new console stream replays the ring
   without a reset, and the e2e runner needs the setup token without Core's helper using it. The orchestrator decided
   each ("Preflight additions" in the packets), including a confirmation before cancelling a running install.
+
+- **2026-12-18.** M4-03 done: the dashboard lists instances from `queryKeys.instances`, kept live by the event stream
+  (no polling): name, game, `StateBadge` (text plus a light colour; a named loader while working), the active job with
+  its percent, the `unhealthy` warning, ports, and the connect address with a copy button that falls back to
+  `execCommand('copy')` over plain HTTP. `availableActions()` follows lifecycle §5 and the preflight (only exclusive
+  jobs disable actions; Install when not installed; Stop also for a crash back-off), tested over every state, desired
+  state and job kind. A small toaster on Mantine core and `lib/clipboard.ts` are shared for later pages. Review by the
+  orchestrator (risk low) plus a headless-Chrome run against a real Core and the fake game (18 checks: empty state, a
+  card appearing live, install → running → stop → start, restart disabling actions, copy, a refused action's
+  notification, 390 px without overflow, Vietnamese); no finding. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`,
+  one round (about 18 min).
