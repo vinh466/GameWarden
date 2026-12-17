@@ -1,0 +1,47 @@
+name: ci
+
+# The CI gate of docs/decisions/0011-delivery-and-lean-ci.md: pnpm check, and the container tests with the fake game.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    # Runner image pinned by name and actions by commit SHA (docs/guides/versioning-and-release.md, CI hardening).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: pnpm
+        run: npm i -g pnpm@12.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: pnpm
+        run: npm i -g pnpm@12.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:fake-game
+      - run: pnpm test:docker
