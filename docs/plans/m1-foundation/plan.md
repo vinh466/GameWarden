@@ -20,7 +20,7 @@ published), REQ-QUAL-006.
 | Packet | Goal | Depends on | Size | State |
 | --- | --- | --- | --- | --- |
 | [M1-01](packets/M1-01-workspace.md) | Workspace scaffold, lint with layer rule, tests | — | M | done (2026-12-17) |
-| [M1-02](packets/M1-02-ci.md) | CI workflow: `pnpm check`, container tests | M1-01 | S | not started |
+| [M1-02](packets/M1-02-ci.md) | CI workflow: `pnpm check`, container tests | M1-01 | S | done (2026-12-17) |
 | [M1-03](packets/M1-03-core-server.md) | Config, Fastify, health, errors, OpenAPI, redaction base | M1-01 | M | not started |
 | [M1-04](packets/M1-04-database.md) | SQLite, migrations with every MVP table, snapshot | M1-03 | M | not started |
 | [M1-05](packets/M1-05-image-and-deploy.md) | Core image, `gw`, prod and dev Compose, pull timer | M1-04 | M | not started |
