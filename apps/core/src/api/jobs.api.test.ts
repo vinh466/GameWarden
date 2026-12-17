@@ -46,6 +46,8 @@ describe('jobs API', () => {
     expect(detail.statusCode).toBe(200);
     const body = detail.json<JobDetailResponse>();
     expect(body.job).toMatchObject({ id: jobId, instanceId: 'fake-one', kind: 'install', state: 'succeeded' });
+    expect(typeof body.job.createdAt).toBe('string');
+    expect(Date.parse(body.job.startedAt ?? '')).toBeLessThanOrEqual(Date.parse(body.job.finishedAt ?? ''));
     expect(body.log.length).toBeGreaterThan(0);
     const first = body.log[0];
     expect(first?.jobId).toBe(jobId);

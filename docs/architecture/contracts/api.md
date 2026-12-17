@@ -89,7 +89,7 @@ refetches all queries on every `hello`, so events need no replay. A comment line
 | `hello` | `{ coreId, version, startedAt }` |
 | `instance.updated` | The instance summary |
 | `instance.removed` | `{ id }` |
-| `job.updated` | The job summary (id, instanceId, kind, state, step, progress, error) |
+| `job.updated` | The job summary (id, instanceId, kind, state, step, progress, error, createdAt, startedAt, finishedAt) |
 | `job.log` | `{ jobId, seq, at, line }` |
 | `activity.created` | The activity row |
 

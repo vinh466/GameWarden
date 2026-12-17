@@ -2339,6 +2339,9 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "createdAt": {
+                            "type": "string"
+                          },
                           "error": {
                             "anyOf": [
                               {
@@ -2360,6 +2363,12 @@
                               {
                                 "type": "null"
                               }
+                            ]
+                          },
+                          "finishedAt": {
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "id": {
@@ -2389,6 +2398,12 @@
                               "null"
                             ]
                           },
+                          "startedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "state": {
                             "enum": [
                               "queued",
@@ -2413,7 +2428,10 @@
                           "state",
                           "step",
                           "progress",
-                          "error"
+                          "error",
+                          "createdAt",
+                          "startedAt",
+                          "finishedAt"
                         ],
                         "type": "object"
                       },
@@ -2455,6 +2473,9 @@
                     "job": {
                       "additionalProperties": false,
                       "properties": {
+                        "createdAt": {
+                          "type": "string"
+                        },
                         "error": {
                           "anyOf": [
                             {
@@ -2476,6 +2497,12 @@
                             {
                               "type": "null"
                             }
+                          ]
+                        },
+                        "finishedAt": {
+                          "type": [
+                            "string",
+                            "null"
                           ]
                         },
                         "id": {
@@ -2505,6 +2532,12 @@
                             "null"
                           ]
                         },
+                        "startedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "state": {
                           "enum": [
                             "queued",
@@ -2529,7 +2562,10 @@
                         "state",
                         "step",
                         "progress",
-                        "error"
+                        "error",
+                        "createdAt",
+                        "startedAt",
+                        "finishedAt"
                       ],
                       "type": "object"
                     },
@@ -2597,6 +2633,9 @@
                     "job": {
                       "additionalProperties": false,
                       "properties": {
+                        "createdAt": {
+                          "type": "string"
+                        },
                         "error": {
                           "anyOf": [
                             {
@@ -2618,6 +2657,12 @@
                             {
                               "type": "null"
                             }
+                          ]
+                        },
+                        "finishedAt": {
+                          "type": [
+                            "string",
+                            "null"
                           ]
                         },
                         "id": {
@@ -2647,6 +2692,12 @@
                             "null"
                           ]
                         },
+                        "startedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "state": {
                           "enum": [
                             "queued",
@@ -2671,7 +2722,10 @@
                         "state",
                         "step",
                         "progress",
-                        "error"
+                        "error",
+                        "createdAt",
+                        "startedAt",
+                        "finishedAt"
                       ],
                       "type": "object"
                     }
