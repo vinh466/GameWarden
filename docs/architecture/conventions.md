@@ -33,11 +33,12 @@ apps/core/                   @gamewarden/core
   src/main.ts                process entry: config → db → app → api → listen
   src/cli.ts                 the `gw` command
   src/config.ts              environment parsing (configuration.md)
+  src/shared/                pure helpers every layer may use (redact.ts)
   src/domain/                pure logic: state.ts, crash.ts, converge.ts, spec-hash.ts
   src/app/                   ports.ts, commands.ts, queue.ts, jobs/*.ts, reconciler.ts, scheduler.ts, events.ts, reads.ts
   src/infra/docker/          client.ts (thin Engine API client), runtime.ts (DockerRuntime), streams.ts
   src/infra/db/              node-sqlite-dialect.ts, db.ts, schema.ts, migrations/NNNN-name.ts, repos/*.ts
-  src/infra/                 adapters.ts, doctor.ts, ids.ts, clock.ts, secrets.ts, redact.ts
+  src/infra/                 adapters.ts, doctor.ts, ids.ts, clock.ts, secrets.ts
   src/api/                   server.ts, auth.ts, routes/*.ts, sse.ts, mcp.ts, static.ts
   test/                      fakes (FakeRuntime, fake clock) and helpers
 apps/panel/                  @gamewarden/panel (Vite)
@@ -55,6 +56,7 @@ images/                      game images (existing)
 | Folder | May import | Must not import |
 | --- | --- | --- |
 | `packages/contracts` | `zod` | anything in `apps/` |
+| `apps/core/src/shared` | `@gamewarden/contracts`, other `shared` files | every other layer, `node:*` |
 | `apps/core/src/domain` | `@gamewarden/contracts`, other `domain` files | `app`, `infra`, `api`, `node:*`, any package with I/O |
 | `apps/core/src/app` | other `app` files, `domain`, `contracts` | `infra`, `api`, `node:*` (reach the outside through `app/ports.ts`) |
 | `apps/core/src/infra` | `app/ports.ts` (types), `domain`, `contracts`, `node:*`, ADR-0012 packages | `api` |
@@ -63,7 +65,8 @@ images/                      game images (existing)
 | `apps/core/test/` | everything (fakes and helpers) | |
 | `apps/panel` | `contracts` (types only), its generated client | `apps/core` |
 
-ESLint enforces the table with `no-restricted-imports` per folder; `pnpm lint` fails on a breach.
+Every layer may import `shared`. ESLint enforces the table with `no-restricted-imports` per folder; `pnpm lint`
+fails on a breach.
 
 ## TypeScript
 
@@ -90,7 +93,7 @@ ESLint enforces the table with `no-restricted-imports` per folder; `pnpm lint` f
 
 - Use the injected logger (Fastify's pino child), never `console.log` in Core (the CLI prints to stdout).
 - Log fields: `instanceId`, `jobId`, `reqId`, `actor` where they apply.
-- Every log line, API response, SSE event and MCP result passes `redact()` (REQ-QUAL-005). Container environments are
+- Every log line, API response, SSE event and MCP result passes `redact()` from `shared/redact.ts` (REQ-QUAL-005). Container environments are
   never logged. The one exception is the first-run setup token (REQ-ACC-001), logged on purpose.
 
 ## Database
