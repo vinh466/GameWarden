@@ -63,6 +63,14 @@ follow-ups.
   validated. Follow-up for M2-09: refuse such a purge up front with an API error code. Worker: Claude Code
   (`sonnet`), two rounds (about 13 + 4 min); review: Claude reviewer (opus), approve after one round.
 
+- **2026-12-17.** Spec preflight: before dispatching M2-07, M2-09, M2-10 and M2-11, a Claude reviewer read the packets
+  against the merged code and found the kind of gaps that caused most review findings so far (a shutdown that could
+  start games through surviving timers, key-based redaction that would break response schemas, a second event bus,
+  console follower triggers that miss restarts, a fail-open stream lifetime, test configs that cannot pass). The
+  orchestrator decided each and added a "Preflight additions" section to the four packets; conventions now split
+  `redact()` (logs) from `redactSecrets()` (responses, events, MCP), and the testing guide says how test-Core
+  containers are identified.
+
 - **2026-12-17.** M2-08 done: the access hook (allow-list with IPv4-mapped addresses, Host check against DNS
   rebinding, CSRF by `Origin`, route guard), scrypt passwords, the first-run setup token, sessions with a sliding
   14-day expiry, the login throttle, read-only API tokens, setup/auth/tokens routes and the `gw token` and

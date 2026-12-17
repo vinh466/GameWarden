@@ -53,6 +53,28 @@ games survive a Core restart and come back after a host reboot.
 
 - `pnpm check` passes.
 
+## Preflight additions (2026-12-17)
+
+Decided by the orchestrator after a spec review before dispatch; they override the Spec above where they differ.
+
+- Paths also include `apps/core/src/app/converge.ts`, `app/queue.ts` and `apps/core/test/fake-runtime.ts`.
+- The converge executor reports every plan through `ctx.onPlan(instanceId, action, at)`; the reconciler keeps
+  `lastPlan` from it. `instance.recovered` is written once per instance per Core run, after its start job succeeded.
+- `coreStartedAt` is read once after migrations and the same value is used by `createCore`, the reconciler and
+  `hello.startedAt`.
+- `InstanceQueues.close()` refuses new items and drops waiting ones. `reconciler.stop()` also cancels every
+  per-instance timer. Shutdown: stop accepting HTTP, `reconciler.stop()`, `queues.close()` (never `runner.cancel`),
+  wait at most 10 s for the running items, close the database, exit. A shutdown never starts or stops a game.
+- Converge only on container events `create`, `start`, `restart`, `die`, `kill`, `stop`, `oom`, `destroy`, `pause`,
+  `unpause` and `health_status*` (health checks and stdin attaches send `exec_*`, `attach`, `detach` all the time).
+  The reconnect back-off resets once a stream has stayed open 60 s.
+- `FakeRuntime.endEvents(error?)` ends its open event streams (for the lost-event test).
+- `createCore` owns the only `EventBus` and `ActivityLog`; the access service gets them from it (M2-08's `main.ts`
+  made its own bus, so login activity never reached `/events`).
+- `main.ts` calls `loadAdapters({ builtinDir: config.adaptersDir, localDir: <data root>/adapters })`, builds
+  `DockerRuntime` on `config.dockerSocket`, awaits `runStartup` before `listen`. Docker being down never fails startup:
+  log it, and the reconciler retries.
+
 ## Out of scope
 
 - HTTP (M2-09); scheduler (M5-02); auto-stop (M5-04).

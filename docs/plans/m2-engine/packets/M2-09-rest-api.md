@@ -53,6 +53,30 @@ Everything the panel and scripts need over REST, typed by zod schemas and the ge
 
 - `pnpm check` passes, including `gen:check`.
 
+## Preflight additions (2026-12-17)
+
+Decided by the orchestrator after a spec review before dispatch; they override the Spec above where they differ.
+
+- `start` and `stop` answer `200 { instance }` (converge is not a job); `restart`, `install` and `DELETE` answer
+  `202 { jobId }`; `POST /instances` answers `201 { instance, jobId }`.
+- Redaction: responses and events pass `redactSecrets()` (registered secret values only, added to
+  `shared/redact.ts`); key-based masking (`/password|secret|token/i`) applies to logs only, because it would mask
+  fields such as `token` and `secretKeys`. The Detail field is `secretKeys: [{ key, env }]` (never values). Reveal and
+  token creation are the two responses that carry a secret on purpose: they skip redaction and send
+  `cache-control: no-store`.
+- Detail has no Docker call: `health` comes from the stored state and flags; no `containerId` (use `debug/runtime`).
+- `DELETE` with `purge: true` when the instance's adapter is not loaded → `409 adapter-missing` before anything is
+  queued (follow-up of M2-06); the job-level failure stays as a second guard.
+- `POST /jobs/{id}/cancel` works on queued jobs and on `install` and `update-image` while running; any other job, or a
+  finished one → `409 not-cancellable`.
+- `GET /activity`: `before` is an activity id; the next page is strictly older by (`at`, `rowid`); `limit` defaults to
+  50, maximum 200. Paths add `apps/core/src/infra/db/repos/activity.ts`.
+- Reuse `InstanceSummarySchema`, `JobSummarySchema`, `ActivityRowSchema` from `contracts/src/events.ts` and the
+  existing `toSummary`. `POST /instances` accepts optional `secrets` (user-supplied values, M2-06 rules) and
+  `memoryLimit` (`^\d+[mg]$`).
+- Update `docs/architecture/contracts/api.md` to match: start/stop status, the Detail fields, the error codes
+  `adapter-missing` and `not-cancellable`, `before`/`limit`.
+
 ## Out of scope
 
 - SSE and console (M2-10); schedules and image update endpoints (M5).
