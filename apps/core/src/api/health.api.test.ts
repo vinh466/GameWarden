@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 
 import { buildServer } from './server.ts';
@@ -54,7 +56,11 @@ describe('health API', () => {
   });
 
   it('GET / serves the not-built one-line page when the panel is absent', async () => {
-    app = buildServer({ config: testConfig(), allowUnconfigured: true });
+    app = buildServer({
+      config: testConfig(),
+      allowUnconfigured: true,
+      panelDist: join(tmpdir(), 'gw-test-panel-not-built'),
+    });
 
     const response = await app.inject({ method: 'GET', url: '/' });
 
