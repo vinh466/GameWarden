@@ -20,9 +20,9 @@ to REQ-VIS-005, REQ-OPS-006 (UI), REQ-QUAL-002, REQ-QUAL-003, REQ-QUAL-004, REQ-
 
 | Packet | Goal | Depends on | Size | State |
 | --- | --- | --- | --- | --- |
-| [M4-01](packets/M4-01-panel-scaffold.md) | Panel scaffold, i18n, generated client, served by Core | M2-09 | M | done |
-| [M4-02](packets/M4-02-auth-live.md) | First run, sign-in, live data, connection banner | M4-01, M2-10 | M | not started |
-| [M4-03](packets/M4-03-dashboard.md) | Dashboard with actions | M4-02 | M | not started |
+| [M4-01](packets/M4-01-panel-scaffold.md) | Panel scaffold, i18n, generated client, served by Core | M2-09 | M | done (2026-12-17) |
+| [M4-02](packets/M4-02-auth-live.md) | First run, sign-in, live data, connection banner | M4-01, M2-10 | M | done (2026-12-18) |
+| [M4-03](packets/M4-03-dashboard.md) | Dashboard with actions | M4-02 | M | done (2026-12-18) |
 | [M4-04](packets/M4-04-create-instance.md) | Create a server from an adapter | M4-03 | M | not started |
 | [M4-05](packets/M4-05-instance-page.md) | Server page: overview, console, settings, secrets, delete | M4-04 | L | not started |
 | [M4-06](packets/M4-06-jobs-activity-settings.md) | Jobs, activity, tokens and doctor | M4-03, M3-03 | M | not started |

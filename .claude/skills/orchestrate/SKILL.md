@@ -11,12 +11,13 @@ its loop. Workers follow `docs/guides/implementing.md`.
 Quick reference:
 
 1. Recover first: `.orchestrator/ledger.md`, `git worktree list`, `gh pr list`.
-2. Pick packets from the milestone `docs/plans/<milestone>/plan.md` whose dependencies are merged.
+2. Pick packets from the milestone `docs/plans/<milestone>/plan.md` whose dependencies are merged; preflight a new
+   batch with a read-only Claude reviewer before dispatch (guide step 0).
 3. Route by the packet header's **Risk**: high → Claude Code worker (Agent tool, model `sonnet`); otherwise →
    `scripts/orchestrator/dispatch-opencode.sh <id> <branch> .orchestrator/briefs/<id>.md` (Bash, in the background).
-4. Brief from `scripts/orchestrator/worker-brief.md`; verify in the worktree with `pnpm check` yourself; review per
+4. Brief with `scripts/orchestrator/make-brief.ts`; verify with `scripts/orchestrator/verify.sh <id> [--docker]`; review per
    the guide's Routing; fix rounds with the same worker (two), then escalate (one), then ask the owner.
-5. Push, open the PR, wait for CI, merge when the guide's Merging conditions hold; record state in the milestone
-   `plan.md` and `log.md`.
+5. Push, open the PR, merge only through `scripts/orchestrator/ship.sh <pr>` when the guide's Merging conditions
+   hold; record state in the milestone `plan.md` and `log.md`.
 
 Never tag a release, touch the game host, or change the owner's global opencode or Claude configuration.
