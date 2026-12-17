@@ -2,10 +2,12 @@ docs/
 archive/
 images/
 spikes/
-scripts/
+/scripts/
 .claude/
 .worktrees/
 .orchestrator/
+apps/panel/src/api/schema.d.ts
+apps/panel/src/routeTree.gen.ts
 node_modules/
 **/generated/**
 pnpm-lock.yaml
