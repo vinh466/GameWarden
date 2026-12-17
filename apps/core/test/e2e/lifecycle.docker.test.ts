@@ -8,7 +8,7 @@ import type {
   JobListResponse,
 } from '@gamewarden/contracts';
 
-import { startCore, until, type CoreProcess } from '../helpers/core-process.ts';
+import { cleanupAll, startCore, until, type CoreProcess } from '../helpers/core-process.ts';
 import { openStream, type SseReader } from '../sse-client.ts';
 
 describe('lifecycle against real Docker', { timeout: 90_000 }, () => {
@@ -17,9 +17,10 @@ describe('lifecycle against real Docker', { timeout: 90_000 }, () => {
 
   afterEach(async () => {
     for (const reader of readers.splice(0)) reader.close();
-    await core?.cleanup();
+    const current = core;
     core = undefined;
-  });
+    if (current) await cleanupAll([current]);
+  }, 30_000);
 
   it('creates with startAfterInstall → running, saves through the console, and stops cleanly', async () => {
     core = await startCore();
@@ -61,6 +62,7 @@ describe('lifecycle against real Docker', { timeout: 90_000 }, () => {
       30_000,
     );
     expect(stopped.desired).toBe('stopped');
+    expect(stopped.crash.lastExitCode).toBe(0);
 
     const jobs = await core.get<JobListResponse>(`/api/v1/jobs?instanceId=${id}&limit=200`);
     const stopJob = jobs.jobs.find((job) => job.kind === 'stop');

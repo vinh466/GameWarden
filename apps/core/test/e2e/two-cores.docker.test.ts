@@ -8,7 +8,7 @@ import type {
 } from '@gamewarden/contracts';
 
 import { createDockerClient } from '../../src/infra/docker/client.ts';
-import { startCore, until, type CoreProcess } from '../helpers/core-process.ts';
+import { cleanupAll, startCore, until, type CoreProcess } from '../helpers/core-process.ts';
 
 const CORE_LABEL = 'io.github.vinh466.gamewarden.core';
 const docker = createDockerClient({ socketPath: process.env.DOCKER_SOCKET ?? '/var/run/docker.sock' });
@@ -17,10 +17,8 @@ describe('two Cores against real Docker', { timeout: 120_000 }, () => {
   const processes: CoreProcess[] = [];
 
   afterEach(async () => {
-    for (const process of processes.splice(0).reverse()) {
-      await process.cleanup();
-    }
-  });
+    await cleanupAll(processes.splice(0));
+  }, 30_000);
 
   it('B stops and purges its instance: A keeps running and its volume still exists', async () => {
     const coreA = await startCore();
@@ -28,12 +26,15 @@ describe('two Cores against real Docker', { timeout: 120_000 }, () => {
     const coreB = await startCore();
     processes.push(coreB);
 
+    // The dev/prod case: the same instance name exists in both Cores; Core-id labels keep them apart.
+    const name = 'shared-one';
     const createdA = await coreA.post<CreateInstanceResponse>('/api/v1/instances', {
-      name: 'core-a-one',
+      name,
       adapterId: 'fake-game',
       startAfterInstall: true,
     });
     const idA = createdA.instance.id;
+    expect(idA).toBe(name);
     await until(
       'A instance to be running',
       async () => {
@@ -44,11 +45,12 @@ describe('two Cores against real Docker', { timeout: 120_000 }, () => {
     );
 
     const createdB = await coreB.post<CreateInstanceResponse>('/api/v1/instances', {
-      name: 'core-b-one',
+      name,
       adapterId: 'fake-game',
       startAfterInstall: true,
     });
     const idB = createdB.instance.id;
+    expect(idB).toBe(name);
     await until(
       'B instance to be running',
       async () => {

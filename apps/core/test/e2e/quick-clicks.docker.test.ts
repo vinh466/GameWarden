@@ -9,7 +9,7 @@ import type {
 } from '@gamewarden/contracts';
 
 import { createDockerClient } from '../../src/infra/docker/client.ts';
-import { sleep, startCore, until, type CoreProcess } from '../helpers/core-process.ts';
+import { cleanupAll, sleep, startCore, until, type CoreProcess } from '../helpers/core-process.ts';
 
 const docker = createDockerClient({ socketPath: process.env.DOCKER_SOCKET ?? '/var/run/docker.sock' });
 
@@ -17,11 +17,12 @@ describe('quick clicks against real Docker', { timeout: 90_000 }, () => {
   let core: CoreProcess | undefined;
 
   afterEach(async () => {
-    await core?.cleanup();
+    const current = core;
     core = undefined;
-  });
+    if (current) await cleanupAll([current]);
+  }, 30_000);
 
-  it('start then stop within 100 ms → stopped and the container stays not running', async () => {
+  it('start then stop in quick succession → stopped and the container stays not running', async () => {
     core = await startCore();
     const created = await core.post<CreateInstanceResponse>('/api/v1/instances', {
       name: 'quick-one',
@@ -47,10 +48,10 @@ describe('quick clicks against real Docker', { timeout: 90_000 }, () => {
       10_000,
     );
 
-    const clicksAt = Date.now();
+    // Last state wins: start then stop back to back leaves the instance stopped.
+    // The coalescing of queued converges itself is covered by apps/core/src/app/jobs.test.ts (REQ-LC-006).
     await core.post<InstanceResponse>(`/api/v1/instances/${id}/actions/start`);
     await core.post<InstanceResponse>(`/api/v1/instances/${id}/actions/stop`);
-    expect(Date.now() - clicksAt).toBeLessThan(100);
 
     let quietSince: number | undefined;
     const quiet = await until(
