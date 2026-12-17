@@ -41,3 +41,11 @@ follow-ups.
   shows. `usedHostPorts` now reads each container's declared `HostConfig.PortBindings`, which works for running and
   stopped containers on both versions; a test covers a created, never-started container. Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, one round (about 5 min). The orchestrator now merges only through `ship.sh`.
+
+- **2026-12-17.** M2-05 done: event schemas, store ports and SQLite repositories, per-instance queues with converge
+  coalescing, the job runner (steps, logs capped at 2000, retries on the clock, cancel, `markInterrupted`), the event
+  bus, the activity writer and the download lock. Review (Claude, opus) reproduced three bugs: two items could run at
+  once on one instance when an item enqueued before its first `await` (the race class v1 suffered from), any
+  `AbortError` ended a job as cancelled, and the last progress value was lost. All fixed; the orchestrator confirmed the
+  new concurrency test fails on the old `queue.ts` and passes on the fix. Ties in job and activity lists break by
+  `rowid`. Worker: Claude Code (`sonnet`), two rounds (about 7 + 1.5 min).
