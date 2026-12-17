@@ -68,6 +68,10 @@ where they differ. **Depends on** M3-04 as well (`docs/ops/agent-access.md` and 
 - `install.md`: the Docker drop-in is not a release asset: write it from inline text (`TimeoutStopSec=180`), run
   `systemctl daemon-reload` first, and restart Docker only if `daemon.json` changed, after warning the friends (a
   restart under the default 90 s stop timeout can kill the standalone server before it saves).
+- Daily restart after the move: the disabled `gw-palworld-*` timers did the 05:00 restart. Core creates the
+  `restart` schedule disabled while the adapter has no `players`/`announce` commands (Palworld until M5-06, M5-02
+  review): the runbook says so, and that enabling it before M5-06 restarts without warning players. After M5-06 it is
+  enabled with announcements.
 - `update.md` gives the manual backup of the data volume to take before an image update (the automatic backup,
   REQ-BK-002, is `NEXT`).
 
