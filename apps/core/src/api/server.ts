@@ -30,6 +30,7 @@ import { registerAuthRoutes } from './routes/auth.ts';
 import { registerHealthRoutes } from './routes/health.ts';
 import { registerInstanceRoutes } from './routes/instances.ts';
 import { registerJobRoutes } from './routes/jobs.ts';
+import { registerMcpRoutes } from './mcp.ts';
 import { registerScheduleRoutes } from './routes/schedules.ts';
 import { registerSetupRoutes } from './routes/setup.ts';
 import { registerTokenRoutes } from './routes/tokens.ts';
@@ -198,6 +199,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     { prefix: '/api/v1' },
   );
 
+  registerMcpRoutes(app, { config, getCore, getCatalog, getLogRing, getDoctor });
   registerErrorHandler(app);
   registerStatic(app, deps.panelDist);
 
