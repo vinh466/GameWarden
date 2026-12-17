@@ -10,7 +10,7 @@
 # - The worker uses the restricted agent "gw-worker" (opencode.json): no push, no gh, no prune, no questions.
 # - Output goes to .orchestrator/runs/<packet-id>-<time>.log; the worker writes its report to
 #   .worktrees/<packet-id>/.orchestrator/report.md.
-# - Exit code: opencode's (124 on timeout). Prints the worktree's new commits and status at the end.
+# - Exit code: opencode's (124 on timeout). Prints the duration, the worktree's new commits and status at the end.
 set -euo pipefail
 
 usage() { echo "usage: $0 <packet-id> <branch> <brief-file> [model]" >&2; exit 2; }
@@ -44,6 +44,7 @@ node26="$(ls -d "$HOME"/.nvm/versions/node/v26.* 2>/dev/null | sort -V | tail -1
 [[ -n "$node26" ]] && export PATH="$node26/bin:$PATH"
 
 echo "dispatch $id → $wt (branch $branch, model $model, session $session), log $log"
+started=$(date +%s)
 set +e
 (
   cd "$wt"
@@ -53,8 +54,9 @@ set +e
 ) >"$log" 2>&1
 code=$?
 set -e
+elapsed=$(( $(date +%s) - started ))
 
-echo "exit $code"
+echo "exit $code, duration $((elapsed / 60)) min $((elapsed % 60)) s"
 echo "--- commits on $branch not on origin/main"
 git -C "$wt" log --oneline origin/main..HEAD || true
 echo "--- uncommitted"
