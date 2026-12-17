@@ -195,6 +195,8 @@ export function createCommands(ctx: AppContext) {
       crashCount: 0,
       crashWindowStart: null,
       nextRestartAt: null,
+      // Auto-stop counts from the operator's start, not from a start long ago (REQ-OPS-007).
+      lastStartedAt: ctx.clock.now(),
     });
     cancelConvergeTimer(ctx, id);
     await ctx.activity.record({ actor, action: 'instance.start', instanceId: id, result: 'ok' });

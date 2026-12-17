@@ -14,6 +14,9 @@ services:
     environment:
       GW_CORE_ID: dev
       GW_PORT: "8381"
+      # The dev defaults hold when .env lacks the lines; a value in .env still wins.
+      GW_AUTO_STOP_HOURS: ${GW_AUTO_STOP_HOURS:-4}
+      GW_DEFAULT_MEMORY_LIMIT: ${GW_DEFAULT_MEMORY_LIMIT:-6g}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./data:/data

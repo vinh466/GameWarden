@@ -413,6 +413,38 @@ describe('auto-stop (REQ-OPS-007)', () => {
     expect((await instance())?.desired).toBe('stopped');
   });
 
+  it('a fresh start after a long stop counts from the operator start, at once', async () => {
+    await h.insertRunning();
+    await h.instances.update(ID, {
+      desired: 'stopped',
+      lastStartedAt: new Date(h.clock.now().getTime() - 5 * HOUR * 1000),
+    });
+    const core = h.newCore(undefined, { autoStopHours: 4 });
+    await core.start();
+    await elapse(5);
+    await core.commands.start(ID, 'operator');
+    // Before the start job has run: the old start time must not make the next sweep stop it.
+    expect((await instance())?.lastStartedAt?.getTime()).toBe(h.clock.now().getTime());
+    await elapse(100);
+    expect((await instance())?.state).toBe('running');
+    expect(await actions()).not.toContain('instance.auto-stopped');
+  });
+
+  it('a server waiting for its crash restart is left to the crash policy, however old lastStartedAt is', async () => {
+    await h.insertRunning();
+    const core = h.newCore(undefined, { autoStopHours: 4 });
+    await core.start();
+    await elapse(23);
+    expect((await instance())?.state).toBe('running');
+    h.runtime.crash(ID, 137);
+    await h.instances.update(ID, { lastStartedAt: new Date(h.clock.now().getTime() - 5 * HOUR * 1000) });
+    // The sweep at 30 s lands inside the 10 s restart wait.
+    await elapse(8);
+    expect((await instance())?.state).not.toBe('running');
+    expect(await actions()).not.toContain('instance.auto-stopped');
+    expect((await instance())?.desired).toBe('running');
+  });
+
   it('is skipped while a job is active for the instance, then done by the next sweep', async () => {
     await runningCore(1);
     const now = h.clock.now();

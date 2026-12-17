@@ -9,6 +9,7 @@ import type { Check, Doctor } from './app/ports.ts';
 import { loadConfig, type Config } from './config.ts';
 import { loadAdapters } from './infra/adapters.ts';
 import { systemClock } from './infra/clock.ts';
+import { CORE_ID_SETTING } from './infra/core-id-guard.ts';
 import { createDockerClient } from './infra/docker/client.ts';
 import { createDoctor, maxAdapterStopTimeout, systemHostInputs } from './infra/doctor.ts';
 import { openDb } from './infra/db/db.ts';
@@ -222,6 +223,16 @@ async function hostDoctorForConfig(config: Config): Promise<Doctor> {
     coreId: config.coreId,
     dataDir: config.dataDir,
     maxStopTimeoutSec: maxAdapterStopTimeout(adapters),
+    storedCoreId: async () => {
+      const file = path.join(config.dataDir, 'core.db');
+      if (!existsSync(file)) return undefined;
+      const database = openDb(file);
+      try {
+        return await getSetting<string>(database, CORE_ID_SETTING);
+      } finally {
+        await database.destroy();
+      }
+    },
     instanceIds: async () => {
       const file = path.join(config.dataDir, 'core.db');
       if (!existsSync(file)) return [];

@@ -103,6 +103,9 @@ checkout use the `deploy/...` path instead:
    sudo sed -i "s/^DOCKER_GID=.*/DOCKER_GID=$(getent group docker | cut -d: -f3)/" /opt/gamewarden-dev/.env
    ```
 
+   Note: containers created before the memory-swap guard keep Docker's default swap until they are recreated (the spec
+   hash does not include `MemorySwap`, so an upgrade never restarts a server).
+
 8. Start the dev stack:
 
    ```sh

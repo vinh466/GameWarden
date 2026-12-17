@@ -29,7 +29,7 @@ Core reads only these, once at start, validated with zod; a bad value stops Core
 | `GW_GAME_BIND` | `0.0.0.0` | Address game ports are published on |
 | `GW_TIME_ZONE` | `UTC` | Default time zone for new schedules (REQ-BK-004) |
 | `GW_DEFAULT_MEMORY_LIMIT` | empty | Memory limit for new instances when the adapter sets none, such as `6g`; the dev stack sets it (REQ-OPS-007) |
-| `GW_AUTO_STOP_HOURS` | `0` (off) | Stop an instance this many hours after its last start (the 30 s sweep runs the `stop` command as `system`, skipped while a job is active for it); the detail shows `autoStopAt`. The dev stack sets it (REQ-OPS-007) |
+| `GW_AUTO_STOP_HOURS` | `0` (off) | Stop an instance this many hours after its last start (the 30 s sweep runs the `stop` command as `system` on a `running` instance, skipped while a job is active for it; the `start` command resets the start time); the detail shows `autoStopAt`. The dev stack sets it (REQ-OPS-007) |
 | `GW_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `GW_DOCKER_SOCKET` | `/var/run/docker.sock` | Docker socket path |
 | `GW_ADAPTERS_DIR` | `/app/adapters` | Built-in adapters inside the image |
@@ -52,7 +52,10 @@ isolated by port. A `__Host-` cookie prefix needs HTTPS and is part of REQ-ACC-0
 - `group_add: ["${DOCKER_GID}"]`, the host's `docker` group id (`getent group docker | cut -d: -f3`), so user 1000 can
   use the socket.
 - `restart: unless-stopped`; `stop_grace_period: 30s`.
-- The dev stack's compose file sets `GW_CORE_ID: dev` and `GW_PORT` in `environment`, which overrides `.env`: a missing
+- The data folder remembers its Core id (setting `core.id`, stored on the first start). Core refuses to start with a
+  different `GW_CORE_ID`, naming both ids and the folder, and `gw doctor` reports the mismatch (`core-id`), so a folder
+  can never act on another Core's containers (REQ-OPS-007).
+- The dev stack's compose file sets `GW_CORE_ID: dev` and `GW_PORT` in `environment`, which overrides `.env` (and `${VAR:-default}` defaults for `GW_AUTO_STOP_HOURS` 4 and `GW_DEFAULT_MEMORY_LIMIT` 6g): a missing
   `.env` line must never make the dev Core run as `main` (REQ-OPS-007).
 - Command line inside the container: `gw <command>` (`doctor`, `token create --name <n> --scope read`,
   `token revoke <name>`, `operator reset-password`, `version`), run with `docker exec <core container> gw …`.

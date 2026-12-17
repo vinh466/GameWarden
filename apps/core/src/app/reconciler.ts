@@ -95,7 +95,7 @@ export function createReconciler(ctx: AppContext, options: ReconcilerOptions = {
       for (const instance of await ctx.instances.list()) {
         if (!running) return;
         const at = autoStopAt(ctx.settings.autoStopHours, instance);
-        if (at === null || ctx.clock.now().getTime() < at.getTime()) continue;
+        if (at === null || instance.state !== 'running' || ctx.clock.now().getTime() < at.getTime()) continue;
         if (await activeJobOf(ctx, instance.id)) continue;
         try {
           await stopInstance(instance.id);

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { AdapterManifest } from '@gamewarden/contracts';
 
 import type { Check, CheckStatus, Clock, Doctor } from '../app/ports.ts';
+import { coreIdMismatchMessage } from './core-id-guard.ts';
 import { listOwnedResources } from './docker/owned.ts';
 import type { DockerClient } from './docker/types.ts';
 
@@ -35,6 +36,8 @@ export interface DoctorDeps {
   maxStopTimeoutSec: number;
   /** Instance ids in the database; without it `orphan-resources` reports `warn` (unknown). */
   instanceIds?: () => Promise<string[]>;
+  /** The Core id stored in the data folder's database (first start); a different `coreId` fails `core-id`. */
+  storedCoreId?: () => Promise<string | undefined>;
   readMeminfo: () => Promise<string>;
   readDockerDropins: () => Promise<DockerDropins>;
   statfs: (path: string) => Promise<{ bavail: number; bsize: number }>;
@@ -270,7 +273,29 @@ function stripSlash(name: string): string {
   return name.startsWith('/') ? name.slice(1) : name;
 }
 
+/** The Core id stored in the data folder must equal `GW_CORE_ID`; otherwise the folder belongs to another Core. */
+async function checkStoredCoreId(deps: DoctorDeps): Promise<Check | null> {
+  try {
+    const stored = await deps.storedCoreId?.();
+    if (stored === undefined || stored === deps.coreId) return null;
+    return check(
+      'core-id',
+      'fail',
+      coreIdMismatchMessage(stored, deps.coreId, deps.dataDir),
+      'set GW_CORE_ID to the stored id, or use another GW_DATA_DIR',
+    );
+  } catch (error) {
+    return check('core-id', 'fail', `cannot read the stored Core id: ${errorMessage(error)}`);
+  }
+}
+
 async function checkCoreId(deps: DoctorDeps): Promise<Check> {
+  // Start the Docker call first: its timeout timer must exist before the fake clock moves in tests.
+  const labels = checkCoreLabels(deps);
+  return (await checkStoredCoreId(deps)) ?? (await labels);
+}
+
+async function checkCoreLabels(deps: DoctorDeps): Promise<Check> {
   try {
     const containers = await withDockerTimeout(
       deps.clock,
@@ -317,8 +342,12 @@ async function checkOrphanResources(deps: DoctorDeps): Promise<Check> {
     return check(
       'orphan-resources',
       'fail',
-      `${names} carry core ${deps.coreId} but no instance row exists: creating an instance of that name is refused`,
-      'remove them, or restore the database that owned them',
+      `${names} ${orphans.length === 1 ? 'carries' : 'carry'} core ${deps.coreId} but no instance row exists: creating an instance of that name is refused`,
+      `usually left by a delete without purge: remove with ${orphans
+        .map((resource) =>
+          resource.kind === 'volume' ? `docker volume rm ${resource.name}` : `docker rm ${resource.name}`,
+        )
+        .join(' and ')}, or restore the database that owned them`,
     );
   } catch (error) {
     if (error instanceof DockerTimeoutError) return check('orphan-resources', 'fail', DOCKER_TIMEOUT_DETAIL);

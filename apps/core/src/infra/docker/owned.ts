@@ -1,11 +1,10 @@
 // Containers and volumes that carry one Core id, whatever the database says (ADR-0007, REQ-OPS-007).
+import type { OwnedResource } from '../../app/ports.ts';
 import type { DockerClient } from './types.ts';
 
 const PREFIX = 'io.github.vinh466.gamewarden';
 export const CORE_LABEL = `${PREFIX}.core`;
 export const INSTANCE_LABEL = `${PREFIX}.instance`;
-
-export type OwnedResource = { kind: 'container' | 'volume'; name: string; instanceId: string };
 
 /** Every container (also stopped ones) and volume labelled with `coreId` and an instance id. */
 export async function listOwnedResources(

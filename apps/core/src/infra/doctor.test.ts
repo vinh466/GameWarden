@@ -69,6 +69,21 @@ function container(name: string): ContainerSummary {
   };
 }
 
+describe('core-id stored in the data folder (REQ-OPS-007)', () => {
+  it('fail naming both ids when the stored id differs from GW_CORE_ID; ok when equal or not stored yet', async () => {
+    const deps = baseDeps();
+    deps.storedCoreId = () => Promise.resolve('dev');
+    const result = await checkById(deps, 'core-id');
+    expect(result.status).toBe('fail');
+    expect(result.detail).toContain('"dev"');
+    expect(result.detail).toContain('"main"');
+    deps.storedCoreId = () => Promise.resolve('main');
+    expect((await checkById(deps, 'core-id')).status).toBe('ok');
+    deps.storedCoreId = () => Promise.resolve(undefined);
+    expect((await checkById(deps, 'core-id')).status).toBe('ok');
+  });
+});
+
 describe('orphan-resources (REQ-OPS-007)', () => {
   const instanceLabel = 'io.github.vinh466.gamewarden.instance';
 
@@ -87,6 +102,9 @@ describe('orphan-resources (REQ-OPS-007)', () => {
     expect(result.detail).toContain('container gw-main-lost');
     expect(result.detail).toContain('volume gw-main-lost-data');
     expect(result.detail).not.toContain('gw-main-kept');
+    expect(result.detail).toContain('carry core main');
+    expect(result.fix).toContain('docker volume rm gw-main-lost-data');
+    expect(result.fix).toContain('docker rm gw-main-lost');
   });
 
   it('ok when every labelled resource has a row; warn when the instance list is unavailable', async () => {
