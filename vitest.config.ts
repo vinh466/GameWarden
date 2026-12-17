@@ -20,6 +20,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
+          environment: 'node',
           include: ['**/*.test.ts'],
           exclude: [...excluded, '**/*.docker.test.ts'],
         },

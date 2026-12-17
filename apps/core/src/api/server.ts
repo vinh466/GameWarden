@@ -36,6 +36,8 @@ export interface ServerDeps {
   catalog?: AdapterCatalog | (() => AdapterCatalog | undefined);
   /** Tests and `gen.ts` only: production must wire access, core and catalog or fail at startup. */
   allowUnconfigured?: boolean;
+  /** The built panel directory; tests pass their own so the result does not depend on a local build. */
+  panelDist?: string;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -166,7 +168,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   );
 
   registerErrorHandler(app);
-  registerStatic(app);
+  registerStatic(app, deps.panelDist);
 
   return app;
 }

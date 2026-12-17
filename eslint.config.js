@@ -14,6 +14,8 @@ export default tseslint.config(
       '.orchestrator/**',
       'dist/**',
       'coverage/**',
+      'apps/panel/src/api/schema.d.ts',
+      'apps/panel/src/routeTree.gen.ts',
     ],
   },
   {
@@ -24,7 +26,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.ts'],
+    files: ['**/*.ts', '**/*.tsx'],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -124,7 +126,26 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          patterns: ['**/apps/core/**', '@gamewarden/core', '@gamewarden/core/*'],
+          patterns: [
+            '**/apps/core/**',
+            '@gamewarden/core',
+            '@gamewarden/core/*',
+            '**/packages/contracts/**',
+            '**/core/src/**',
+          ],
+        },
+      ],
+      '@typescript-eslint/no-import-type-side-effects': 'error',
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@gamewarden/contracts',
+              allowTypeImports: true,
+              message: 'Import types only from @gamewarden/contracts.',
+            },
+          ],
         },
       ],
     },
