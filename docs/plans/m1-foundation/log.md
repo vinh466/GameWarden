@@ -13,3 +13,9 @@ follow-ups.
   image, `pnpm test:docker`) on pull requests and pushes to `main`, actions pinned as in `docs.yml`. Worker: opencode
   `gw-worker`, `deepseek-v4.1-flash`, one round, about 2 min; review by the orchestrator, no findings; the workflow's
   first run on its own pull request is the real check.
+
+- **2026-12-17.** M1-03 done: config parsing, Fastify with zod and OpenAPI 3.1, `/api/v1/health`, error mapping,
+  static panel fallback, pino logger with redaction, `gen`/`gen:check`/`dev`, committed `openapi.json`; 20 tests.
+  Deviation: the redaction functions live in `app/errors.ts` (re-exported by `infra/redact.ts`) so `api` can use them
+  without importing `infra`. Follow-up for the orchestrator: give redaction a neutral home in the conventions (it is
+  used by every layer). Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, one round, about 16 min; verify ✓.

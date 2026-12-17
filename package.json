@@ -12,10 +12,10 @@
     "format:check": "prettier --check \"apps/**/*.{ts,js,json,md,yaml,yml}\" \"packages/**/*.{ts,js,json,md,yaml,yml}\" \"*.json\" \"*.js\" \"*.ts\" \"*.yaml\" .prettierrc.json",
     "test": "vitest run --project unit",
     "test:docker": "vitest run --project docker --passWithNoTests",
-    "gen": "node -e \"console.log('nothing to generate')\"",
-    "gen:check": "node -e \"console.log('nothing to generate')\"",
+    "gen": "node apps/core/src/gen.ts",
+    "gen:check": "node apps/core/src/gen.ts --check",
     "build:fake-game": "docker build -t gamewarden-fake-game:test images/fake-game",
-    "dev": "node -e \"console.log('not yet')\"",
+    "dev": "GW_CORE_ID=local GW_DATA_DIR=./.data node --watch apps/core/src/main.ts",
     "build": "node -e \"console.log('not yet')\"",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm gen:check && node scripts/check-docs.ts"
   },
