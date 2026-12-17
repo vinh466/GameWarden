@@ -36,6 +36,10 @@ Docker, use `--remove-orphans`, read `.env` files, browse the web or ask questio
 | Review of a pure, table-driven packet whose tables the orchestrator wrote | the orchestrator, against the tables | — |
 | Review of Size L, Risk medium or high, or anything touching access or secrets | Claude reviewer | orchestrator's model |
 
+A packet's **Risk** is raised to high, whatever its header says, when it decides which resources belong to whom or can
+delete, overwrite or mount user data (volumes, saves, the database): M2-04 was planned as medium, and its review found
+that volumes were matched by name alone, so a purge could have deleted a volume that was not Core's (2026-12-17).
+
 At most three workers at once, never two whose packets' **Paths** overlap, and only packets whose **Depends on** are
 merged. Before a parallel dispatch, compare the two **Paths** lists file by file; a shared file such as `main.ts`
 counts (it was missed once, 2026-12-17).
@@ -43,8 +47,9 @@ counts (it was missed once, 2026-12-17).
 ## The loop, per packet
 
 1. **Pick**: the next packets whose dependencies are merged (milestone `plan.md` order). Add a ledger line.
-2. **Brief**: fill `worker-brief.md` (`{{PACKET_ID}}`, `{{PACKET_FILE}}`, `{{BRANCH}}` from the packet header,
-   `{{EXTRA}}` for anything learned so far, such as a ruling) into `.orchestrator/briefs/<id>.md`.
+2. **Brief**: `node scripts/orchestrator/make-brief.ts <id> [--claude] [--rulings <file>]` fills
+   `worker-brief.md` from the packet header into `.orchestrator/briefs/<id>.md`; `--claude` adds the worktree path,
+   Node 26 and the hard rules a Claude worker is not sandboxed for; the rulings file holds anything learned so far.
 3. **Dispatch**:
    - opencode: `scripts/orchestrator/dispatch-opencode.sh <id> <branch> .orchestrator/briefs/<id>.md`, run in the
      background; the orchestrator is notified when it exits.
