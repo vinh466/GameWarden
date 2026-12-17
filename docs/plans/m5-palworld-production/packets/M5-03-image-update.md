@@ -46,6 +46,33 @@ image that never gets healthy is rolled back by itself.
 
 - `pnpm check` and `pnpm test:docker` pass.
 
+## Preflight additions (2026-12-18)
+
+Decided by the orchestrator after a spec review against the merged code (M5-01 included); they override the Spec
+above where they differ.
+
+- Cancel and rollback: `replace` through `wait-healthy`, plus the rollback, form one step. The rollback uses its own
+  AbortController (never the job's aborted signal). Cancel is accepted only in `pull`, `check-contract` and
+  `wait-healthy` (`409 not-cancellable` elsewhere); a cancel in `wait-healthy` rolls back and ends `cancelled`.
+  Update `cancelJob` and lifecycle §7 to match.
+- The new image reaches `ensure` as a spec override; `imageRef` is written only after health passes (for a stopped
+  server, after `replace`). Test: a Core restart in the middle of the job → the next start recreates the container on
+  the old ref.
+- Rollback pulls the previous image if it is missing (an image prune may have removed it). A failed rollback faults
+  the instance with reason and code `rollback-failed`.
+- Start the new container only if the container was running before the `stop`; count no crash and acknowledge every
+  stop the job makes.
+- Docker test: build `gamewarden-fake-game:test-broken` with `HEALTHCHECK CMD false` (the adapter's `readyDelay`
+  setting overrides the image's delay, so a slow image would still become healthy). Assert the running container's
+  `Config.Image` is `…:test` and healthy (compare refs, never image IDs, which differ between Docker 28 and 29).
+  Guard-off checks in the report: the tests fail with the rollback removed, and with the contract check removed.
+- Contract label: the new image is checked like install's (M5-01). A missing label still counts as 1 until M5-06
+  switches every published image to labelled versions; M5-06 then makes the label required for install and update.
+- Updates go only forward: offer and accept an update only when the adapter's image version is newer than the
+  instance's by semver; an older or equal pinned version shows "adapter pins an older image" and no update.
+- Panel: the confirm modal shows the players online and says no announcement is sent; the overview keeps showing the
+  last `update-image` error (`rolled-back` and its cause) until the next successful update.
+
 ## Out of scope
 
 - A backup before the update (REQ-BK-002, `NEXT`).

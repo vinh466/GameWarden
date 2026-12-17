@@ -1,6 +1,6 @@
 # M5-05: Host runbooks and the MVP walk-through
 
-- **Milestone:** [M5](../plan.md) · **Depends on:** M5-02, M5-03, M5-04 · **Size:** M · **Risk:** low
+- **Milestone:** [M5](../plan.md) · **Depends on:** M5-02, M5-03, M5-04, M3-04 · **Size:** M · **Risk:** low
 - **Requirements:** REQ-OPS-001, REQ-OPS-002, REQ-LC-009, REQ-AD-006, REQ-QUAL-001
 - **Branch:** `docs/m5-05-runbooks`
 
@@ -47,6 +47,29 @@ to `docs/ops/install.md`).
 ## Done when
 
 - The runbooks are merged; the owner follows them in the milestone's Done when.
+
+## Preflight additions (2026-12-18)
+
+Decided by the orchestrator after a spec review against `deploy/` and the merged code; they override the Spec above
+where they differ. **Depends on** M3-04 as well (`docs/ops/agent-access.md` and the MCP watch).
+
+- move-world order (the standalone server holds 8211/udp, so creating first would get `port-conflict` or another port
+  and change the friends' address): disable the `gw-palworld-*` timers; `docker compose stop`; check the log for
+  `Palworld exited with code 0`; tar the `palworld-data` folder; `docker compose down` (never `-v`); only then create
+  the server on 8211 with the old `SERVER_PASSWORD` as `serverPassword` and the old settings.
+- Copy: check the labels of `gw-main-<instance>-data` (Core id `main`, the instance id), empty it
+  (`find /data -mindepth 1 -delete` in a throwaway container), then `cp -a` and `chown -R 1000:1000`.
+- Reboot test: Core starts the container again within seconds of boot, so read the exit codes from `details.exitCode`
+  of the `instance.recovered` activity, not from `docker inspect`.
+- Going back a Core version: a snapshot exists only if the new version ran migrations (`pre-<new version>-<UTC>.db`,
+  newest 5 kept) and the database is in WAL mode: stop Core, copy the snapshot over `core.db`, delete `core.db-wal`
+  and `core.db-shm`, keep owner `1000:1000` and mode 600, set the old `GW_IMAGE_VERSION`, then
+  `sudo docker compose -f /opt/gamewarden/compose.yaml up -d`.
+- `install.md`: the Docker drop-in is not a release asset: write it from inline text (`TimeoutStopSec=180`), run
+  `systemctl daemon-reload` first, and restart Docker only if `daemon.json` changed, after warning the friends (a
+  restart under the default 90 s stop timeout can kill the standalone server before it saves).
+- `update.md` gives the manual backup of the data volume to take before an image update (the automatic backup,
+  REQ-BK-002, is `NEXT`).
 
 ## Out of scope
 

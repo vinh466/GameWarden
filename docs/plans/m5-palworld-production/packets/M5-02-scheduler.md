@@ -60,6 +60,38 @@ an announcement when players are online; the Operator controls both from the pan
 
 - `pnpm check` and `pnpm test:docker` pass.
 
+## Preflight additions (2026-12-18)
+
+Decided by the orchestrator after a spec review against the merged code (M5-01 included); they override the Spec
+above where they differ.
+
+- No deadlock: the `update-check` job ends once it has queued the restart (the restart sits behind it in the same
+  serial queue). A restart queued by an update check ends with install's `build-id` step (reuse
+  `UPDATE_CHECK_TIMEOUT_SEC` and `installedBuildId`; a failure only warns).
+- No restart loop: store the `available` id that triggered a restart (new migration column). A later exit 10 for the
+  same id writes `instance.update-failed` and queues no restart until `available` changes.
+- A scheduled run is skipped when the state is not `running` or an exclusive job is queued or running: no job, no
+  activity, `next_run_at` moves on.
+- Missed runs: the missed-run rule applies only at Core start and skips a `restart` when `lastStartedAt` is after its
+  slot (recovery already started the server). A PUT never runs a slot that has already passed.
+- Shutdown: `scheduler.stop()` runs before `queues.close()`; `last_run_at` is written only after the command has
+  queued its work.
+- Time zone: `GW_TIME_ZONE` and the PUT's `timeZone` must pass `new Intl.DateTimeFormat('en', { timeZone })`
+  (otherwise a config error at start or `400 invalid`). Store and return the name exactly as given; the panel's select
+  always includes the stored value.
+- DST: tests pin croner 11.1.0 for 02:30 Europe/Berlin on 2027-03-28 and on 2027-10-31: exactly one run each day.
+  The lifecycle page records the times observed.
+- Announce window: a failed announce is logged and never fails the job. A `restart` job can be cancelled while it is
+  in its `announce` step (nothing stopped yet; update `cancelJob` and lifecycle §7). Waits use `ctx.clock` and the
+  job's signal. Each message is at most 200 characters (tested with Vietnamese text).
+- A restart queued by an update check waits up to the install timeout (60 min) for health, because Palworld downloads
+  the patch at start.
+- Default schedule rows are created at Core start for installed instances that have none. Tests run against the fake
+  game through a local adapter override with `commands` (the repository's adapters get `commands` in M5-06, after the
+  owner tags the images).
+- Guard-off checks in the report: with the skip rule removed, the "stopped server" test fails; with the stored
+  `available` id ignored, the loop test fails.
+
 ## Out of scope
 
 - Scheduled backups (REQ-BK-007, `NEXT`).
