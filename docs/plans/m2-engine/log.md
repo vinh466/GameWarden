@@ -102,3 +102,12 @@ follow-ups.
   orchestrator's real-Docker smoke (create, install, run, `docker kill` → crash restart, stop, purge) found one more
   bug the unit tests missed: an empty JSON body on an action answered 400. Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, four rounds (about 33 + 20 + 3 + 5 min).
+
+- **2026-12-17.** M2-10 done: the SSE helper (keepalive, `preClose`, 1 MiB cap, auth re-checked every 60 s), the events
+  stream (`hello` first, redacted bus events), the console service (a follower per container re-opened on start
+  events with a cursor, a redacted ring, resume by Docker timestamp with gap reads, `reset` when unknown or too far),
+  console input through a shared stdin handle (reopen once, then `409`), and the routes. Review (Claude, opus)
+  reproduced two blockers: lines arriving during a gap read were lost, and a failed reconnect while Docker was down
+  became an unhandled rejection that would crash Core. Both fixed; the orchestrator confirmed both new tests fail on the
+  old `console.ts`. The orchestrator's real-Core test: SIGTERM with an events stream and a console stream open → exit 0
+  in 73 ms. Worker: Claude Code (`sonnet`), two rounds (about 12 + 5 min).
