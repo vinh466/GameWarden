@@ -69,6 +69,8 @@ export function openSse(request: FastifyRequest, reply: FastifyReply, options: S
       frame += `event: ${message.event}\ndata: ${JSON.stringify(message.data)}\n\n`;
       raw.write(frame);
       if (raw.writableLength > MAX_BUFFERED_BYTES) {
+        // end() would wait for the client to read what is buffered; a client that never reads must lose the socket.
+        raw.destroy();
         stream.end();
         return false;
       }

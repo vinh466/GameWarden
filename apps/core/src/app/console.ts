@@ -9,6 +9,9 @@ export const INITIAL_TAIL = 1000;
 /** A resume gap longer than this is not replayed: the client starts over (`reset`). */
 export const GAP_LIMIT = 5000;
 const RETRY_MS = 1000;
+/** Same back-off as the reconciler's event stream; 60 s open resets it. */
+const RECONNECT_SECONDS = [1, 2, 5, 10, 30];
+const STABLE_MS = 60_000;
 
 /** A console line; `id` is Docker's timestamp text, with `~n` for the n-th repeat of the same timestamp. */
 export interface ConsoleEntry {
@@ -215,13 +218,17 @@ export function createConsole(ctx: AppContext, options: { ringSize?: number } = 
 
   async function writeLine(instanceId: string, line: string): Promise<void> {
     const state = consoleOf(instanceId);
+    let failed: Promise<unknown> | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const handle = await stdinOf(instanceId, state);
+        const opening = stdinOf(instanceId, state);
+        failed = opening;
+        const handle = await opening;
         await handle.write(line);
         return;
       } catch {
-        dropStdin(state);
+        // Concurrent writers share one handle: only the first to fail drops it.
+        if (state.stdin === failed) dropStdin(state);
       }
     }
     throw new AppError('not-running', 'The game is not accepting console input');
@@ -253,10 +260,15 @@ export function createConsole(ctx: AppContext, options: { ringSize?: number } = 
   }
 
   async function watchRuntime(): Promise<void> {
+    let attempt = 0;
     for (let first = true; !lifetime.signal.aborted; first = false) {
+      const stable = ctx.clock.setTimer(new Date(ctx.clock.now().getTime() + STABLE_MS), () => {
+        attempt = 0;
+      });
       try {
         const stream = ctx.runtime.events(lifetime.signal)[Symbol.asyncIterator]();
         let next = stream.next();
+        next.catch(() => undefined); // a failure here surfaces below; never unhandled while sync() waits
         if (!first) await sync();
         for (;;) {
           const result = await next;
@@ -267,7 +279,11 @@ export function createConsole(ctx: AppContext, options: { ringSize?: number } = 
       } catch (error) {
         if (!lifetime.signal.aborted) ctx.logger?.warn({ error: String(error) }, 'Console event stream failed');
       }
-      if (!lifetime.signal.aborted) await sleep(2000);
+      stable();
+      if (lifetime.signal.aborted) return;
+      const wait = RECONNECT_SECONDS[Math.min(attempt, RECONNECT_SECONDS.length - 1)] ?? 30;
+      attempt += 1;
+      await sleep(wait * 1000);
     }
   }
 
@@ -275,6 +291,7 @@ export function createConsole(ctx: AppContext, options: { ringSize?: number } = 
     const state = instances.get(instanceId);
     if (!state) return;
     instances.delete(instanceId);
+    state.running = false;
     state.follower?.abort();
     dropStdin(state);
     state.ring = [];
@@ -326,11 +343,13 @@ export function createConsole(ctx: AppContext, options: { ringSize?: number } = 
       return;
     }
     const wanted = parseId(lastEventId);
-    const first = state.ring[0] ? parseId(state.ring[0].id) : undefined;
+    // The ring shifts in place while the gap is read: send this snapshot (the buffer holds the lines that follow it).
+    const snapshot = state.ring.slice();
+    const first = snapshot[0] ? parseId(snapshot[0].id) : undefined;
     const last = state.newest;
     if (!wanted || !first || !last || compareId(wanted, last) > 0) {
       sub.send({ type: 'reset' });
-      sendAll(state.ring);
+      sendAll(snapshot);
       return;
     }
     if (compareId(wanted, first) < 0) {
@@ -338,11 +357,11 @@ export function createConsole(ctx: AppContext, options: { ringSize?: number } = 
       if (sub.closed) return;
       if (gap === undefined) sub.send({ type: 'reset' });
       else sendAll(gap);
-      sendAll(state.ring);
+      sendAll(snapshot);
       return;
     }
     sub.lastSent = wanted;
-    sendAll(state.ring);
+    sendAll(snapshot);
   }
 
   return {

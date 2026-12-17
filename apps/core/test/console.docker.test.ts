@@ -145,10 +145,12 @@ describe('console against real Docker', () => {
     await until('eight more lines', () =>
       reference.entries().filter((e) => e.text.includes('World saved')).length >= 5 ? true : undefined,
     );
-    await sleep(300);
 
     const resumed = watch(lastSeen);
     await until('the resumed state', () => resumed.messages.find((m) => m.type === 'state'));
+    await until('the resumed stream to catch up', () =>
+      resumed.entries().at(-1)?.id === reference.entries().at(-1)?.id ? true : undefined,
+    );
     const all = reference.entries();
     const after = all.slice(all.findIndex((entry) => entry.id === lastSeen) + 1);
     expect(after.length).toBeGreaterThan(RING); // more than the ring holds: the rest came from Docker's log

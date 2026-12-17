@@ -90,6 +90,18 @@ describe('instance console API', () => {
     await resumed.waitFor((frame) => frame.event === 'line' && (frame.data as { text: string }).text === 'fourth');
   });
 
+  it('POST then GET: the line sent and the reply of the game travel the real routes', async () => {
+    const id = await createInstance('fake-game', 'fake-one', true);
+    const reader = await openStream(`${base}/api/v1/instances/${id}/console`, cookie());
+    readers.push(reader);
+    await reader.waitFor((frame) => frame.event === 'state');
+    expect((await post(id, { line: 'save' })).statusCode).toBe(204);
+    expect(harness.runtime.stdinWrites(id)).toEqual(['save']);
+    harness.runtime.pushLog(id, "Saving world 'world' (command)");
+    const frame = await reader.waitFor((f) => f.event === 'line');
+    expect(frame.data).toMatchObject({ text: "Saving world 'world' (command)" });
+  });
+
   it('404 for an unknown instance before any stream; 401 without credentials', async () => {
     const missing = await fetch(`${base}/api/v1/instances/nope/console`, { headers: cookie() });
     expect(missing.status).toBe(404);

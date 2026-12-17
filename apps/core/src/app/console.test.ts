@@ -104,6 +104,61 @@ describe('console service', () => {
     expect(new Set(ids(messages)).size).toBe(16);
   });
 
+  it('resume: lines pushed while the gap is being read cause no gap and no duplicate', async () => {
+    await boot(5);
+    await push(15);
+    // Hold the gap read (the only non-follow logs call) until three more lines have entered the ring.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const original = h.runtime.logs.bind(h.runtime);
+    h.runtime.logs = (instanceId, opts) => {
+      if (opts.follow) return original(instanceId, opts);
+      return (async function* () {
+        await gate;
+        yield* original(instanceId, opts);
+      })();
+    };
+    const messages: ConsoleMessage[] = [];
+    core.console.subscribe(ID, '2026-01-01T00:00:00.004000000Z', (message) => messages.push(message));
+    await push(3, 15);
+    release();
+    await flush();
+    expect(texts(messages)).toEqual(Array.from({ length: 14 }, (_, i) => `line ${i + 4}`));
+    expect(new Set(ids(messages)).size).toBe(14);
+  });
+
+  it('an event stream that fails while the reconnect sync fails is not an unhandled rejection; it retries', async () => {
+    await boot();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const opened = () => h.runtime.calls.filter((call) => call.method === 'events').length;
+      const before = opened();
+      const list = h.runtime.list.bind(h.runtime);
+      h.runtime.list = () => Promise.reject(new Error('docker is down'));
+      h.runtime.endEvents(new Error('socket closed'));
+      await flush();
+      h.clock.advance(1000); // reconnect: events() opens, sync() fails
+      await flush();
+      expect(opened()).toBe(before + 1);
+      h.clock.advance(2000); // back-off grew
+      await flush();
+      expect(opened()).toBe(before + 2);
+      h.runtime.list = list;
+      h.clock.advance(5000);
+      await flush();
+      expect(opened()).toBe(before + 3);
+      await push(1);
+      expect(texts(await connect())).toEqual(['line 0']);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
   it('resume: an unknown (newer) or malformed id sends reset, then the ring', async () => {
     await boot();
     await push(3);
