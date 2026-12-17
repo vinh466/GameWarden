@@ -7,6 +7,7 @@ import { logout, requireSignedIn } from '../api/auth.ts';
 import { useLiveEvents } from '../api/events.ts';
 import { ConnectionBanner } from '../components/ConnectionBanner.tsx';
 import { LanguageSwitch } from '../components/LanguageSwitch.tsx';
+import { Toaster } from '../components/Toaster.tsx';
 import { errorText, useT } from '../i18n/index.ts';
 
 function AppLayout() {
@@ -27,66 +28,68 @@ function AppLayout() {
   });
 
   return (
-    <AppShell
-      header={{ height: 56 }}
-      navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !opened } }}
-      padding="md"
-    >
-      <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between">
-          <Group gap="sm">
-            <Burger
-              opened={opened}
-              onClick={() => setOpened((value) => !value)}
-              hiddenFrom="sm"
-              size="sm"
-              aria-expanded={opened}
-              aria-label={t('nav.toggle')}
-            />
-            <Text fw={700}>{t('app.name')}</Text>
+    <Toaster>
+      <AppShell
+        header={{ height: 56 }}
+        navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !opened } }}
+        padding="md"
+      >
+        <AppShell.Header>
+          <Group h="100%" px="md" justify="space-between">
+            <Group gap="sm">
+              <Burger
+                opened={opened}
+                onClick={() => setOpened((value) => !value)}
+                hiddenFrom="sm"
+                size="sm"
+                aria-expanded={opened}
+                aria-label={t('nav.toggle')}
+              />
+              <Text fw={700}>{t('app.name')}</Text>
+            </Group>
+            <Group gap="sm">
+              <LanguageSwitch />
+              <Button variant="subtle" size="compact-sm" loading={signOut.isPending} onClick={() => signOut.mutate()}>
+                {t('auth.signOut')}
+              </Button>
+            </Group>
           </Group>
-          <Group gap="sm">
-            <LanguageSwitch />
-            <Button variant="subtle" size="compact-sm" loading={signOut.isPending} onClick={() => signOut.mutate()}>
-              {t('auth.signOut')}
-            </Button>
-          </Group>
-        </Group>
-      </AppShell.Header>
-      <AppShell.Navbar p="md">
-        <NavLink component={Link} to="/" label={t('nav.dashboard')} active={pathname === '/'} onClick={close} />
-        <NavLink
-          component={Link}
-          to="/jobs"
-          label={t('nav.jobs')}
-          active={pathname.startsWith('/jobs')}
-          onClick={close}
-        />
-        <NavLink
-          component={Link}
-          to="/activity"
-          label={t('nav.activity')}
-          active={pathname.startsWith('/activity')}
-          onClick={close}
-        />
-        <NavLink
-          component={Link}
-          to="/settings"
-          label={t('nav.settings')}
-          active={pathname.startsWith('/settings')}
-          onClick={close}
-        />
-      </AppShell.Navbar>
-      <AppShell.Main>
-        <ConnectionBanner visible={connectionLost} />
-        {signOut.error !== null ? (
-          <Alert color="red" mb="md">
-            {errorText(t, signOut.error)}
-          </Alert>
-        ) : null}
-        <Outlet />
-      </AppShell.Main>
-    </AppShell>
+        </AppShell.Header>
+        <AppShell.Navbar p="md">
+          <NavLink component={Link} to="/" label={t('nav.dashboard')} active={pathname === '/'} onClick={close} />
+          <NavLink
+            component={Link}
+            to="/jobs"
+            label={t('nav.jobs')}
+            active={pathname.startsWith('/jobs')}
+            onClick={close}
+          />
+          <NavLink
+            component={Link}
+            to="/activity"
+            label={t('nav.activity')}
+            active={pathname.startsWith('/activity')}
+            onClick={close}
+          />
+          <NavLink
+            component={Link}
+            to="/settings"
+            label={t('nav.settings')}
+            active={pathname.startsWith('/settings')}
+            onClick={close}
+          />
+        </AppShell.Navbar>
+        <AppShell.Main>
+          <ConnectionBanner visible={connectionLost} />
+          {signOut.error !== null ? (
+            <Alert color="red" mb="md">
+              {errorText(t, signOut.error)}
+            </Alert>
+          ) : null}
+          <Outlet />
+        </AppShell.Main>
+      </AppShell>
+    </Toaster>
   );
 }
 
