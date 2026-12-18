@@ -94,3 +94,12 @@ follow-ups.
   enabled with announcements. A Docker test installs the published fake-game `0.2.0` image through the built-in
   adapter. Review by the orchestrator (risk medium, small): no finding; guard-off: the missing-label refusal turned
   off fails three tests. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, one round (19 min). Trace: issue #74.
+
+- **2026-12-18.** `v0.5.0` released by the orchestrator on the owner's request ("tag v0.5.0 luôn đi"): tag on `main`
+  at `412c444`, `core-release.yml` passed, image `ghcr.io/vinh466/gamewarden/core:0.5.0` and the release with its
+  seven deploy files (checksums verified on download). Data contract: Clean start. Installed the same day as a prod
+  stack on the owner's LAN host 192.168.20.3 (not the Palworld host) without sudo: `~/gamewarden`, an override that
+  mounts an empty folder instead of `/etc/systemd/system/docker.service.d`, panel on the LAN address only, a 12g
+  default memory limit to protect the host's other projects. Healthy; a fake-game smoke test over the API and MCP
+  passed (running in 16 s, clean delete); the doctor's `live-restore` and `docker-stop-timeout` fail until someone with
+  sudo applies install.md §1a–1b. Owner testing: issue #86.
