@@ -125,7 +125,8 @@ export function eventComment(e: TraceEvent): string {
     case 'verify': {
       head = e.result === 'pass' ? 'Verify passed' : 'Verify failed';
       const t = e.tests;
-      if (t) facts = [t.unit && `${t.unit} unit`, t.docker && `${t.docker} Docker`, t.e2e && `${t.e2e} e2e`].filter(Boolean) as string[];
+      if (t && !e.title)
+        facts = [t.unit && `${t.unit} unit`, t.docker && `${t.docker} Docker`, t.e2e && `${t.e2e} e2e`].filter(Boolean) as string[];
       break;
     }
     case 'review':
@@ -157,7 +158,8 @@ export function eventComment(e: TraceEvent): string {
     default:
       head = 'Note';
   }
-  const title = e.title && e.kind !== 'check' ? ` — ${e.title}` : '';
+  const redundant = e.kind === 'check' || (e.kind === 'dispatch' && e.title === e.packet);
+  const title = e.title && !redundant ? ` — ${e.title}` : '';
   const meta = [`\`${time(e.ts)}\``, ...facts].join(' · ');
   return [`### ${ICON[e.kind] ?? '•'} ${head}${title}`, meta, e.body ? `\n${e.body.trim()}` : '', `\n<!-- trace:${e.id} -->`]
     .filter((x) => x !== '')
