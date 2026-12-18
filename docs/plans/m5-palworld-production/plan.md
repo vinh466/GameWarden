@@ -25,7 +25,7 @@ REQ-IMG-002, REQ-IMG-006, REQ-QUAL-001.
 | [M5-03](packets/M5-03-image-update.md) | Image update with rollback | M5-01, M4-05 | M | done (2026-12-18) |
 | [M5-04](packets/M5-04-dev-stack-guards.md) | Dev stack guards: Core id, orphans, memory limit, auto-stop | M2-11, M4-05 | M | done (2026-12-18) |
 | [M5-05](packets/M5-05-runbooks.md) | Host runbooks and the MVP walk-through | M5-02, M5-03, M5-04, M3-04 | M | done (2026-12-18) |
-| [M5-06](packets/M5-06-adapters-0-2-0.md) | Adapters on the labelled images; label required | M5-01, M5-03, owner's image tags | S | not started |
+| [M5-06](packets/M5-06-adapters-0-2-0.md) | Adapters on the labelled images; label required | M5-01, M5-03, owner's image tags | S | done (2026-12-18) |
 
 M5-01 can start right after M2; M5-04 after M4-05. M5-02 and M5-03 in parallel after M5-01 and M4-05. M5-06 waits for
 the owner to tag the `0.2.0` images.

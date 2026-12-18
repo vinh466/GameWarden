@@ -82,3 +82,15 @@ follow-ups.
   backup units deleted then enabled, a restore that could empty the volume with an unset variable, the missing
   pointer in `deploy/README.md`), fixed in round 2; the orchestrator tested the world-id command on sample archives.
   Worker: Claude Code `sonnet`, two rounds (about 11 + 4 min; round 2 resumed after an authentication error).
+
+- **2026-12-18.** Images released by the orchestrator on the owner's request: `images/palworld/v0.2.0` and
+  `images/fake-game/v0.2.0` from `main` at `4007b91`. Both release workflows passed; the published images read
+  anonymously and carry `io.github.vinh466.gamewarden.contract=1` and version `0.2.0`; the GitHub Releases state
+  "Update in place" and that Palworld 0.2.0 was not walked through with a real server (owner checklist: issue #76).
+- **2026-12-18.** M5-06 done: both adapters pin the `0.2.0` images and declare `commands` (`gw-update-check`,
+  `gw-players`, `gw-announce`); Core refuses an image without the contract label, at install and in the image update's
+  `check-contract`, before anything stops. With the commands, Core start adds an enabled `update-check` row to an
+  existing Palworld server; its existing restart row stays disabled until the owner enables it; new installs get it
+  enabled with announcements. A Docker test installs the published fake-game `0.2.0` image through the built-in
+  adapter. Review by the orchestrator (risk medium, small): no finding; guard-off: the missing-label refusal turned
+  off fails three tests. Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, one round (19 min). Trace: issue #74.
