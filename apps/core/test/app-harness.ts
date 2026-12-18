@@ -9,9 +9,11 @@ import { createCommands } from '../src/app/commands.ts';
 import { attachConverge } from '../src/app/converge.ts';
 import { createContext, type AppContext } from '../src/app/context.ts';
 import { EventBus } from '../src/app/events.ts';
+import { CONTRACT_LABEL } from '../src/app/jobs/install.ts';
 import { JobRunner } from '../src/app/jobs/runner.ts';
 import type { ActivityEntry, HostPortProbe, InstanceRecord } from '../src/app/ports.ts';
 import { InstanceQueues } from '../src/app/queue.ts';
+import { imageRefOf } from '../src/app/spec.ts';
 import { loadAdapters } from '../src/infra/adapters.ts';
 import { openDb } from '../src/infra/db/db.ts';
 import { migrateToLatest } from '../src/infra/db/migrate.ts';
@@ -58,6 +60,9 @@ export async function createHarness(): Promise<Harness> {
   await migrateToLatest(db);
   const clock = new FakeClock(START);
   const runtime = new FakeRuntime(clock);
+  for (const adapter of loaded.adapters.values()) {
+    runtime.setImageLabels(imageRefOf(adapter), { [CONTRACT_LABEL]: '1' });
+  }
   const bus = new EventBus();
   const events: CoreEvent[] = [];
   bus.subscribe((event) => events.push(event));
@@ -130,7 +135,7 @@ export async function createHarness(): Promise<Harness> {
         id: 'plain-one',
         name: 'plain-one',
         adapterId: 'fake-game',
-        imageRef: 'ghcr.io/vinh466/gamewarden/fake-game:0.1.0',
+        imageRef: 'ghcr.io/vinh466/gamewarden/fake-game:0.2.0',
         desired: 'stopped',
         state: 'not-installed',
         flags: [],

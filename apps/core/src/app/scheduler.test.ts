@@ -173,6 +173,7 @@ describe('default schedules', () => {
   });
 
   it('creates neither row when the adapter has no recommendation and no update-check command', async () => {
+    withFakeGame({ commands: undefined });
     await insertRunningWithoutDefaults();
     await h.core.start();
     expect(await h.core.ctx.schedules.list('plain-one')).toEqual([]);
@@ -197,24 +198,62 @@ describe('default schedules', () => {
     });
   });
 
-  it('the Palworld adapter without commands gets a disabled restart row (never silently restarts at 05:00)', async () => {
+  it('the Palworld adapter with commands gets enabled restart and update-check rows', async () => {
     const palworld = h.core.ctx.adapters.get('palworld');
-    expect(palworld?.commands).toBeUndefined();
+    expect(palworld?.commands).toEqual({
+      updateCheck: ['gw-update-check'],
+      players: ['gw-players'],
+      announce: ['gw-announce'],
+    });
     await insertRunningWithoutDefaults({
       id: 'pal-one',
       name: 'pal-one',
       adapterId: 'palworld',
-      imageRef: 'ghcr.io/vinh466/gamewarden/palworld:0.1.0',
+      imageRef: 'ghcr.io/vinh466/gamewarden/palworld:0.2.0',
       ports: [{ name: 'game', host: 8211, container: 8211, protocol: 'udp' }],
     });
     await h.core.start();
     const rows = await h.core.ctx.schedules.list('pal-one');
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
+    expect(rows.map((row) => row.kind).sort()).toEqual(['restart', 'update-check']);
+    expect(rows.find((row) => row.kind === 'restart')).toMatchObject({
+      enabled: true,
+      timeOfDay: '05:00',
+    });
+    expect(rows.find((row) => row.kind === 'update-check')).toMatchObject({
+      enabled: true,
+      intervalMinutes: 60,
+    });
+  });
+
+  it('an existing disabled Palworld restart row stays disabled while Core start adds the update-check row', async () => {
+    await insertRunningWithoutDefaults({
+      id: 'pal-one',
+      name: 'pal-one',
+      adapterId: 'palworld',
+      imageRef: 'ghcr.io/vinh466/gamewarden/palworld:0.2.0',
+      ports: [{ name: 'game', host: 8211, container: 8211, protocol: 'udp' }],
+    });
+    await upsertSchedule({
+      instanceId: 'pal-one',
       kind: 'restart',
       enabled: false,
       timeOfDay: '05:00',
+      intervalMinutes: null,
       nextRunAt: null,
+      lastRunAt: null,
+    });
+    await h.core.start();
+    const rows = await h.core.ctx.schedules.list('pal-one');
+    expect(rows.map((row) => row.kind).sort()).toEqual(['restart', 'update-check']);
+    expect(rows.find((row) => row.kind === 'restart')).toMatchObject({
+      enabled: false,
+      timeOfDay: '05:00',
+      nextRunAt: null,
+      lastRunAt: null,
+    });
+    expect(rows.find((row) => row.kind === 'update-check')).toMatchObject({
+      enabled: true,
+      intervalMinutes: 60,
     });
   });
 

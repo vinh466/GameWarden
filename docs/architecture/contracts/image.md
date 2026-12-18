@@ -31,7 +31,7 @@ What every GameWarden game image does, so Core can run any of them the same way
 | 7 | Report readiness with a Docker `HEALTHCHECK`: healthy means players can join. | `palworld-healthcheck` |
 | 8 | Never expose game admin ports (REST, RCON) outside the container's network. | README |
 | 9 | Carry the OCI labels and `io.github.vinh466.gamewarden.game.tested-build`. | [versioning](../../guides/versioning-and-release.md#image-metadata) |
-| 10 | Carry the contract label `io.github.vinh466.gamewarden.contract=1`. Core refuses an image whose major contract version it does not know; an image without the label counts as version 1 until M5 ships. | `LABEL io.github.vinh466.gamewarden.contract="1"` |
+| 10 | Carry the contract label `io.github.vinh466.gamewarden.contract=1`. Core refuses an image without the label or whose major contract version it does not know. | `LABEL io.github.vinh466.gamewarden.contract="1"` |
 | 11 | Provide `gw-update-check`, `gw-players` and `gw-announce` on `PATH`, run as the image's user, each finishing within 180 s. Core runs them with `exec`, so it never needs the game's admin password. | `images/palworld/gw-*` |
 
 ### Commands
@@ -48,8 +48,9 @@ Each command finishes within 180 s; the Palworld commands bound themselves with 
 
 ## Core's side
 
-- Checks the contract label after the pull and before creating a container; a contract label whose major version is not
-  1 makes the install or image update job fail with code `image-contract` and a message naming the label value.
+- Checks the contract label after the pull and before creating a container; a missing label, or one whose major
+  version is not 1, makes the install or image update job fail with code `image-contract` and a message naming the
+  label value (or saying it is missing).
 - Creates the container with the adapter's stop timeout as `StopTimeout`, restart policy `no`, a memory limit when the
   adapter or the Operator sets one, and the labels of the [overview](../overview.md#data-root).
 - Stops by `docker stop` only; kills only after the stop timeout.

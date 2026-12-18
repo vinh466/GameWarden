@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { createCore, type Core } from '../src/app/core.ts';
+import { CONTRACT_LABEL } from '../src/app/jobs/install.ts';
+import { imageRefOf } from '../src/app/spec.ts';
 import { runStartup } from '../src/app/startup.ts';
 import type { ActivityStore, InstanceRecord, InstanceStore, JobStore } from '../src/app/ports.ts';
 import { openDb } from '../src/infra/db/db.ts';
@@ -40,6 +42,9 @@ export async function createCoreHarness(): Promise<CoreHarness> {
   await migrateToLatest(db);
   const clock = new FakeClock(START);
   const runtime = new FakeRuntime(clock);
+  for (const adapter of adapters.values()) {
+    runtime.setImageLabels(imageRefOf(adapter), { [CONTRACT_LABEL]: '1' });
+  }
   const instances = createInstanceStore(db, clock);
   const jobs = createJobStore(db);
   const activity = createActivityStore(db);
@@ -86,7 +91,7 @@ export async function createCoreHarness(): Promise<CoreHarness> {
         id: INSTANCE_ID,
         name: INSTANCE_ID,
         adapterId: 'fake-game',
-        imageRef: 'ghcr.io/vinh466/gamewarden/fake-game:0.1.0',
+        imageRef: 'ghcr.io/vinh466/gamewarden/fake-game:0.2.0',
         desired: 'running',
         state: 'stopped',
         flags: [],

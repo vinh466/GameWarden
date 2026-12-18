@@ -41,6 +41,7 @@ const jobOf = async (jobId: string) => {
 };
 
 async function installed(opts: { running: boolean }): Promise<void> {
+  pinAdapterImage('0.1.0');
   h.runtime.setImageLabels(OLD, { [CONTRACT_LABEL]: '1' });
   h.runtime.setImageLabels(NEW, { [CONTRACT_LABEL]: '1' });
   await h.commands.create({ name: 'fake-one', adapterId: 'fake-game', startAfterInstall: opts.running }, 'operator');
@@ -103,6 +104,20 @@ describe('update-image', () => {
     const { jobId } = await h.commands.updateImage('fake-one', 'operator');
     await h.drive();
     expect(await jobOf(jobId)).toMatchObject({ state: 'failed', errorCode: 'image-contract', step: 'check-contract' });
+    expect(callsOf('stop')).toHaveLength(stopsBefore);
+    expect(await container()).toMatchObject({ image: OLD, info: { status: 'running' } });
+    expect((await instanceOf()).imageRef).toBe(OLD);
+  });
+
+  it('U3b: a missing contract label fails before anything stops', async () => {
+    await installed({ running: true });
+    h.runtime.setImageLabels(NEW, {});
+    const stopsBefore = callsOf('stop').length;
+    const { jobId } = await h.commands.updateImage('fake-one', 'operator');
+    await h.drive();
+    const job = await jobOf(jobId);
+    expect(job).toMatchObject({ state: 'failed', errorCode: 'image-contract', step: 'check-contract' });
+    expect(job.errorMessage).toContain(`missing contract label ${CONTRACT_LABEL}`);
     expect(callsOf('stop')).toHaveLength(stopsBefore);
     expect(await container()).toMatchObject({ image: OLD, info: { status: 'running' } });
     expect((await instanceOf()).imageRef).toBe(OLD);

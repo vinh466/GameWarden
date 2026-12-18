@@ -51,7 +51,7 @@ the endpoints, rules and behaviour, and links to them.
 | `not-cancellable` | 409 | Job is finished, or is a running job not cancellable: `install`; `update-image` only in its `pull`, `check-contract` and `wait-healthy` steps; `restart` only in its `announce` step |
 | `no-image-update` | 409 | `update-image` when the adapter pins no newer image than the instance runs (equal, older, or another repository); `details.image`, `details.adapterImage` |
 | `port-conflict`, `name-taken`, `not-installed`, `already-installed`, `not-running`, `setup-done` | 409 | [Lifecycle §5](../lifecycle.md#5-commands) |
-| `image-contract` | — | Job `errorCode` only, never an HTTP response: install or image update pulled an image whose contract label major version is not 1 |
+| `image-contract` | — | Job `errorCode` only, never an HTTP response: install or image update pulled an image without the contract label or whose major version is not 1 |
 | `rolled-back`, `rollback-failed` | — | Job `errorCode` only: an image update failed after the old container stopped and the old image is back (`rolled-back`, the message carries the cause), or putting it back failed too (`rollback-failed`; the instance is faulted with that reason) |
 | `payload-too-large` | 413 | Request body exceeds the size limit |
 | `unsupported-media-type` | 415 | Request body content type is not supported (JSON only) |

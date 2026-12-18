@@ -172,7 +172,7 @@ export function updateImagePlan(
     run: async (step) => {
       const labels = await runtimeCall(step.signal, ctx.runtime.imageLabels(newImage));
       checkImageContract(newImage, labels);
-      step.log(`image contract ${labels?.[CONTRACT_LABEL] ?? '1 (no label)'} accepted`);
+      step.log(`image contract ${labels?.[CONTRACT_LABEL] ?? ''} accepted`);
     },
   };
 

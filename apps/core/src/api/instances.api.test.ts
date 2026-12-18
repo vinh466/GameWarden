@@ -64,7 +64,7 @@ describe('instances API', () => {
       flags: [],
       activeJob: { id: body.jobId, kind: 'install' },
       ports: [{ name: 'game', host: 27900, container: 27900, protocol: 'udp' }],
-      image: 'ghcr.io/vinh466/gamewarden/fake-game:0.1.0',
+      image: 'ghcr.io/vinh466/gamewarden/fake-game:0.2.0',
     });
     expect(harness.runtime.calls).toEqual([]);
 

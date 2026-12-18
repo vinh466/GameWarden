@@ -99,7 +99,7 @@ describe('commands: create', () => {
     expect(instance).toMatchObject({
       id: 'pal-one',
       desired: 'stopped',
-      imageRef: 'ghcr.io/vinh466/gamewarden/palworld:0.1.0',
+      imageRef: 'ghcr.io/vinh466/gamewarden/palworld:0.2.0',
       settings: { maxPlayers: 4, serverName: 'GameWarden Palworld', backupSaveData: true },
     });
     const job = await h.ctx.jobs.get(jobId);

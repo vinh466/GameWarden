@@ -18,10 +18,15 @@ const LOG_TAIL_LINES = 50;
 export const CONTRACT_LABEL = 'io.github.vinh466.gamewarden.contract';
 const CONTRACT_MAJOR = 1;
 
-/** Refuses an image whose contract label names a major version other than 1; a missing label counts as 1. */
+/** Refuses an image without a contract label, or whose major contract version is not 1. */
 export function checkImageContract(image: string, labels: Record<string, string> | null): void {
   const value = labels?.[CONTRACT_LABEL];
-  if (value === undefined) return;
+  if (value === undefined) {
+    throw new AppError(
+      'image-contract',
+      `Image ${image} is missing contract label ${CONTRACT_LABEL}; this Core requires major version ${CONTRACT_MAJOR}`,
+    );
+  }
   const match = /^(\d+)(?:\.\d+)*$/.exec(value.trim());
   if (match && Number(match[1]) === CONTRACT_MAJOR) return;
   throw new AppError(
@@ -178,7 +183,7 @@ export function installPlan(
       if (!instance) throw new AppError('not-found', `No instance "${instanceId}"`);
       const labels = await runtimeCall(step.signal, ctx.runtime.imageLabels(instance.imageRef));
       checkImageContract(instance.imageRef, labels);
-      step.log(`image contract ${labels?.[CONTRACT_LABEL] ?? '1 (no label)'} accepted`);
+      step.log(`image contract ${labels?.[CONTRACT_LABEL] ?? ''} accepted`);
     },
   };
 

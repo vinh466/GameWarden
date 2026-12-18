@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 const CONTRACT_LABEL = 'io.github.vinh466.gamewarden.contract';
-const FAKE_IMAGE = 'ghcr.io/vinh466/gamewarden/fake-game:0.1.0';
+const FAKE_IMAGE = 'ghcr.io/vinh466/gamewarden/fake-game:0.2.0';
 
 function withUpdateCheck(h: Harness): void {
   const base = h.ctx.adapters.get('fake-game');
@@ -33,9 +33,17 @@ const instanceOf = async (id: string) => {
 };
 
 describe('image contract label', () => {
-  it('accepts a missing label, 1 and 1.x; refuses another major and names the value', () => {
-    expect(() => checkImageContract(FAKE_IMAGE, null)).not.toThrow();
-    expect(() => checkImageContract(FAKE_IMAGE, {})).not.toThrow();
+  it('accepts 1 and 1.x; refuses a missing label and another major and names the value', () => {
+    for (const labels of [null, {}]) {
+      expect(() => checkImageContract(FAKE_IMAGE, labels)).toThrow(
+        new RegExp(`missing contract label ${CONTRACT_LABEL}`),
+      );
+      try {
+        checkImageContract(FAKE_IMAGE, labels);
+      } catch (error) {
+        expect(error).toMatchObject({ code: 'image-contract' });
+      }
+    }
     expect(() => checkImageContract(FAKE_IMAGE, { [CONTRACT_LABEL]: '1' })).not.toThrow();
     expect(() => checkImageContract(FAKE_IMAGE, { [CONTRACT_LABEL]: '1.4' })).not.toThrow();
     expect(() => checkImageContract(FAKE_IMAGE, { [CONTRACT_LABEL]: '01' })).not.toThrow();
@@ -69,6 +77,17 @@ describe('image contract label', () => {
     expect(job?.errorMessage).toContain(`contract label ${CONTRACT_LABEL}="2"`);
     expect(h.runtime.calls.filter((call) => call.method === 'ensure' && call.args[0] === 'fake-two')).toHaveLength(0);
     expect(await h.ctx.instances.get('fake-two')).toMatchObject({ installedAt: null, state: 'not-installed' });
+  });
+
+  it('install refuses an image without the contract label before creating a container', async () => {
+    h.runtime.setImageLabels(FAKE_IMAGE, {});
+    const { jobId } = await h.commands.create({ name: 'fake-one', adapterId: 'fake-game' }, 'operator');
+    await h.drive();
+    const job = await h.ctx.jobs.get(jobId);
+    expect(job).toMatchObject({ state: 'failed', errorCode: 'image-contract', attempt: 1 });
+    expect(job?.errorMessage).toContain(`missing contract label ${CONTRACT_LABEL}`);
+    expect(h.runtime.calls.filter((call) => call.method === 'ensure' && call.args[0] === 'fake-one')).toHaveLength(0);
+    expect(await h.ctx.instances.get('fake-one')).toMatchObject({ installedAt: null, state: 'not-installed' });
   });
 });
 
@@ -156,6 +175,11 @@ describe('install build-id', () => {
   });
 
   it('skips the update check when the adapter has no commands', async () => {
+    const base = h.ctx.adapters.get('fake-game');
+    if (!base) throw new Error('fake-game adapter missing');
+    const entries: Array<[string, AdapterManifest]> = [...h.ctx.adapters];
+    entries.push(['fake-game', { ...base, commands: undefined }]);
+    h.ctx.adapters = new Map(entries);
     await h.commands.create({ name: 'fake-one', adapterId: 'fake-game' }, 'operator');
     await h.drive();
     expect(h.runtime.calls.filter((call) => call.method === 'exec')).toHaveLength(0);
