@@ -140,3 +140,12 @@ test('lastActivity names the last tool call relative to the worktree', () => {
   );
   assert.deepEqual(act, { text: 'bash pnpm check', at: 5 });
 });
+
+test('no repeated facts: verify with a title, dispatch titled with the packet id', () => {
+  const v = eventComment(ev('M5-06', 'verify', { result: 'pass', title: '661 unit · 38 Docker', tests: { unit: 661, docker: 38 } }));
+  assert.equal(v.split('661 unit').length - 1, 1);
+  const d = eventComment(ev('M5-06', 'dispatch', { round: 1, worker: 'opencode', title: 'M5-06' }));
+  assert.match(d.split('\n')[0] ?? '', /^### 🚀 Round 1 · dispatched$/);
+  const f = eventComment(ev('M5-06', 'dispatch', { round: 2, worker: 'opencode', title: 'M5-06-fix1' }));
+  assert.match(f.split('\n')[0] ?? '', /dispatched — M5-06-fix1$/);
+});
