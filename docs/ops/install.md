@@ -110,6 +110,12 @@ In the editor, check and set:
 | `GW_DEFAULT_MEMORY_LIMIT` | Empty, unless the standalone `compose.yaml` has `mem_limit`: then the same value (such as `12g`) so the new server is capped the same way. The create form has no memory field |
 | `GW_CORE_ID` | Leave `main`: it labels everything this Core creates, and cannot change later (Core refuses another id for a used data folder) |
 
+**Firewall.** Core runs with `network_mode: host`, so a host firewall applies to the panel port; Docker-published game
+ports bypass `ufw`. With `ufw` active (`sudo ufw status`), allow the panel from the network you use, for example
+`sudo ufw allow from 192.168.20.0/24 to any port 8380 proto tcp comment 'GameWarden panel'` (a VPN range likewise).
+Check from another machine: `curl http://<GW_BIND address>:8380/api/v1/health`. Game ports need no rule, and stay
+reachable from anywhere that reaches the host whatever `ufw` says (found on the first install, 2026-12-18).
+
 Plain HTTP: the session cookie goes to any HTTP service on the same address
 ([configuration](../architecture/configuration.md#limits)); keep the panel on a VPN or the LAN.
 
