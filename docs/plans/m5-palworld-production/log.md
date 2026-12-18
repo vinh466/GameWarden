@@ -70,3 +70,15 @@ follow-ups.
   defaults, PUT for a missing command), fixed in round 2; the re-review found Docker-down-at-start failing Core start,
   fixed by the orchestrator with a guard-off check. Browser run of the Schedules tab against a real Core: 16 checks.
   Worker: opencode `gw-worker`, `deepseek-v4.1-flash`, two rounds (about 40 + 26 min).
+
+- **2026-12-18.** M5-05 done: host runbooks in `docs/ops/` (install, update with a manual backup and a guarded
+  restore, move-world, reboot test, MVP walk-through with the five Done-when rows and the MVP requirements marked
+  prod, dev or CI), `deploy/README.md` points to them. Every fact was checked against the merged code; what the
+  repository cannot confirm (release asset URL, the standalone server's exact settings, host details) is written as
+  a check the owner runs. Palworld's restart schedule stays disabled until M5-06 gives the adapter `players` and
+  `announce`; Done-when line 4 and REQ-BK-004 need M5-06 and the 0.2.0 image. Review (Claude fact-check, packet risk
+  low raised to a Claude worker because the owner runs these on the production world): the move order is safe and
+  every name matched; five should-fix (an empty world id from the grep, oneshot units never shown as `running`,
+  backup units deleted then enabled, a restore that could empty the volume with an unset variable, the missing
+  pointer in `deploy/README.md`), fixed in round 2; the orchestrator tested the world-id command on sample archives.
+  Worker: Claude Code `sonnet`, two rounds (about 11 + 4 min; round 2 resumed after an authentication error).
