@@ -49,3 +49,10 @@ redesigning the same area; they are not copied here.
   prompt-injection text per call). Mask or allow-list derived values at the edge where they leave the trusted side
   (keep only known labels), and store only validated vocabulary from callers. Evidence:
   [M3 log](plans/m3-agent-access/log.md).
+
+- **2026-12-18. Judge a packet's risk by what it can break on the live host, not by its size.** M5-05 was declared
+  risk low because it is documentation; the fact-check review found a restore command that could empty the world's
+  volume through an unset variable, and a world-id check that compared against an empty string. M5-02 (medium) would
+  have given the friends' server an enabled 05:00 restart without warning, colliding with the host's own timer. Both
+  were caught because the orchestrator raised them to a Claude worker or reviewer with the instruction to check every
+  fact against the code and to probe. Evidence: [M5 log](plans/m5-palworld-production/log.md).
