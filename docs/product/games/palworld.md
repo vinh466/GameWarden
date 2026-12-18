@@ -133,8 +133,12 @@ repository), then checked on the **Linux** server in a container by spike S6 on 
 
 - **Fact:** The server ships Sentry (`Pal/Plugins/Sentry/.../crashpad_handler`, started as a separate process) and
   sends a report to `o1291919.ingest.us.sentry.io` when it exits, also after a clean shutdown, printing the HTTP
-  exchange to its log. It keeps state in `Pal/.sentry-native` in the install folder.
-- **Source:** S6, fact 16; build 25247047, Linux, 2026-12-15.
+  exchange to its log. It keeps state in `Pal/.sentry-native` in the install folder. On build 27199143 it also uploads
+  while the server runs: about every 5 s, ~36 KB each, every upload refused with `429`; libcurl's verbose output of
+  each exchange (about 27k lines an hour) is most of the server's stdout. Why, and whether it can be turned off: issue
+  #91.
+- **Source:** S6, fact 16; build 25247047, Linux, 2026-12-15. Uploads while running: the LAN test of `v0.5.0`
+  ([M5 log](../../plans/m5-palworld-production/log.md)), image 0.2.0, build 27199143, 2026-12-18.
 
 ## What we support
 
