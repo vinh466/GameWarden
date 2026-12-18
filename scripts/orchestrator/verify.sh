@@ -30,7 +30,9 @@ node26="$(ls -d "$HOME"/.nvm/versions/node/v26.* 2>/dev/null | sort -V | tail -1
 logs="$root/.orchestrator/runs"; mkdir -p "$logs"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 
-fail() { echo "✗ $*" >&2; exit 1; }
+# The trace (docs/guides/orchestrating.md#trace-and-board): never fails this script.
+trace() { [[ -f "$root/scripts/orchestrator/trace/trace.ts" ]] && node "$root/scripts/orchestrator/trace/trace.ts" "$@" || true; }
+fail() { echo "✗ $*" >&2; trace event "$id" verify --result fail --title "$*" >/dev/null; exit 1; }
 step() { echo "→ $*"; }
 
 step "report"
@@ -48,6 +50,8 @@ tmp_before="$(ls -d /tmp/gw-test-* 2>/dev/null | sort || true)"
 step "pnpm check"
 pnpm check >"$logs/$id-$stamp-check.log" 2>&1 || { tail -30 "$logs/$id-$stamp-check.log" >&2; fail "pnpm check"; }
 grep -E '^\s+Tests ' "$logs/$id-$stamp-check.log" | tail -1
+unit="$(grep -E '^\s+Tests ' "$logs/$id-$stamp-check.log" | tail -1 | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' || true)"
+dock=""
 
 # Test resources by Core id ("test-…"), one per line.
 test_ids() {
@@ -71,6 +75,7 @@ if [[ "$docker_tier" == "--docker" ]]; then
   step "pnpm test:docker"
   pnpm test:docker >"$logs/$id-$stamp-docker.log" 2>&1 || { tail -30 "$logs/$id-$stamp-docker.log" >&2; fail "pnpm test:docker"; }
   grep -E '^\s+Tests ' "$logs/$id-$stamp-docker.log" | tail -1
+  dock="$(grep -E '^\s+Tests ' "$logs/$id-$stamp-docker.log" | tail -1 | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' || true)"
   step "leftovers"
   # Only ids that appeared during this run count; other worktrees may be testing at the same time. Give their
   # cleanup up to 60 s, and ignore ids that belong to a Core still running from another worktree.
@@ -97,3 +102,5 @@ echo; git diff --stat origin/main...HEAD | tail -25
 deps="$(git diff origin/main...HEAD -- '**/package.json' package.json pnpm-lock.yaml | grep -E '^[+-]\s+"[@a-z]' || true)"
 [[ -z "$deps" ]] || { echo; echo "package.json changes (check against ADR-0012):"; echo "$deps"; }
 echo; echo "✓ verify $id passed"
+trace event "$id" verify --result pass --tests "unit=${unit:-0}${dock:+,docker=$dock}" \
+  --title "${unit:-?} unit${dock:+ · $dock Docker}${docker_tier:+ · no leftovers}" >/dev/null
