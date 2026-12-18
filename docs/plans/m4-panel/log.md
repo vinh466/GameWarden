@@ -86,3 +86,13 @@ follow-ups.
   Browser run against a real Core with the fake game: 21 checks (drawer from the URL and after reload, token works
   then is refused after revoke, no unfilled placeholders in en or vi, 390 px). Worker: opencode `gw-worker`,
   `deepseek-v4.1-flash`, one round (about 22 min).
+
+- **2026-12-18.** M4-07 done: `pnpm test:e2e` (root `scripts/e2e.ts`) builds the panel and the fake-game test image,
+  installs Chromium, starts one real Core through `startCore({ skipSetup: true })` and runs Playwright with one worker:
+  setup with the token from the log, the main path (create, running, console ready line, `save`, stop, sign out), axe
+  on every page in light and dark after the data is visible (zero serious or critical; the light theme's tinted text
+  colours were darkened to pass AA), the phone size, screenshots at 390 and 1280 px including Schedules, and an image
+  update against a newer local tag. Panel follow-ups from M5: `canCancel()` follows Core's per-step rules, and the
+  overview's job link is a router link. Review by the orchestrator (risk low): `pnpm test:e2e` re-run (21 + 1
+  passed, nothing left behind); guard-off: a changed activity sentence fails the suite. Worker: opencode `gw-worker`,
+  `deepseek-v4.1-flash`, one round (about 44 min).

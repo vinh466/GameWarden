@@ -10,4 +10,5 @@ node_modules/
 .data/
 dist/
 coverage/
+apps/panel/e2e/screenshots/
 .tmp*/

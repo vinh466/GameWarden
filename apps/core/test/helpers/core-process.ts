@@ -41,6 +41,8 @@ export interface StartCoreOptions {
   healthTimeoutMs?: number;
   /** Tests only: observe the spawned pid (for failure-path assertions). */
   onSpawn?: (pid: number) => void;
+  /** Return the first-run setup token instead of creating the test Operator, for a caller that runs setup itself. */
+  skipSetup?: boolean;
 }
 
 export interface CoreProcess {
@@ -48,7 +50,10 @@ export interface CoreProcess {
   dataDir: string;
   port: number;
   baseUrl: string;
+  /** The session cookie; empty when `skipSetup` returned the setup token instead of signing in. */
   cookie: string;
+  /** The first-run setup token when started with `skipSetup: true`; otherwise null. */
+  setupToken: string | null;
   /** Raw request with the session cookie; non-GET requests carry the same origin and a JSON body. */
   request(method: string, path: string, body?: unknown): Promise<ApiResult>;
   get<T>(path: string): Promise<T>;
@@ -308,7 +313,8 @@ export async function startCore(options: StartCoreOptions = {}): Promise<CorePro
     };
 
     const status = (await (await operatorRequest('GET', '/api/v1/setup')).json()) as { needed?: unknown };
-    let cookie: string;
+    let cookie = '';
+    let setupToken: string | null = null;
     if (status.needed === true) {
       const tokenDeadline = Date.now() + 5000;
       let token: string | undefined;
@@ -320,12 +326,17 @@ export async function startCore(options: StartCoreOptions = {}): Promise<CorePro
         }
         await sleep(50);
       }
-      const setup = await operatorRequest('POST', '/api/v1/setup', {
-        token,
-        username: TEST_USERNAME,
-        password: TEST_PASSWORD,
-      });
-      cookie = cookieOf(setup);
+      if (token === undefined) throw new Error(`the setup token was not logged by Core ${coreId}${diagnostics()}`);
+      if (options.skipSetup === true) {
+        setupToken = token;
+      } else {
+        const setup = await operatorRequest('POST', '/api/v1/setup', {
+          token,
+          username: TEST_USERNAME,
+          password: TEST_PASSWORD,
+        });
+        cookie = cookieOf(setup);
+      }
     } else {
       const login = await operatorRequest('POST', '/api/v1/auth/login', {
         username: TEST_USERNAME,
@@ -335,7 +346,7 @@ export async function startCore(options: StartCoreOptions = {}): Promise<CorePro
     }
 
     const request = async (method: string, route: string, body?: unknown): Promise<ApiResult> => {
-      const headers: Record<string, string> = { cookie };
+      const headers: Record<string, string> = cookie === '' ? {} : { cookie };
       if (method !== 'GET' && method !== 'HEAD') {
         headers.origin = baseUrl;
         headers['content-type'] = 'application/json';
@@ -372,6 +383,7 @@ export async function startCore(options: StartCoreOptions = {}): Promise<CorePro
       port,
       baseUrl,
       cookie,
+      setupToken,
       request,
       get: <T>(route: string) => expectOk<T>('GET', route),
       post: <T>(route: string, body?: unknown) => expectOk<T>('POST', route, body),

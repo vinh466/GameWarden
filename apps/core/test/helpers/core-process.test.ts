@@ -4,7 +4,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { cleanupAll, isOwnedDataDir, startCore, type CoreProcess } from './core-process.ts';
+import {
+  TEST_PASSWORD,
+  TEST_USERNAME,
+  cleanupAll,
+  isOwnedDataDir,
+  startCore,
+  type CoreProcess,
+} from './core-process.ts';
 
 const coreId = (): string => `test-${randomBytes(4).toString('hex')}`;
 
@@ -40,6 +47,25 @@ describe('core-process helper', { timeout: 30_000 }, () => {
       expect(() => process.kill(childPid, 0)).toThrow();
     } finally {
       rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it('returns the setup token instead of using it when skipSetup is true', async () => {
+    const core = await startCore({ coreId: coreId(), skipSetup: true });
+    try {
+      expect(core.setupToken).toMatch(/^[A-Za-z0-9]+$/);
+      expect(core.cookie).toBe('');
+      expect(await core.get<{ needed: boolean }>('/api/v1/setup')).toEqual({ needed: true });
+
+      const response = await fetch(`${core.baseUrl}/api/v1/setup`, {
+        method: 'POST',
+        headers: { origin: core.baseUrl, 'content-type': 'application/json' },
+        body: JSON.stringify({ token: core.setupToken, username: TEST_USERNAME, password: TEST_PASSWORD }),
+      });
+      expect(response.status).toBe(200);
+      expect(await core.get<{ needed: boolean }>('/api/v1/setup')).toEqual({ needed: false });
+    } finally {
+      await cleanupAll([core]);
     }
   });
 
