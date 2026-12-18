@@ -121,7 +121,7 @@ docker volume inspect -f '{{index .Labels "io.github.vinh466.gamewarden.core"}} 
    sha256sum "$f"; ls -l "$f"
    ```
 
-3. Then **Update image** in the panel (the stopped server is replaced and stays stopped `[A: the `update-image` row of lifecycle §6; not run on the host]`), and
+3. Then **Update image** in the panel (the stopped server is replaced and stays stopped `[A]`: see the `update-image` row of lifecycle §6; not run on the host), and
    **Start**. Check: state `Running`, Overview shows the new image, `docker logs gw-main-$NAME 2>&1 | grep worldguid`
    shows the same world id as before, a friend joins.
 
@@ -134,19 +134,32 @@ When an update or anything else damaged the world. The checks come before the vo
 way back, so the first step takes a safety copy of what is there now.
 
 1. Panel: **Stop**; check `exit code 0` as above.
-2. `tar -tzf "$f" | grep -q 'SaveGames/0/.*/Level.sav' && echo OK` (no `OK`: stop here).
-3. Safety copy of the current volume (same `docker run … tar -czf` as in the backup, name it
-   `world-$NAME-before-restore-<time>.tar.gz`) and its `OK` check.
-4. Empty and restore:
+2. Name the archive to restore and check it holds a world (no `OK`: stop here):
 
    ```sh
-   sudo docker run --rm -v "$VOL":/data -v "$PWD":/backup debian:trixie-slim \
-     sh -euc "find /data -mindepth 1 -delete && tar -xzf '/backup/$f' -C /data && chown -R 1000:1000 /data"
+   ARCHIVE=<file name of the archive, in this folder>
+   : "${ARCHIVE:?}"; tar -tzf "$ARCHIVE" | grep -q 'SaveGames/0/.*/Level.sav' && echo OK
+   ```
+
+3. Safety copy of the current volume, under another variable, and its check:
+
+   ```sh
+   SAFE=world-$NAME-before-restore-$(date +%Y%m%d-%H%M).tar.gz
+   sudo docker run --rm -v "$VOL":/data:ro -v "$PWD":/backup debian:trixie-slim tar -czf "/backup/$SAFE" -C /data .
+   tar -tzf "$SAFE" | grep -q 'SaveGames/0/.*/Level.sav' && echo OK        # no OK: stop here
+   ```
+
+4. Empty and restore. Nothing is deleted unless the archive is readable (all in one command):
+
+   ```sh
+   sudo docker run --rm -e ARCHIVE="$ARCHIVE" -v "$VOL":/data -v "$PWD":/backup debian:trixie-slim \
+     sh -euc 'test -s "/backup/$ARCHIVE" && gzip -t "/backup/$ARCHIVE" && find /data -mindepth 1 -delete \
+       && tar -xzf "/backup/$ARCHIVE" -C /data && chown -R 1000:1000 /data'
    ```
 
 5. Panel: **Start**; check the world id (`grep worldguid`) and that a friend sees the world.
 
-Way back from a bad restore: the safety copy of step 3, restored the same way.
+Way back from a bad restore: the safety copy `$SAFE` of step 3, restored the same way.
 
 ## After M5-06
 
