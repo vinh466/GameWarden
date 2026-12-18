@@ -20,7 +20,7 @@ The only source of status (ADR-0001). Updated in the same change that moves a ph
 | M2 | Engine: lifecycle, Docker, jobs, reconcile, access, REST, live console | packets done; the dev-stack check waits for the owner | [m2-engine](m2-engine/plan.md) |
 | M3 | Agent access: redaction, doctor, introspection, MCP | packets done; the MCP check against the dev stack waits for the owner | [m3-agent-access](m3-agent-access/plan.md) |
 | M4 | Panel | packets done; using the dev stack's panel on a phone and a desktop waits for the owner | [m4-panel](m4-panel/plan.md) |
-| M5 | Palworld in production: schedules, image update, runbooks, cutover (MVP) | active: M5-01..05 done; M5-06 waits for the owner's image tags (`images/palworld/v0.2.0`, `images/fake-game/v0.2.0`) | [m5-palworld-production](m5-palworld-production/plan.md) |
+| M5 | Palworld in production: schedules, image update, runbooks, cutover (MVP) | active: packets done, `v0.5.0` (MVP) released 2026-12-18 and tested on a LAN host; the cutover on the game host (Done when 1–5) waits for the owner | [m5-palworld-production](m5-palworld-production/plan.md) |
 
 Packet states live in each milestone's plan.
 

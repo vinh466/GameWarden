@@ -103,3 +103,11 @@ follow-ups.
   default memory limit to protect the host's other projects. Healthy; a fake-game smoke test over the API and MCP
   passed (running in 16 s, clean delete); the doctor's `live-restore` and `docker-stop-timeout` fail until someone with
   sudo applies install.md §1a–1b. Owner testing: issue #86.
+
+- **2026-12-18.** LAN test of `v0.5.0` (issue #86). The owner created the Palworld server `test-123` from the panel
+  (install 3 min 15 s, healthy 19 s after start) and joined it from another machine on the LAN: the first player on
+  the `0.2.0` image and the first through GameWarden. The hourly update check ran by itself (08:14 and 09:14 UTC, build
+  `27199143`, no update); `gw-players` and `gw-update-check` passed against the running server, run read-only by the
+  orchestrator (issue #76; `gw-announce` still to run). Found: the game's Sentry reporter uploads about every 5 s while
+  the server runs and fills the console (GF-PALWORLD-012 updated; issue #91). Doctor unchanged: the two items that need
+  sudo. Next on this host: the first scheduled restart (05:00 Asia/Ho_Chi_Minh). The production cutover stays issue #78.

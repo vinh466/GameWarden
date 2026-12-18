@@ -379,13 +379,15 @@ journalctl -u gw-palworld-update.service -u gw-palworld-restart.service -u gw-pa
 
 ## Known limits
 
-- No player has joined a server from this image yet; the test covered install, settings, REST, stop and world reload.
+- One player has joined a server from this image (0.2.0, on a LAN, 2026-12-18); the S6 test covered install,
+  settings, REST, stop and world reload.
 - No mods, no Discord. Scheduled updates, restarts and backup delivery are host-side helpers
   ([Maintenance helpers](#maintenance-helpers)) until GameWarden Core does them.
 - The countdown has been tested only with nobody online (forced with `ANNOUNCE_ALWAYS=1`).
 - `WorldOption.sav` handling is untested.
-- The server's crash reporter (Sentry, shipped in the game) contacts `sentry.io` when the server exits; the image does
-  not change that.
+- The server's crash reporter (Sentry, shipped in the game) contacts `sentry.io` when the server exits and, on recent
+  builds, every few seconds while it runs, which fills the console (GF-PALWORLD-012, issue #91); the image does not
+  change that yet.
 - Built and tested for linux/amd64 only.
 
 ## Credits and licences
