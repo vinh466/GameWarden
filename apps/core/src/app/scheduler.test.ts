@@ -134,6 +134,7 @@ describe('schedule computation', () => {
 
 describe('default schedules', () => {
   it('install success creates enabled restart and update-check rows from the adapter recommendations', async () => {
+    await h.close();
     h = await createApiHarness({ env: { GW_TIME_ZONE: 'Asia/Ho_Chi_Minh' } });
     withFakeGame({
       commands: COMMANDS,
@@ -158,6 +159,7 @@ describe('default schedules', () => {
   });
 
   it('Core start creates default rows for installed instances that have none', async () => {
+    await h.close();
     h = await createApiHarness({ env: { GW_TIME_ZONE: 'Asia/Ho_Chi_Minh' } });
     withFakeGame({
       commands: COMMANDS,
@@ -177,6 +179,7 @@ describe('default schedules', () => {
   });
 
   it('creates the restart row disabled when the adapter cannot announce (no players+announce commands)', async () => {
+    await h.close();
     h = await createApiHarness({ env: { GW_TIME_ZONE: 'Asia/Ho_Chi_Minh' } });
     withFakeGame({
       commands: { updateCheck: ['gw-update-check'] },
@@ -216,6 +219,7 @@ describe('default schedules', () => {
   });
 
   it('checks each default kind separately: adds update-check even when a restart row already exists', async () => {
+    await h.close();
     h = await createApiHarness({ env: { GW_TIME_ZONE: 'UTC' } });
     withFakeGame({
       commands: COMMANDS,
