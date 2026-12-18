@@ -8,12 +8,14 @@
 #   1. the worker's report says "Status: done";
 #   2. the branch is not behind origin/main (else: merge or rebase first, then run `pnpm gen` and verify again);
 #   3. pnpm install --frozen-lockfile, pnpm check, and with --docker pnpm test:docker;
-#   4. nothing left by the tests: no container or volume with a "test-" Core id and no /tmp/gw-test-e2e-* folder that
+#   4. nothing left by the tests: no container or volume with a "test-" Core id and no /tmp/gw-test-* folder that
 #      appeared during this run (other worktrees may test at the same time; their live Cores are ignored, and cleanup
 #      gets 60 s);
 #   5. the worktree is clean afterwards (generated files unchanged).
 # Prints the diff stat and any package.json / lockfile change for the Paths and dependency review, which stay manual.
 set -euo pipefail
+# sort and comm must agree on order (en_US collation treats "-" differently from comm's check).
+export LC_COLLATE=C
 
 [[ $# -ge 1 ]] || { echo "usage: $0 <packet-id> [--docker]" >&2; exit 2; }
 id="$1"; docker_tier="${2:-}"
@@ -42,6 +44,7 @@ behind="$(git rev-list --count HEAD..origin/main)"
 step "install"
 pnpm install --frozen-lockfile >"$logs/$id-$stamp-install.log" 2>&1 || fail "frozen install (log: $logs/$id-$stamp-install.log)"
 
+tmp_before="$(ls -d /tmp/gw-test-* 2>/dev/null | sort || true)"
 step "pnpm check"
 pnpm check >"$logs/$id-$stamp-check.log" 2>&1 || { tail -30 "$logs/$id-$stamp-check.log" >&2; fail "pnpm check"; }
 grep -E '^\s+Tests ' "$logs/$id-$stamp-check.log" | tail -1
@@ -65,7 +68,6 @@ foreign_ids() {
 
 if [[ "$docker_tier" == "--docker" ]]; then
   before="$(test_ids)"
-  dirs_before="$(ls -d /tmp/gw-test-e2e-* 2>/dev/null | sort || true)"
   step "pnpm test:docker"
   pnpm test:docker >"$logs/$id-$stamp-docker.log" 2>&1 || { tail -30 "$logs/$id-$stamp-docker.log" >&2; fail "pnpm test:docker"; }
   grep -E '^\s+Tests ' "$logs/$id-$stamp-docker.log" | tail -1
@@ -79,11 +81,14 @@ if [[ "$docker_tier" == "--docker" ]]; then
     sleep 5
   done
   [[ -z "$left" ]] || { echo "$left" >&2; fail "test resources left behind (Core ids above)"; }
-  # Temp data folders of e2e Cores started during this run (another worktree's live Core may still own one).
-  stray="$(comm -13 <(echo "$dirs_before") <(ls -d /tmp/gw-test-e2e-* 2>/dev/null | sort || true))"
-  for d in $stray; do pgrep -f -- "$d" >/dev/null && stray="${stray//$d/}"; done
-  [[ -z "${stray//[[:space:]]/}" ]] || { echo "$stray" >&2; fail "test data folders left behind (above)"; }
 fi
+
+# Temp folders of test harnesses and e2e Cores created during this run (unit tests leak too; another worktree's
+# live Core may still own one of its own).
+step "temp folders"
+stray="$(comm -13 <(echo "$tmp_before") <(ls -d /tmp/gw-test-* 2>/dev/null | sort || true))"
+for d in $stray; do pgrep -f -- "$d" >/dev/null && stray="${stray//$d/}"; done
+[[ -z "${stray//[[:space:]]/}" ]] || { echo "$stray" >&2; fail "test temp folders left behind (above)"; }
 
 step "clean worktree"
 [[ -z "$(git status --porcelain -- . ':!.orchestrator')" ]] || { git status --short >&2; fail "worktree changed by the checks (stale generated file?)"; }
