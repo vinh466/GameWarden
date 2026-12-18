@@ -152,6 +152,11 @@ describe('schedules API', () => {
   });
 
   it('POST and PUT update-check are refused with 400 invalid when the adapter has no update-check command', async () => {
+    const base = harness.core.ctx.adapters.get('fake-game');
+    if (!base) throw new Error('fake-game adapter missing');
+    const entries: Array<[string, AdapterManifest]> = [...harness.core.ctx.adapters];
+    entries.push(['fake-game', { ...base, commands: undefined }]);
+    harness.core.ctx.adapters = new Map(entries);
     await createFake();
     const response = await harness.app.inject({
       method: 'POST',

@@ -1,9 +1,11 @@
+import type { AdapterManifest } from '@gamewarden/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createHarness, settle, type Harness } from '../../test/app-harness.ts';
 import { specHash } from '../domain/spec-hash.ts';
 import { loadSecrets } from './context.ts';
 import { deletePlan } from './jobs/delete.ts';
+import { CONTRACT_LABEL } from './jobs/install.ts';
 import { buildSpec } from './spec.ts';
 
 let h: Harness;
@@ -53,10 +55,15 @@ describe('install', () => {
   });
 
   it('skips the pull for a present pinned image, pulls a missing or unpinned one', async () => {
-    const image = 'ghcr.io/vinh466/gamewarden/fake-game:0.1.0';
-    h.runtime.setImageLabels(image, {});
+    const image = 'ghcr.io/vinh466/gamewarden/fake-game:0.2.0';
+    h.runtime.setImageLabels(image, { 'io.github.vinh466.gamewarden.contract': '1' });
     await installed('fake-one');
     expect(callsOf('pull')).toHaveLength(0);
+    const pull = h.runtime.pull.bind(h.runtime);
+    h.runtime.pull = async (ref, onProgress, signal) => {
+      await pull(ref, onProgress, signal);
+      h.runtime.setImageLabels(ref, { 'io.github.vinh466.gamewarden.contract': '1' });
+    };
     h.runtime.setImageLabels(image, null);
     await installed('fake-two');
     expect(callsOf('pull')).toHaveLength(1);
@@ -124,16 +131,27 @@ describe('install', () => {
   });
 
   it('a failed pull is retried from the pull step; if it keeps failing the error is the pull error', async () => {
+    const image = 'ghcr.io/vinh466/gamewarden/fake-game:0.2.0';
+    const originalLabels = h.runtime.imageLabels.bind(h.runtime);
+    let missing = 2;
+    h.runtime.imageLabels = async (ref) => {
+      if (ref === image && missing > 0) {
+        missing -= 1;
+        return null;
+      }
+      return originalLabels(ref);
+    };
     const original = h.runtime.pull.bind(h.runtime);
     let failures = 1;
     let pulls = 0;
-    h.runtime.pull = (image, onProgress, signal) =>
-      (pulls++, failures-- > 0) ? Promise.reject(new Error('pull denied')) : original(image, onProgress, signal);
+    h.runtime.pull = (imageRef, onProgress, signal) =>
+      (pulls++, failures-- > 0) ? Promise.reject(new Error('pull denied')) : original(imageRef, onProgress, signal);
     const { jobId } = await h.commands.create({ name: 'fake-one', adapterId: 'fake-game' }, 'operator');
     await h.drive();
     expect(await h.ctx.jobs.get(jobId)).toMatchObject({ state: 'succeeded', attempt: 2 });
     expect(pulls).toBe(2);
 
+    h.runtime.imageLabels = async (ref) => (ref === image ? null : originalLabels(ref));
     h.runtime.pull = () => Promise.reject(new Error('pull denied'));
     const second = await h.commands.create(
       { name: 'fake-two', adapterId: 'fake-game', ports: { game: 27950 } },
@@ -146,8 +164,25 @@ describe('install', () => {
   });
 
   it('only one install downloads at a time (host-wide lock)', async () => {
+    const base = h.ctx.adapters.get('fake-game');
+    if (!base) throw new Error('fake-game adapter missing');
+    const imageOne = 'ghcr.io/vinh466/gamewarden/fake-game:0.2.0';
+    const imageTwo = 'ghcr.io/vinh466/gamewarden/fake-game:0.2.1';
+    const originalLabels = h.runtime.imageLabels.bind(h.runtime);
+    const missing = new Set([imageOne, imageTwo]);
+    h.runtime.imageLabels = async (ref) => {
+      if (missing.delete(ref)) return null;
+      if (ref === imageOne || ref === imageTwo) return { [CONTRACT_LABEL]: '1' };
+      return originalLabels(ref);
+    };
     h.runtime.setStartDelay(30_000);
     await h.commands.create({ name: 'fake-one', adapterId: 'fake-game' }, 'operator');
+    const entries: Array<[string, AdapterManifest]> = [...h.ctx.adapters];
+    entries.push([
+      'fake-game',
+      { ...base, image: { repository: 'ghcr.io/vinh466/gamewarden/fake-game', version: '0.2.1' } },
+    ]);
+    h.ctx.adapters = new Map(entries);
     await h.commands.create({ name: 'fake-two', adapterId: 'fake-game', ports: { game: 27950 } }, 'operator');
     await h.elapse(10);
     expect(callsOf('pull')).toHaveLength(1);

@@ -62,7 +62,7 @@ describe('buildSpec', () => {
       { name: 'server', mountPath: '/opt/palworld' },
       { name: 'data', mountPath: '/data' },
     ]);
-    expect(spec.image).toBe('ghcr.io/vinh466/gamewarden/palworld:0.1.0');
+    expect(spec.image).toBe('ghcr.io/vinh466/gamewarden/palworld:0.2.0');
     expect(spec.stopTimeoutSec).toBe(150);
   });
 

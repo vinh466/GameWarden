@@ -33,8 +33,10 @@ export interface StartCoreOptions {
   imageVersion?: string;
   /** The local adapter's readiness timeout in seconds (default: the manifest's). */
   readinessTimeoutSec?: number;
-  /** Tests only: commands/schedules merged into the local fake-game adapter override (M5-06 moves them to the repo adapter). */
+  /** Tests only: commands/schedules merged into the local fake-game adapter override. */
   localAdapter?: { commands?: AdapterManifest['commands']; schedules?: AdapterManifest['schedules'] };
+  /** Use the repository's built-in fake-game adapter (the published `0.2.0` image) instead of the local override. */
+  useBuiltinAdapter?: boolean;
   /** Tests only: shorten the restart announcement window in milliseconds. */
   announceWindowMs?: number;
   /** Tests only: shorten the wait for `/api/v1/health`. */
@@ -208,7 +210,7 @@ export async function startCore(options: StartCoreOptions = {}): Promise<CorePro
   const dataDir = options.dataDir ?? mkdtempSync(path.join(tmpdir(), DATA_DIR_PREFIX));
   const port = options.port ?? (await freePort());
   const baseUrl = `http://127.0.0.1:${port}`;
-  writeLocalAdapter(dataDir, options);
+  if (options.useBuiltinAdapter !== true) writeLocalAdapter(dataDir, options);
 
   const child: ChildProcess = spawn(process.execPath, ['apps/core/src/main.ts'], {
     cwd: REPO_ROOT,

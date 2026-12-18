@@ -81,6 +81,18 @@ describe('AdapterManifest', () => {
     expect(result.success).toBe(true);
   });
 
+  it('pins the labelled 0.2.0 images and their commands for both built-in adapters', () => {
+    for (const id of ['palworld', 'fake-game']) {
+      const parsed = AdapterManifestSchema.parse(readAdapter(id));
+      expect(parsed.image).toEqual({ repository: `ghcr.io/vinh466/gamewarden/${id}`, version: '0.2.0' });
+      expect(parsed.commands).toEqual({
+        updateCheck: ['gw-update-check'],
+        players: ['gw-players'],
+        announce: ['gw-announce'],
+      });
+    }
+  });
+
   it('rejects a port with protocol sctp at ports.0.protocol', () => {
     const manifest = validManifest();
     manifest.ports[0]!.protocol = 'sctp';

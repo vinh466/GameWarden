@@ -8,8 +8,10 @@ import type { CoreEvent } from '@gamewarden/contracts';
 
 import { AccessService, type AccessSettingsStore } from '../src/app/access.ts';
 import { createCore, type Core } from '../src/app/core.ts';
+import { CONTRACT_LABEL } from '../src/app/jobs/install.ts';
 import type { ActivityEntry, Doctor } from '../src/app/ports.ts';
 import type { AdapterCatalog } from '../src/app/reads.ts';
+import { imageRefOf } from '../src/app/spec.ts';
 import { buildServer } from '../src/api/server.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { loadAdapters } from '../src/infra/adapters.ts';
@@ -111,6 +113,9 @@ export async function createApiHarness(options: ApiHarnessOptions = {}): Promise
   });
   const catalog: AdapterCatalog = loaded;
   const runtime = new FakeRuntime(clock);
+  for (const adapter of loaded.adapters.values()) {
+    runtime.setImageLabels(imageRefOf(adapter), { [CONTRACT_LABEL]: '1' });
+  }
   const logRing = options.logRing ?? new LogRing();
   const doctor: Doctor = options.doctor ?? {
     run: () => Promise.resolve([{ id: 'docker-api', status: 'ok', detail: 'test' }]),
