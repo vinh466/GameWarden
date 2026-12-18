@@ -43,7 +43,13 @@ mkdir -p "$wt/.orchestrator"
 node26="$(ls -d "$HOME"/.nvm/versions/node/v26.* 2>/dev/null | sort -V | tail -1 || true)"
 [[ -n "$node26" ]] && export PATH="$node26/bin:$PATH"
 
+# The trace (docs/guides/orchestrating.md#trace-and-board): never fails this script.
+trace() { [[ -f "$root/scripts/orchestrator/trace/trace.ts" ]] && node "$root/scripts/orchestrator/trace/trace.ts" "$@" || true; }
+details() { printf '<details><summary>%s</summary>\n\n````text\n%s\n````\n</details>\n' "$1" "$(head -c 50000 "$2")"; }
+
 echo "dispatch $id → $wt (branch $branch, model $model, session $session), log $log"
+details "Brief: $(basename "$brief")" "$brief" | trace event "$id" dispatch --worker opencode --model "${model#*/}" \
+  --title "$(basename "$brief" .md)" --body-file -
 started=$(date +%s)
 set +e
 (
@@ -51,10 +57,23 @@ set +e
   timeout "${GW_WORKER_TIMEOUT:-3600}" opencode run \
     --agent gw-worker --model "$model" --session "$session" --title "gw $id" --archived \
     "$(cat "$brief")"
-) >"$log" 2>&1
+) >"$log" 2>&1 &
+worker=$!
+# Refresh the board every 5 min while the worker runs, so its live activity is visible.
+( while kill -0 "$worker" 2>/dev/null; do sleep 300; kill -0 "$worker" 2>/dev/null && trace board >/dev/null 2>&1; done ) &
+heartbeat=$!
+wait "$worker"
 code=$?
+kill "$heartbeat" 2>/dev/null || true
 set -e
 elapsed=$(( $(date +%s) - started ))
+
+report="$wt/.orchestrator/report.md"
+result=fail
+[[ "$code" == 0 ]] && grep -q '^Status: done' "$report" 2>/dev/null && result=pass
+status_line="$(grep -m1 '^Status:' "$report" 2>/dev/null || echo 'no report')"
+{ [[ "$code" == 0 ]] || echo "opencode exit $code"; [[ -f "$report" ]] && details "Worker report" "$report"; } \
+  | trace event "$id" done --minutes $(( (elapsed + 30) / 60 )) --result "$result" --title "$status_line" --body-file -
 
 echo "exit $code, duration $((elapsed / 60)) min $((elapsed % 60)) s"
 echo "--- commits on $branch not on origin/main"

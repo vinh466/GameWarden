@@ -16,7 +16,8 @@ progress kept in a ledger rather than in memory.
 | Claude Code worker | the Agent tool, model `sonnet`, working in `.worktrees/<id>` | Implements risky packets and rescues stuck ones |
 | Claude reviewer | the Agent tool, read only, the orchestrator's own model | Reviews large or risky diffs |
 | Brief | `.orchestrator/briefs/<id>.md` from [worker-brief.md](../../scripts/orchestrator/worker-brief.md) | The worker's whole prompt |
-| Ledger | `.orchestrator/ledger.md` (git-ignored) | In-flight state: one line per packet with worker, round, branch, status |
+| Trace | `.orchestrator/trace/events.jsonl` (git-ignored) and GitHub issues, by [trace.ts](../../scripts/orchestrator/trace/trace.ts) | Every step of every packet; mirrored to one issue per packet and a pinned board ([below](#trace-and-board)) |
+| Ledger | `.orchestrator/ledger.md` (git-ignored) | Free-text notes the trace has no field for; being replaced by the trace |
 | Durable record | the milestone's `plan.md` and `log.md` | Written by the orchestrator only, after each merge |
 
 The `gw-worker` agent may not push, run `gh`, merge, rebase, touch other worktrees, run `sudo` or `systemctl`, prune
@@ -117,10 +118,42 @@ A blocker that needs a decision; a packet failing after round 3; a check that wo
 outside the repository's worktrees (the host, GHCR, tags, the owner's global configuration). Everything else the
 orchestrator decides, records as a ruling in the ledger and the log, and continues.
 
+## Trace and board
+
+Every step of the loop is an event in `.orchestrator/trace/events.jsonl`, mirrored to GitHub so the owner can follow
+the work without asking (owner, 2026-12-18):
+
+- **One issue per packet** (label `packet`), titled `<id> · <packet title>`: a header table (state, size and risk,
+  branch, worker, rounds, worker time, findings, pull request) and one comment per step, newest last. A `state: …`
+  label follows the packet; the issue closes when the packet merges.
+- **The board**, one pinned issue (label `board`): what is in flight and what each opencode worker is doing now (its
+  last tool call, from `opencode session export`), what waits on the owner, recent merges, the numbers per milestone,
+  an audit of the loop, and the process issues.
+- **Owner actions** are issues labelled `owner-action` and assigned to the owner; **process changes** are issues
+  labelled `process`, closed by the pull request that makes them.
+
+Recorded automatically: `dispatch` and `done` (with minutes and the worker's report) by `dispatch-opencode.sh`, which
+also refreshes the board every 5 min while the worker runs; `verify` (pass with test counts, or the failing step) by
+`verify.sh`; `pr` and `merge` by `ship.sh` (the packet id is read from the pull request's title). Recorded by the
+orchestrator with `node scripts/orchestrator/trace/trace.ts event <packet> <kind> …`: Claude worker rounds
+(`dispatch --worker claude`, `done`), every `review` (`--by`, `--verdict`, `--counts blocker,should,nit`, the findings
+as the body), other checks (`check`: browser walks, smoke runs, guard-off checks), the orchestrator's own changes to a
+branch (`fix`), `blocked`, defects found after a merge (`escape`), and its own mistakes (`slip`, packet
+`orchestrator`). Recording never fails a script; when GitHub is unreachable the event stays local and `trace.ts sync`
+posts it later. Text is scrubbed of local paths and secret-looking values before it leaves the machine (the
+repository is public).
+
+The board's **audit** checks two invariants on every merged packet: a passing `verify` after the last change, and at
+least one `review`. A finding means a step was skipped or not recorded; fix the process, not the board.
+
+The trace is part of the process it measures: at every milestone retro, check that every packet's trace is complete
+(no merged packet without `done`, `verify` and `review`), that recording cost little, and that the owner found what
+they needed on the board; change `trace.ts` or this section where not. Tests: `node --test scripts/orchestrator/trace/`.
+
 ## Recovery
 
-The ledger and `git log` are the truth after a context reset: read `.orchestrator/ledger.md`, `git worktree list` and
-open PRs (`gh pr list`) before dispatching anything again.
+The trace, the ledger and `git log` are the truth after a context reset: read the board (or `trace.ts status`),
+`.orchestrator/ledger.md`, `git worktree list` and open PRs (`gh pr list`) before dispatching anything again.
 
 ## Evaluating the process
 
