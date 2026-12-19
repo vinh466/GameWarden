@@ -214,3 +214,29 @@ as done here.
 
 The panel shows the same rows on Settings, under Host doctor. Done when every row is `ok`; record the output in the
 [walk-through](mvp-walkthrough.md).
+
+## Uninstall
+
+Removes the prod stack, every server it created **and their worlds**. Nothing can be recovered afterwards: copy out any
+world you want first ([update.md](update.md) has the manual backup). Run on the host, in this order, so Core does not
+recreate what you remove:
+
+```sh
+sudo docker compose -f /opt/gamewarden/compose.yaml down              # stop Core first
+L=io.github.vinh466.gamewarden.core=main                              # the label on everything Core main created
+docker ps -aq --filter label=$L | xargs -r sudo docker stop -t 150    # let the game save and stop
+docker ps -aq --filter label=$L | xargs -r sudo docker rm
+docker volume ls -q --filter label=$L | xargs -r sudo docker volume rm   # deletes the worlds
+sudo rm -rf /opt/gamewarden                                           # Core's database, .env and tokens
+docker images --format '{{.Repository}}:{{.Tag}}' | grep '^ghcr.io/vinh466/gamewarden/' | xargs -r sudo docker rmi
+```
+
+Check: `docker ps -a --filter label=$L` and `docker volume ls --filter label=$L` list nothing, and port 8380 is free
+(`ss -ltn | grep 8380` prints nothing).
+
+The dev stack the same way, with `/opt/gamewarden-dev` and `L=io.github.vinh466.gamewarden.core=dev`, after
+`sudo systemctl disable --now gamewarden-dev-pull.timer` and
+`sudo rm /etc/systemd/system/gamewarden-dev-pull.{service,timer} && sudo systemctl daemon-reload`.
+
+Host settings stay until you undo them: the way back of step 1a and 1b, and any `ufw` rule for the panel
+(`sudo ufw status numbered`, then `sudo ufw delete <number>`).

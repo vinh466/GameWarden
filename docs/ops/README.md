@@ -6,7 +6,7 @@ proves the reboot behaviour and records the MVP walk-through. Written in M5-05 a
 
 | Runbook | Use it to |
 | --- | --- |
-| [install.md](install.md) | Set the host up, install the prod and dev stacks, first-run setup, a read token for the agent, `gw doctor` |
+| [install.md](install.md) | Set the host up, install the prod and dev stacks, first-run setup, a read token for the agent, `gw doctor`, uninstall |
 | [update.md](update.md) | Update Core, take a manual backup before an image update, go back a Core version, restore a world archive |
 | [move-world.md](move-world.md) | Move the standalone Palworld server's world into a GameWarden server |
 | [reboot-test.md](reboot-test.md) | Prove REQ-LC-009 with one real reboot |
